@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.4.0**.
+Versione attuale: **0.5.0**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -43,6 +43,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
 - La finestra si adatta allo schermo e il contenuto è **scorrevole** (barra a destra o rotella
   del mouse): se lo schermo è piccolo o il zoom di Windows è alto, le sezioni in basso non
   vengono tagliate ma si raggiungono scorrendo.
+- Barra dei menu **File** (apri cartelle, svuota lotto, esci) e **Guida** (Come si usa,
+  Informazioni con versione e link al repository).
 
 ### Cosa condividere e cosa no
 
@@ -120,6 +122,8 @@ file (con le correzioni del docente) invece di rigenerarlo.
   una mappa manomessa non può far uscire i file dalla cartella di lavoro.
 - **Minimizzazione**: all'IA vanno solo consegna, griglia e testi anonimizzati; il prompt
   vieta di assegnare voti, indovinare l'identità e inventare.
+- **Testo delle prove trattato come contenuto**: il file per l'IA istruisce l'agente a non
+  eseguire eventuali istruzioni scritte dentro le prove (difesa da prompt injection).
 - **Proposta di voto facoltativa e non vincolante**: con la casella "Chiedi all'IA anche una
   proposta di voto" (GUI, attiva di default) o `--proponi-voto` (terminale) il file per l'IA
   chiede `voto_proposto` (1–10 oppure "nessuno") e `motivazione_voto`. Finiscono nella
@@ -136,7 +140,8 @@ file (con le correzioni del docente) invece di rigenerarlo.
 - **Scritture atomiche** di tutti i file prodotti (nessun file troncato se il programma
   viene chiuso a metà); CSV in UTF-8 con BOM, separati da `;`, pronti per Excel.
 - **Azzeramento sicuro**: "Svuota lotto…" agisce solo su cartelle riconosciute come lotto
-  (marcatore `.lotto-docente` o soli file previsti) e non tocca altre cartelle.
+  (marcatore `.lotto-docente` o soli file previsti), rimuove anche le schede feedback e non
+  tocca altre cartelle.
 - **Temporanei**: le pagine OCR create in locale stanno in una cartella temporanea e vengono
   eliminate al termine; gli originali non vengono modificati né copiati nell'uscita.
 - **OCR robusto**: output di Tesseract e Poppler decodificato in UTF-8 esplicito (accenti
@@ -177,14 +182,15 @@ eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
 python -m unittest test_prototipo -v
 ```
 
-26 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+29 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, mappa e bundle,
-esclusione reversibile e rilancio, azzeramento sicuro (con rifiuto delle cartelle estranee),
-codici anomali ignorati, consegna mancante, schemi nomi precompilati, formati di risposta
-dell'IA (CSV, tabella markdown, celle tra virgolette, codici sconosciuti/mancanti), protezione
-da formule Excel, proposta di voto nel bundle e in tabella (normalizzazione e colonne docente
-vuote), risposta enorme troncata, schede feedback per studente (nomi file riservati di
-Windows compresi), estrazione TXT, formato non supportato.
+esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate, schede
+feedback rimosse), codici anomali ignorati, consegna mancante, schemi nomi precompilati,
+difesa da istruzioni scritte nelle prove, formati di risposta dell'IA (CSV, tabella markdown,
+celle tra virgolette, codici sconosciuti/mancanti), protezione da formule Excel, proposta di
+voto nel bundle e in tabella (normalizzazione e colonne docente vuote), risposta enorme
+troncata, schede feedback per studente (nomi file riservati di Windows e ripristino
+dell'apostrofo di protezione compresi), estrazione TXT, formato non supportato.
 
 ## Limiti
 

@@ -194,6 +194,14 @@ def _nome_file_sicuro(testo, codice):
     return pulito
 
 
+def _ripristina_cella(valore):
+    """Toglie l'apostrofo di protezione CSV, per l'uso in testo semplice."""
+    valore = (valore or "").strip()
+    if valore[:2] in ("'=", "'+", "'-", "'@"):
+        return valore[1:]
+    return valore
+
+
 def esporta_feedback(tabella, cartella=None):
     """Crea una scheda .txt per studente con feedback_finale (e voto_docente se compilato)."""
     tabella = Path(tabella)
@@ -203,7 +211,7 @@ def esporta_feedback(tabella, cartella=None):
     destinazione.mkdir(parents=True, exist_ok=True)
     creati, usati = [], set()
     for riga in leggi_righe_csv(tabella):
-        feedback = (riga.get("feedback_finale") or "").strip()
+        feedback = _ripristina_cella(riga.get("feedback_finale"))
         if not feedback:
             continue
         codice = (riga.get("codice") or "").strip() or "PROVA"
@@ -214,7 +222,7 @@ def esporta_feedback(tabella, cartella=None):
         usati.add(nome.lower())
         percorso = destinazione / f"{nome}.txt"
         righe = [f"Scheda di feedback - {studente or 'studente'}", "", feedback]
-        voto = (riga.get("voto_docente") or "").strip()
+        voto = _ripristina_cella(riga.get("voto_docente"))
         if voto:
             righe += ["", f"Voto: {voto}"]
         scrivi_testo_sicuro(percorso, "\n".join(righe) + "\n")

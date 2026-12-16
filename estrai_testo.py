@@ -103,6 +103,10 @@ def _esegui(comando: list[str]) -> subprocess.CompletedProcess:
         raise RuntimeError(
             f"{comando[0]} non ha risposto entro {TIMEOUT_COMANDO} secondi: "
             "prova ad aumentare il contrasto/ridurre le pagine o riavvia il programma.") from errore
+    except subprocess.CalledProcessError as errore:
+        dettaglio = (errore.stderr or b"").decode("utf-8", errors="replace").strip().splitlines()
+        messaggio = dettaglio[-1] if dettaglio else f"codice di uscita {errore.returncode}"
+        raise RuntimeError(f"{comando[0]} ha segnalato un errore: {messaggio}") from errore
     risultato.stdout = risultato.stdout.decode("utf-8", errors="replace")
     risultato.stderr = risultato.stderr.decode("utf-8", errors="replace")
     return risultato

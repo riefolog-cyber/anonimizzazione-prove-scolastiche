@@ -267,6 +267,32 @@ class App(tk.Tk):
             "5) Apri con Excel e compila voto_docente, decisione_docente, note_docente.\n\n"
             "Solo DA_CONDIVIDERE_con_agente.md va all'IA: tutto il resto resta in locale.")
 
+    def _barra_menu(self):
+        barra = tk.Menu(self)
+        menu_file = tk.Menu(barra, tearoff=0)
+        menu_file.add_command(label="Apri cartella di uscita",
+                              command=lambda: self._apri(self._uscita()))
+        menu_file.add_command(label="Apri cartella revisione",
+                              command=lambda: self._apri(self._uscita() / CARTELLA_REVISIONE))
+        menu_file.add_separator()
+        menu_file.add_command(label="Svuota lotto...", command=self._nuovo_lotto)
+        menu_file.add_separator()
+        menu_file.add_command(label="Esci", command=self._chiudi)
+        barra.add_cascade(label="File", menu=menu_file)
+        menu_guida = tk.Menu(barra, tearoff=0)
+        menu_guida.add_command(label="Come si usa", command=self._mostra_aiuto)
+        menu_guida.add_command(label="Informazioni", command=self._mostra_informazioni)
+        barra.add_cascade(label="Guida", menu=menu_guida)
+        self.configure(menu=barra)
+
+    def _mostra_informazioni(self):
+        messagebox.showinfo(
+            "Informazioni",
+            f"Prove anonimizzate v{VERSIONE}\n\n"
+            "Prototipo locale per l'anonimizzazione delle prove scolastiche.\n"
+            "Nessun dato esce dal computer tranne il file per l'agente IA.\n\n"
+            "Repository: https://github.com/riefolog-cyber/prototipo-anonimizzazione-prove")
+
     def _aggiorna_chip(self):
         strumenti = estrai_testo.strumenti_disponibili()
         for etichetta, widget, disponibile in (
@@ -280,6 +306,7 @@ class App(tk.Tk):
     def _costruisci_interfaccia(self):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
+        self._barra_menu()
         self._intestazione()
 
         esterno = ttk.Frame(self)
