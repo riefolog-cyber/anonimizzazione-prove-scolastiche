@@ -143,21 +143,26 @@ def termini_da_classe(nomi):
     return sorted(termini, key=len, reverse=True)
 
 
+def compila_schemi_nomi(nomi):
+    """Compila una sola volta le espressioni regolari dei nomi della classe."""
+    return [
+        (nome, re.compile(r"\b" + r"\s+".join(re.escape(p) for p in nome.split()) + r"\b", re.I))
+        for nome in nomi
+    ]
+
+
 def trova_studenti(testo, nomi):
     """Nomi della classe presenti nel testo grezzo (maiuscole/minuscole ignorate)."""
-    trovati = []
-    for nome in nomi:
-        schema = r"\b" + r"\s+".join(re.escape(p) for p in nome.split()) + r"\b"
-        if re.search(schema, testo, flags=re.I):
-            trovati.append(nome)
-    return trovati
+    return [nome for nome, schema in compila_schemi_nomi(nomi) if schema.search(testo)]
 
 
-def abbina_studente(testo, nomi):
+def abbina_studente(testo, nomi, schemi=None):
     """Restituisce (studente, nota). Se il nome manca o e' ambiguo: DA_ABBINARE."""
     if not nomi:
         return "DA_ABBINARE", "classe.txt non fornito: abbina a mano"
-    trovati = trova_studenti(testo, nomi)
+    if schemi is None:
+        schemi = compila_schemi_nomi(nomi)
+    trovati = [nome for nome, schema in schemi if schema.search(testo)]
     if len(trovati) == 1:
         return trovati[0], ""
     if len(trovati) > 1:
@@ -353,6 +358,7 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
     nomi = carica_classe(classe)
     if not nomi:
         log("Avviso: elenco studenti non fornito o vuoto: l'abbinamento studente-codice sara' manuale.")
+    schemi_nomi = compila_schemi_nomi(nomi)
     termini = set(termini_da_classe(nomi))
     termini.update(carica_elenco(elenco))
     termini = sorted(termini, key=len, reverse=True)
@@ -405,7 +411,7 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
             codice, nota = riga["codice"], riga["nota_abbinamento"]
         else:
             codice = nuovo_codice(codici_usati)
-            studente, nota = abbina_studente(testo, nomi)
+            studente, nota = abbina_studente(testo, nomi, schemi_nomi)
             riga = {"codice": codice, "studente": studente,
                     "file_originale": prova.name, "nota_abbinamento": nota}
             mappa[prova.name] = riga

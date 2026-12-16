@@ -7,6 +7,7 @@ Tutti i passaggi si fanno con i pulsanti: nessun comando da scrivere.
 
 import json
 import os
+import queue
 import threading
 import traceback
 from pathlib import Path
@@ -17,7 +18,7 @@ from tkinter import filedialog, messagebox, ttk
 import estrai_testo
 import lotto
 import trascodifica
-from comuni import scrivi_testo_sicuro
+from comuni import VERSIONE, scrivi_testo_sicuro
 
 BASE = Path(__file__).resolve().parent
 DEMO = BASE / "demo"
@@ -28,6 +29,7 @@ COLORI = {
     "sfondo": "#F3F5F9",
     "superficie": "#FFFFFF",
     "bordo": "#D5DBE5",
+    "bordo_accento": "#B9CDE8",
     "testo": "#1D2A3A",
     "testo_tenue": "#5C6B7E",
     "primario": "#1F5AA6",
@@ -46,6 +48,13 @@ FONT_SEZIONE = ("Segoe UI Semibold", 11)
 FONT_PULSANTE = ("Segoe UI Semibold", 10)
 FONT_TESTO = ("Consolas", 10)
 FONT_LOG = ("Consolas", 9)
+
+COLONNE_ELENCO = (
+    ("codice", "Codice", 80),
+    ("studente", "Studente", 210),
+    ("file", "File di partenza", 210),
+    ("stato", "Stato del testo", 240),
+)
 
 
 def _abilita_dpi():
@@ -141,6 +150,7 @@ class App(tk.Tk):
         self._pulsanti = []
         self._revisione_file = {}
         self._timer_filtro = None
+        self._ordinamento = ("codice", False)
 
         self._prepara_stile()
         self._costruisci_interfaccia()
@@ -151,6 +161,7 @@ class App(tk.Tk):
         self._log("Benvenuto. I percorsi sono pronti per la demo (cartella demo/): puoi provare subito.")
         self._log("1) 'Anonimizza le prove'  2) correggi i testi in revisione/ e spunta la conferma  3) crea il file per l'IA")
         self._log("4) incolla la risposta dell'IA e premi 'Crea la tabella finale'.")
+        self._carica_risposta_precedente()
 
     # --- impostazioni -----------------------------------------------------
 
@@ -231,7 +242,7 @@ class App(tk.Tk):
         titolo.grid(row=0, column=0, sticky="w", padx=18, pady=12)
         tk.Label(titolo, text="Prove anonimizzate", bg=COLORI["primario_scuro"], fg="#FFFFFF",
                  font=("Segoe UI Semibold", 17)).pack(anchor="w")
-        tk.Label(titolo, text="Strumento locale per il docente: anonimizza, rivedi, file per l'IA, tabella dei voti.",
+        tk.Label(titolo, text=f"Strumento locale per il docente - v{VERSIONE}: anonimizza, rivedi, file per l'IA, tabella dei voti.",
                  bg=COLORI["primario_scuro"], fg="#C9D8EA", font=FONT_PICCOLO).pack(anchor="w")
         self.chip_ocr = tk.Label(testata, text="", font=FONT_PICCOLO_BOLD, padx=10, pady=4, fg="#FFFFFF")
         self.chip_ocr.grid(row=0, column=1, padx=(0, 6), pady=12)
@@ -329,8 +340,9 @@ class App(tk.Tk):
 
     def _crea_card(self, genitore, riga, titolo, numero=None, espandi=False):
         """Card con bordo, badge numerato e intestazione; restituisce (testa, corpo)."""
+        bordo = COLORI["bordo_accento"] if numero else COLORI["bordo"]
         cornice = tk.Frame(genitore, bg=COLORI["superficie"], highlightthickness=1,
-                           highlightbackground=COLORI["bordo"], bd=0)
+                           highlightbackground=bordo, bd=0)
         cornice.grid(row=riga, column=0, sticky="nsew" if espandi else "ew", pady=(0, 10))
         cornice.columnconfigure(0, weight=1)
         if espandi:
@@ -351,7 +363,11 @@ class App(tk.Tk):
 
     def _riga_percorso(self, card, riga, etichetta, variabile, modo, extra=None):
         ttk.Label(card, text=etichetta).grid(row=riga, column=0, sticky="w", padx=(2, 8), pady=3)
-        ttk.Entry(card, textvariable=variabile).grid(row=riga, column=1, sticky="ew", pady=3)
+        voce = ttk.Entry(card, textvariable=variabile)
+        voce.grid(row=riga, column=1, sticky="ew", pady=3)
+        if variabile is self.var_uscita:
+            voce.bind("<Return>", lambda _evento: self._uscita_modificata())
+            voce.bind("<FocusOut>", lambda _evento: self._uscita_modificata())
         ttk.Button(card, text="Sfoglia...", style="Secondario.TButton",
                    command=lambda: self._scegli_percorso(etichetta, variabile, modo)).grid(
             row=riga, column=2, padx=(8, 0), pady=3)
@@ -360,6 +376,11 @@ class App(tk.Tk):
             stile = "Pericolo.TButton" if testo.startswith("Svuota") else "Secondario.TButton"
             ttk.Button(card, text=testo, style=stile, command=comando).grid(
                 row=riga, column=3, padx=(6, 0), pady=3)
+
+    def _uscita_modificata(self):
+        """Percorso di uscita digitato a mano: aggiorna elenco e preferenze."""
+        self._aggiorna_tabella()
+        self._salva_impostazioni()
 
     def _scegli_percorso(self, etichetta, variabile, modo):
         attuale = Path(variabile.get()) if variabile.get().strip() else BASE
@@ -425,15 +446,11 @@ class App(tk.Tk):
         elenco = ttk.Frame(corpo, style="Card.TFrame")
         elenco.grid(row=1, column=0, sticky="nsew")
         elenco.columnconfigure(0, weight=1)
-        self.tree = ttk.Treeview(elenco, columns=("codice", "studente", "file", "stato"),
+        self.tree = ttk.Treeview(elenco, columns=tuple(colonna for colonna, _t, _l in COLONNE_ELENCO),
                                  show="headings", height=5, selectmode="browse")
-        for colonna, titolo, larghezza in (
-            ("codice", "Codice", 80),
-            ("studente", "Studente", 210),
-            ("file", "File di partenza", 210),
-            ("stato", "Stato del testo", 240),
-        ):
-            self.tree.heading(colonna, text=titolo)
+        for colonna, titolo, larghezza in COLONNE_ELENCO:
+            self.tree.heading(colonna, text=titolo,
+                              command=lambda c=colonna: self._ordina_per(c))
             self.tree.column(colonna, width=larghezza, anchor="w")
         self.tree.tag_configure("attenzione", foreground=COLORI["attenzione"])
         self.tree.tag_configure("dispari", background="#F7F9FC")
@@ -586,6 +603,18 @@ class App(tk.Tk):
         self.update_idletasks()
         self._log(f"Copiati negli appunti {len(testo)} caratteri: incollali nella chat dell'IA.")
 
+    def _carica_risposta_precedente(self):
+        percorso = self._uscita() / lotto.FILE_RISPOSTA
+        if not percorso.exists():
+            return
+        try:
+            testo = percorso.read_text(encoding="utf-8-sig", errors="replace").strip()
+        except OSError:
+            return
+        if testo and not self.txt_risposta.get("1.0", "end-1c").strip():
+            self.txt_risposta.insert("1.0", testo)
+            self._log("Caricata la risposta precedente da risposta_agente.txt: puoi ricreare la tabella o incollarne una nuova.")
+
     def _carica_risposta(self):
         partenza = self._uscita().parent if self._uscita().parent.exists() else BASE
         percorso = filedialog.askopenfilename(
@@ -653,6 +682,12 @@ class App(tk.Tk):
                 self._log(f"{codice}: prova esclusa dal lotto (potrai reintegrarla).")
         self._aggiorna_tabella(codice)
 
+    def _ordina_per(self, colonna):
+        """Ordinamento dell'elenco al clic sull'intestazione (secondo clic: inverso)."""
+        attuale, inverso = self._ordinamento
+        self._ordinamento = (colonna, not inverso if colonna == attuale else False)
+        self._aggiorna_tabella()
+
     def _aggiorna_tabella(self, codice_selezionato=None):
         if codice_selezionato is None and self.tree.selection():
             codice_selezionato = self.tree.item(self.tree.selection()[0], "values")[0]
@@ -663,7 +698,7 @@ class App(tk.Tk):
         file_mappa = uscita / lotto.FILE_MAPPA
         righe = lotto.leggi_mappa(file_mappa) if file_mappa.exists() else {}
         filtro = self.var_filtro.get().strip().lower()
-        visibili = 0
+        voci = []
         for riga in righe.values():
             codice = riga["codice"]
             file_testo = uscita / CARTELLA_REVISIONE / f"{codice}.txt"
@@ -677,15 +712,24 @@ class App(tk.Tk):
             if filtro and not any(filtro in campo.lower()
                                   for campo in (codice, riga["studente"], riga["file_originale"])):
                 continue
-            etichette = etichetta + (("dispari",) if visibili % 2 else ())
+            voci.append((codice, riga["studente"], riga["file_originale"], stato, etichetta))
+        colonna, inverso = self._ordinamento
+        indice = {"codice": 0, "studente": 1, "file": 2, "stato": 3}.get(colonna, 0)
+        voci.sort(key=lambda voce: str(voce[indice]).lower(), reverse=inverso)
+        for posizione, (codice, studente, file_originale, stato, etichetta) in enumerate(voci):
+            etichette = etichetta + (("dispari",) if posizione % 2 else ())
             elemento = self.tree.insert("", "end",
-                                        values=(codice, riga["studente"], riga["file_originale"], stato),
+                                        values=(codice, studente, file_originale, stato),
                                         tags=etichette)
-            visibili += 1
             if codice == codice_selezionato:
                 self.tree.selection_set(elemento)
+        for nome, titolo, _larghezza in COLONNE_ELENCO:
+            freccia = ""
+            if nome == colonna:
+                freccia = " \u25bc" if inverso else " \u25b2"
+            self.tree.heading(nome, text=titolo + freccia)
         self.lbl_conteggio.configure(
-            text=f"{visibili} di {len(righe)} prove" if filtro else f"{len(righe)} prove")
+            text=f"{len(voci)} di {len(righe)} prove" if filtro else f"{len(righe)} prove")
         self._selezione_cambiata()
 
     def _selezione_cambiata(self):
@@ -773,14 +817,25 @@ class App(tk.Tk):
         self.progresso.pack(side="right", padx=(0, 8), pady=5)
         self.progresso.start(12)
 
+        risultati = queue.Queue(maxsize=1)
+
         def lavora():
             try:
-                esito, errore, traccia = azione(), None, None
+                risultati.put((azione(), None, None))
             except Exception as eccezione:
-                esito, errore, traccia = None, eccezione, traceback.format_exc()
-            self.after(0, lambda: self._fine_lavoro(dopo, esito, errore, traccia))
+                risultati.put((None, eccezione, traceback.format_exc()))
 
         threading.Thread(target=lavora, daemon=True).start()
+        self._attendi_lavoro(dopo, risultati)
+
+    def _attendi_lavoro(self, dopo, risultati):
+        """Polling dal thread della GUI: nessuna chiamata Tk dal thread di lavoro."""
+        try:
+            esito, errore, traccia = risultati.get_nowait()
+        except queue.Empty:
+            self.after(80, lambda: self._attendi_lavoro(dopo, risultati))
+            return
+        self._fine_lavoro(dopo, esito, errore, traccia)
 
     def _fine_lavoro(self, dopo, esito, errore, traccia):
         self._occupato = False

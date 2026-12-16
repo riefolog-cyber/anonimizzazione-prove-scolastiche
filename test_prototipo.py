@@ -224,6 +224,13 @@ class TestLotto(unittest.TestCase):
             self._elabora(conferma_revisione=True, consegna=self.base / "non-esiste.txt",
                           griglia=self.base / "griglia.txt")
 
+    def test_schemi_nomi_precompilati(self):
+        schemi = lotto.compila_schemi_nomi(["Mario Rossi"])
+        studente, nota = lotto.abbina_studente("Ciao MARIO   Rossi!", ["Mario Rossi"], schemi)
+        self.assertEqual(studente, "Mario Rossi")
+        self.assertEqual(nota, "")
+        self.assertEqual(lotto.trova_studenti("Nessun nome qui", ["Mario Rossi"]), [])
+
 
 class TestTrascodifica(unittest.TestCase):
     def setUp(self):
@@ -353,6 +360,13 @@ class TestTrascodifica(unittest.TestCase):
         self.assertIn("Bravo: aggiungi la conclusione.", testo)
         self.assertIn("Voto: 7", testo)
         self.assertEqual(esito["cartella"].name, comuni.CARTELLA_FEEDBACK)
+
+    def test_nomi_file_riservati(self):
+        self.assertEqual(trascodifica._nome_file_sicuro("CON", "ABCDE"), "_CON")
+        self.assertEqual(trascodifica._nome_file_sicuro("com1", "ABCDE"), "_com1")
+        self.assertEqual(trascodifica._nome_file_sicuro("A/B:C*D", "ABCDE"), "A_B_C_D")
+        self.assertEqual(trascodifica._nome_file_sicuro("", "ABCDE"), "DA_ABBINARE_ABCDE")
+        self.assertEqual(trascodifica._nome_file_sicuro("Mario Rossi", "ABCDE"), "Mario Rossi")
 
 
 class TestEstrazione(unittest.TestCase):

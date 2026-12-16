@@ -6,6 +6,8 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
+Versione attuale: **0.4.0**.
+
 ## Avvio facile con la finestra grafica (consigliato)
 
 Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la finestra
@@ -15,14 +17,16 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   con "Sfoglia…", pulsanti "Modifica…" (editor integrato) e "Ripristina percorsi demo".
   I percorsi scelti vengono **ricordati** (`impostazioni_gui.json`).
 - **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file e stato;
-  filtro di ricerca con conteggio ("3 di 25 prove") e righe alternate; **doppio clic** apre il
-  testo anonimizzato in un editor integrato (Ctrl+S per salvare); pulsanti **Modifica testo**,
-  **Escludi dal lotto / Re includi** (l'esclusione è reversibile: il file diventa `.escluso`).
+  filtro di ricerca con conteggio ("3 di 25 prove") e righe alternate; **clic sulle intestazioni
+  ordina** (Codice, Studente, File, Stato; secondo clic: ordine inverso, freccia ▲▼); **doppio
+  clic** apre il testo anonimizzato in un editor integrato (Ctrl+S per salvare); pulsanti
+  **Modifica testo**, **Escludi dal lotto / Re includi** (esclusione reversibile, file `.escluso`).
 - **2 - Crea il file da dare all'agente IA**: si abilita solo dopo aver spuntato
   "Ho letto e corretto i testi in revisione/"; crea `DA_CONDIVIDERE_con_agente.md`
   con "Apri file per l'IA" e "Copia per la chat" (negli appunti). Accanto c'è la casella
   **"Chiedi all'IA anche una proposta di voto"** (attiva di default, non vincolante).
-- **3 - Risposta dell'agente IA e tabella finale**: incolla la risposta (o "Carica risposta
+- **3 - Risposta dell'agente IA e tabella finale**: all'avvio la GUI ricarica l'ultima risposta
+  da `risposta_agente.txt` se presente; incolla la risposta (o "Carica risposta
   da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)". La tabella riporta,
   oltre alle segnalazioni, `voto_proposto_ia` e `motivazione_voto` dell'IA e le tre colonne
   vuote del docente: `voto_docente`, `decisione_docente`, `note_docente`. Il pulsante
@@ -173,13 +177,14 @@ eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
 python -m unittest test_prototipo -v
 ```
 
-24 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+26 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, mappa e bundle,
 esclusione reversibile e rilancio, azzeramento sicuro (con rifiuto delle cartelle estranee),
-codici anomali ignorati, consegna mancante, formati di risposta dell'IA (CSV, tabella
-markdown, celle tra virgolette, codici sconosciuti/mancanti), protezione da formule Excel,
-proposta di voto nel bundle e in tabella (normalizzazione e colonne docente vuote), risposta
-enorme troncata, schede feedback per studente, estrazione TXT, formato non supportato.
+codici anomali ignorati, consegna mancante, schemi nomi precompilati, formati di risposta
+dell'IA (CSV, tabella markdown, celle tra virgolette, codici sconosciuti/mancanti), protezione
+da formule Excel, proposta di voto nel bundle e in tabella (normalizzazione e colonne docente
+vuote), risposta enorme troncata, schede feedback per studente (nomi file riservati di
+Windows compresi), estrazione TXT, formato non supportato.
 
 ## Limiti
 
