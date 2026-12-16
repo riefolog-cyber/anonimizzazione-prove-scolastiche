@@ -248,6 +248,25 @@ class TestLotto(unittest.TestCase):
         self.assertEqual(nota, "")
         self.assertEqual(lotto.trova_studenti("Nessun nome qui", ["Mario Rossi"]), [])
 
+    def test_tre_prove_in_parallelo(self):
+        (self.base / "prove" / "c.txt").write_text(
+            "Nome: Luca Verdi\nClasse: 2^A\n\nTema: prova\nTesto del terzo studente.\n",
+            encoding="utf-8")
+        (self.base / "classe.txt").write_text(
+            "Mario Rossi\nGiulia Bianchi\nLuca Verdi\n", encoding="utf-8")
+        risultato = self._elabora()
+        self.assertEqual(risultato["verificati"], 3)
+        self.assertEqual(len(risultato["errori"]), 0)
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        self.assertEqual({r["studente"] for r in mappa.values()},
+                         {"Mario Rossi", "Giulia Bianchi", "Luca Verdi"})
+        # L'ordine del rapporto segue l'ordine dei file, non l'ordine di completamento
+        rapporto = (self.uscita / lotto.FILE_RAPPORTO).read_text(encoding="utf-8")
+        self.assertLess(rapporto.index(mappa["a.txt"]["codice"]),
+                        rapporto.index(mappa["b.txt"]["codice"]))
+        self.assertLess(rapporto.index(mappa["b.txt"]["codice"]),
+                        rapporto.index(mappa["c.txt"]["codice"]))
+
 
 class TestTrascodifica(unittest.TestCase):
     def setUp(self):

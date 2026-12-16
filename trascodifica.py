@@ -35,7 +35,6 @@ from comuni import (
 )
 
 CAMPI_RISPOSTA = ["errori", "omissioni", "punti_di_forza", "feedback_proposto", "incertezza"]
-CAMPI_PROPOSTA_VOTO = ["voto_proposto", "motivazione_voto"]
 CAMPI_TABELLA = [
     "codice", "studente",
     "errori", "omissioni", "punti_di_forza", "feedback_proposto", "feedback_finale", "incertezza",

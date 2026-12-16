@@ -20,6 +20,7 @@ import argparse
 import re
 import secrets
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from anonimizza import anonimizza, carica_elenco, righe_da_ricontrollare
@@ -42,6 +43,8 @@ ESTENSIONI_SUPPORTATE = {".txt", ".pdf"} | ESTENSIONI_IMMAGINE
 # Senza I, O, 0, 1: il codice si legge e si ricopia senza errori.
 ALFABETO_CODICE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LUNGHEZZA_CODICE = 5
+# Quante prove estrarre (OCR/PDF) contemporaneamente: 2 tiene basso l'uso di CPU/disco.
+MAX_ESTRAZIONI_PARALLELE = 2
 
 CARTELLA_REVISIONE = "revisione"
 FILE_MARCATORE = ".lotto-docente"
@@ -336,6 +339,14 @@ def _correggi_duplicati(mappa):
                     riga["nota_abbinamento"] = f"{nota}; {avviso}" if nota else avviso
 
 
+def _estrai_sicuro(prova, lingua_ocr):
+    """Estrae il testo di una prova senza propagare l'eccezione (una prova rotta non blocca il lotto)."""
+    try:
+        return estrai_testo(prova, lingua_ocr=lingua_ocr), None
+    except Exception as errore:
+        return None, errore
+
+
 def _leggi_testo(percorso, predefinito, etichetta):
     """Legge un file di testo opzionale con messaggio d'errore chiaro."""
     if not percorso:
@@ -376,23 +387,24 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
 
     mappa = leggi_mappa(uscita / FILE_MAPPA)
     codici_usati = {riga["codice"] for riga in mappa.values()}
-    dettagli = []
+    voci_report = [None] * len(prove)
+    da_estrarre = []
 
-    for prova in prove:
+    for indice, prova in enumerate(prove):
         riga = mappa.get(prova.name)
         if riga and e_esclusa(revisione, riga["codice"]):
-            dettagli.append({
+            voci_report[indice] = {
                 "codice": riga["codice"],
                 "prova": prova.name,
                 "righe": ["- Esclusa dal docente (file .escluso): esclusione mantenuta, testo non rigenerato."],
-            })
+            }
             continue
         if riga and _file_revisione(revisione, riga["codice"]).exists():
-            dettagli.append({
+            voci_report[indice] = {
                 "codice": riga["codice"],
                 "prova": prova.name,
                 "righe": ["- Testo gia' presente in revisione/: non rigenerato (eventuali correzioni intatte)."],
-            })
+            }
             continue
         if conferma_revisione:
             # In fase di conferma non si genera nulla di nuovo: si invia solo cio' che il
@@ -402,15 +414,30 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
             else:
                 stato = ("- Ignorata: prova nuova, va prima elaborata e revisionata "
                          "(rilancia senza --conferma-revisione).")
-            dettagli.append({"codice": riga["codice"] if riga else None, "prova": prova.name, "righe": [stato]})
+            voci_report[indice] = {"codice": riga["codice"] if riga else None,
+                                   "prova": prova.name, "righe": [stato]}
             continue
-        try:
-            estrazione = estrai_testo(prova, lingua_ocr=lingua_ocr)
-        except Exception as errore:  # una prova illeggibile non blocca il lotto
-            dettagli.append({"codice": None, "prova": prova.name,
-                             "righe": [f"- ERRORE di estrazione: {errore}"]})
-            continue
+        da_estrarre.append((indice, prova))
 
+    # Fase 1: estrazione (OCR/PDF) in parallelo su piu' prove; una prova rotta non blocca il lotto.
+    risultati = []
+    if da_estrarre:
+        if len(da_estrarre) > 1:
+            lavoratori = min(MAX_ESTRAZIONI_PARALLELE, len(da_estrarre))
+            with ThreadPoolExecutor(max_workers=lavoratori) as pool:
+                risultati = list(pool.map(lambda voce: (voce, _estrai_sicuro(voce[1], lingua_ocr)),
+                                          da_estrarre))
+        else:
+            voce = da_estrarre[0]
+            risultati = [(voce, _estrai_sicuro(voce[1], lingua_ocr))]
+
+    # Fase 2: codici, anonimizzazione e scritture, in ordine stabile come la cartella.
+    for (indice, prova), (estrazione, errore) in risultati:
+        if errore is not None:
+            voci_report[indice] = {"codice": None, "prova": prova.name,
+                                   "righe": [f"- ERRORE di estrazione: {errore}"]}
+            continue
+        riga = mappa.get(prova.name)
         testo = estrazione.testo
         if riga:
             codice, nota = riga["codice"], riga["nota_abbinamento"]
@@ -445,8 +472,9 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
                             for n, spie, testo_riga in da_ricontrollare]
         if nota:
             righe_dettaglio.append(f"- Abbinamento: {nota}")
-        dettagli.append({"codice": codice, "prova": prova.name, "righe": righe_dettaglio})
+        voci_report[indice] = {"codice": codice, "prova": prova.name, "righe": righe_dettaglio}
 
+    dettagli = [voce for voce in voci_report if voce is not None]
     _correggi_duplicati(mappa)
     scrivi_mappa(uscita / FILE_MAPPA, list(mappa.values()))
     scrivi_rapporto(uscita / FILE_RAPPORTO, dettagli, mappa)

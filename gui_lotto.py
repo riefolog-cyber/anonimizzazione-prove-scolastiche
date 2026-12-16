@@ -18,7 +18,7 @@ from tkinter import filedialog, messagebox, ttk
 import estrai_testo
 import lotto
 import trascodifica
-from comuni import VERSIONE, scrivi_testo_sicuro
+from comuni import CARTELLA_FEEDBACK, VERSIONE, scrivi_testo_sicuro
 
 BASE = Path(__file__).resolve().parent
 DEMO = BASE / "demo"
@@ -270,10 +270,14 @@ class App(tk.Tk):
     def _barra_menu(self):
         barra = tk.Menu(self)
         menu_file = tk.Menu(barra, tearoff=0)
+        menu_file.add_command(label="Aggiorna elenco (F5)", command=self._aggiorna_tutto)
+        menu_file.add_separator()
         menu_file.add_command(label="Apri cartella di uscita",
                               command=lambda: self._apri(self._uscita()))
         menu_file.add_command(label="Apri cartella revisione",
                               command=lambda: self._apri(self._uscita() / CARTELLA_REVISIONE))
+        menu_file.add_command(label="Apri cartella feedback",
+                              command=lambda: self._apri(self._uscita() / CARTELLA_FEEDBACK))
         menu_file.add_separator()
         menu_file.add_command(label="Svuota lotto...", command=self._nuovo_lotto)
         menu_file.add_separator()
@@ -284,6 +288,11 @@ class App(tk.Tk):
         menu_guida.add_command(label="Informazioni", command=self._mostra_informazioni)
         barra.add_cascade(label="Guida", menu=menu_guida)
         self.configure(menu=barra)
+
+    def _aggiorna_tutto(self):
+        """F5: rilegge gli strumenti e ricarica l'elenco delle prove."""
+        self._aggiorna_chip()
+        self._aggiorna_tabella()
 
     def _mostra_informazioni(self):
         messagebox.showinfo(
@@ -307,6 +316,7 @@ class App(tk.Tk):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
         self._barra_menu()
+        self.bind("<F5>", lambda _evento: self._aggiorna_tutto())
         self._intestazione()
 
         esterno = ttk.Frame(self)

@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.5.0**.
+Versione attuale: **0.6.0**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -43,8 +43,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
 - La finestra si adatta allo schermo e il contenuto è **scorrevole** (barra a destra o rotella
   del mouse): se lo schermo è piccolo o il zoom di Windows è alto, le sezioni in basso non
   vengono tagliate ma si raggiungono scorrendo.
-- Barra dei menu **File** (apri cartelle, svuota lotto, esci) e **Guida** (Come si usa,
-  Informazioni con versione e link al repository).
+- Barra dei menu **File** (Aggiorna elenco con **F5**, apri cartelle uscita/revisione/feedback,
+  svuota lotto, esci) e **Guida** (Come si usa, Informazioni con versione e link al repository).
 
 ### Cosa condividere e cosa no
 
@@ -152,7 +152,8 @@ file (con le correzioni del docente) invece di rigenerarlo.
 - **Prestazioni**: i termini dell'elenco sono sostituiti con un'unica espressione regolare
   (una scansione invece di una per termine), i termini più lunghi prima ("Mario Rossi"
   prima di "Mario"); il filtro dell'elenco è ritardato (debounce 150 ms) per non ricostruire
-  la tabella a ogni tasto premuto.
+  la tabella a ogni tasto premuto; l'estrazione (OCR/PDF) di più prove procede in parallelo
+  (fino a 2 lavoratori) mantenendo l'ordine dei file nel rapporto.
 
 ## Struttura del progetto
 
@@ -182,15 +183,16 @@ eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
 python -m unittest test_prototipo -v
 ```
 
-29 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+30 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, mappa e bundle,
 esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate, schede
-feedback rimosse), codici anomali ignorati, consegna mancante, schemi nomi precompilati,
-difesa da istruzioni scritte nelle prove, formati di risposta dell'IA (CSV, tabella markdown,
-celle tra virgolette, codici sconosciuti/mancanti), protezione da formule Excel, proposta di
-voto nel bundle e in tabella (normalizzazione e colonne docente vuote), risposta enorme
-troncata, schede feedback per studente (nomi file riservati di Windows e ripristino
-dell'apostrofo di protezione compresi), estrazione TXT, formato non supportato.
+feedback rimosse), codici anomali ignorati, consegna mancante, schemi nomi precompilati, tre
+prove estratte in parallelo (ordine del rapporto preservato), difesa da istruzioni scritte
+nelle prove, formati di risposta dell'IA (CSV, tabella markdown, celle tra virgolette,
+codici sconosciuti/mancanti), protezione da formule Excel, proposta di voto nel bundle e in
+tabella (normalizzazione e colonne docente vuote), risposta enorme troncata, schede feedback
+per studente (nomi file riservati di Windows e ripristino dell'apostrofo di protezione
+compresi), estrazione TXT, formato non supportato.
 
 ## Limiti
 
