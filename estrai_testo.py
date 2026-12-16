@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Estrazione locale del testo da TXT, PDF e immagini.
+
+- PDF con testo incorporato: usa `pdftotext` (Poppler), se disponibile.
+- PDF scansionati e immagini: renderizza/prepara le pagine in locale e usa
+  Tesseract OCR. Nessuna chiamata di rete.
+- Le pagine di un PDF scansionato vengono OCR-izzate in parallelo (fino a 4
+  processi), mantenendo l'ordine delle pagine.
+- I file temporanei delle pagine vengono creati in una cartella temporanea
+  e cancellati al termine. L'originale non viene modificato ne' copiato
+  nella cartella di uscita.
+"""
+
+from __future__ import annotations
+
+import csv
+import functools
+import io
+import os
+import shutil
+import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+ESTENSIONI_IMMAGINE = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"}
+SOGLIA_CONFIDENZA_BASSA = 70
+MAX_OCR_PARALLELI = 4
+TIMEOUT_COMANDO = 300  # secondi per pagina/comando: evita blocchi se un tool si impianta
+_percorsi_aggiunti = False
+
+
+@dataclass
+class RisultatoEstrazione:
+    testo: str
+    tipo: str
+    pagine: int = 1
+    ocr_usato: bool = False
+    confidenza_media: float | None = None
+    avvisi: list[str] = field(default_factory=list)
+
+
+@functools.lru_cache(maxsize=None)
+def _ha(programma: str) -> bool:
+    """Presenza di un eseguibile nel PATH (calcolata una sola volta per sessione)."""
+    return bool(shutil.which(programma))
+
+
+def aggiungi_percorsi_comuni():
+    """Aggiunge al PATH i percorsi tipici di Tesseract/Poppler su Windows, se esistono.
+
+    Serve quando il programma viene avviato senza avvia_gui.bat (es. direttamente con
+    python gui_lotto.py) e gli strumenti non sono configurati a livello di sistema.
+    """
+    global _percorsi_aggiunti
+    if _percorsi_aggiunti or os.name != "nt":
+        return
+    _percorsi_aggiunti = True
+    candidati = [
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tesseract-OCR",
+        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Tesseract-OCR",
+        Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Programs" / "Tesseract-OCR",
+    ]
+    for base in (Path(os.environ.get("ProgramFiles", r"C:\Program Files")),
+                 Path(r"C:\tools"),
+                 Path(os.environ.get("USERPROFILE", str(Path.home()))) / "scoop" / "apps"):
+        try:
+            for cartella in base.glob("poppler*"):
+                candidati.append(cartella / "Library" / "bin")
+        except OSError:
+            pass
+    aggiunti = False
+    for cartella in candidati:
+        if cartella.is_dir() and str(cartella) not in os.environ.get("PATH", ""):
+            os.environ["PATH"] = str(cartella) + os.pathsep + os.environ.get("PATH", "")
+            aggiunti = True
+    if aggiunti:
+        _ha.cache_clear()
+        _lingua_ocr.cache_clear()
+
+
+def strumenti_disponibili() -> dict[str, bool]:
+    """Stato di OCR e PDF, usato dalla GUI per mostrare gli indicatori."""
+    aggiungi_percorsi_comuni()
+    return {
+        "ocr": _ha("tesseract"),
+        "pdf": _ha("pdftotext") and _ha("pdftoppm"),
+    }
+
+
+def _esegui(comando: list[str]) -> subprocess.CompletedProcess:
+    """Esegue un programma locale e decodifica l'output come UTF-8.
+
+    Tesseract e Poppler scrivono UTF-8: con `text=True` Python userebbe la
+    codifica locale di Windows (cp1252) e gli accenti diventerebbero errati.
+    """
+    try:
+        risultato = subprocess.run(comando, check=True, capture_output=True,
+                                   timeout=TIMEOUT_COMANDO)
+    except subprocess.TimeoutExpired as errore:
+        raise RuntimeError(
+            f"{comando[0]} non ha risposto entro {TIMEOUT_COMANDO} secondi: "
+            "prova ad aumentare il contrasto/ridurre le pagine o riavvia il programma.") from errore
+    risultato.stdout = risultato.stdout.decode("utf-8", errors="replace")
+    risultato.stderr = risultato.stderr.decode("utf-8", errors="replace")
+    return risultato
+
+
+@functools.lru_cache(maxsize=None)
+def _lingua_ocr() -> str:
+    """Preferisce italiano+inglese; ripiega sulle lingue installate."""
+    try:
+        out = _esegui(["tesseract", "--list-langs"]).stdout
+    except Exception:
+        return "ita+eng"
+    lingue = {r.strip() for r in out.splitlines()[1:] if r.strip()}
+    if {"ita", "eng"} <= lingue:
+        return "ita+eng"
+    if "ita" in lingue:
+        return "ita"
+    return "eng"
+
+
+def _avviso_confidenza(confidenza: float | None) -> list[str]:
+    if confidenza is not None and confidenza < SOGLIA_CONFIDENZA_BASSA:
+        return [f"Confidenza OCR media bassa ({confidenza:.0f}%): ricontrolla la trascrizione parola per parola."]
+    return []
+
+
+def _prepara_immagine(sorgente: Path, destinazione: Path) -> None:
+    """Scala di grigi, ingrandimento se piccola, contrasto. Solo locale."""
+    try:
+        from PIL import Image, ImageEnhance, ImageOps
+    except ImportError:
+        shutil.copyfile(sorgente, destinazione)
+        return
+    with Image.open(sorgente) as img:
+        img = ImageOps.exif_transpose(img).convert("L")
+        # Tesseract lavora meglio intorno ai 300 dpi: ingrandisci le immagini piccole.
+        if max(img.size) < 2000:
+            fattore = 2000 / max(img.size)
+            img = img.resize((round(img.width * fattore), round(img.height * fattore)))
+        img = ImageOps.autocontrast(img)
+        img = ImageEnhance.Sharpness(img).enhance(1.5)
+        # Salva senza EXIF/metadati dell'originale.
+        img.save(destinazione, format="PNG")
+
+
+def _ocr_immagine(percorso: Path, lingua: str) -> tuple[str, float | None]:
+    if not _ha("tesseract"):
+        raise RuntimeError(
+            "Tesseract OCR non trovato. Installalo in locale "
+            "(Linux: tesseract-ocr e tesseract-ocr-ita; macOS: brew install tesseract tesseract-lang; "
+            "Windows: installer UB Mannheim) e riprova."
+        )
+    with tempfile.TemporaryDirectory(prefix="ocr-prova-") as tmp:
+        preparata = Path(tmp) / "pagina.png"
+        _prepara_immagine(percorso, preparata)
+        # TSV per ricavare testo e confidenza media per parola.
+        out = _esegui(["tesseract", str(preparata), "stdout", "-l", lingua, "--psm", "6",
+                       "--dpi", "300", "tsv"]).stdout
+    righe: dict[tuple[str, str, str], list[str]] = {}
+    confidenze: list[float] = []
+    lettore = csv.DictReader(io.StringIO(out, newline=""), delimiter="\t", quoting=csv.QUOTE_NONE)
+    for riga in lettore:
+        parola = (riga.get("text") or "").strip()
+        if not parola:
+            continue
+        chiave = (riga.get("block_num", ""), riga.get("par_num", ""), riga.get("line_num", ""))
+        righe.setdefault(chiave, []).append(parola)
+        try:
+            conf = float(riga.get("conf", -1))
+        except ValueError:
+            conf = -1
+        if conf >= 0:
+            confidenze.append(conf)
+    testo = "\n".join(" ".join(parole) for parole in righe.values())
+    media = sum(confidenze) / len(confidenze) if confidenze else None
+    return testo, media
+
+
+def _testo_pdf_incorporato(percorso: Path) -> str:
+    if not _ha("pdftotext"):
+        return ""
+    with tempfile.TemporaryDirectory(prefix="pdf-prova-") as tmp:
+        uscita = Path(tmp) / "testo.txt"
+        _esegui(["pdftotext", "-layout", str(percorso), str(uscita)])
+        return uscita.read_text(encoding="utf-8", errors="replace")
+
+
+def _pagine_pdf_come_immagini(percorso: Path, cartella: Path, dpi: int = 300) -> list[Path]:
+    if not _ha("pdftoppm"):
+        raise RuntimeError(
+            "pdftoppm (Poppler) non trovato: serve per trasformare un PDF scansionato in immagini da OCR. "
+            "Linux: poppler-utils; macOS: brew install poppler; Windows: Poppler for Windows."
+        )
+    prefisso = cartella / "pagina"
+    _esegui(["pdftoppm", "-png", "-r", str(dpi), str(percorso), str(prefisso)])
+    return sorted(cartella.glob("pagina-*.png"))
+
+
+def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> RisultatoEstrazione:
+    aggiungi_percorsi_comuni()
+    percorso = Path(percorso)
+    if not percorso.exists():
+        raise FileNotFoundError(f"File non trovato: {percorso}")
+    ext = percorso.suffix.lower()
+    lingua = lingua_ocr or _lingua_ocr()
+
+    if ext == ".txt":
+        return RisultatoEstrazione(percorso.read_text(encoding="utf-8", errors="replace"), "testo")
+
+    if ext in ESTENSIONI_IMMAGINE:
+        testo, conf = _ocr_immagine(percorso, lingua)
+        return RisultatoEstrazione(testo, "immagine OCR", 1, True, conf, _avviso_confidenza(conf))
+
+    if ext == ".pdf":
+        incorporato = _testo_pdf_incorporato(percorso)
+        # Se il PDF contiene gia' testo leggibile, evitiamo l'OCR.
+        caratteri_utili = sum(c.isalnum() for c in incorporato)
+        if caratteri_utili >= 100:
+            pagine = max(1, incorporato.count("\f") + (0 if incorporato.endswith("\f") else 1))
+            return RisultatoEstrazione(incorporato.replace("\f", "\n"), "PDF con testo", pagine)
+        # PDF scansionato: renderizza le pagine e applica OCR locale in parallelo.
+        with tempfile.TemporaryDirectory(prefix="pdf-ocr-") as tmp:
+            immagini = _pagine_pdf_come_immagini(percorso, Path(tmp))
+            if not immagini:
+                raise RuntimeError("Nessuna pagina ricavata dal PDF.")
+            lavoratori = min(MAX_OCR_PARALLELI, len(immagini))
+            with ThreadPoolExecutor(max_workers=lavoratori) as pool:
+                risultati = list(pool.map(lambda immagine: _ocr_immagine(immagine, lingua), immagini))
+            testi, confidenze = [], []
+            for indice, (testo, conf) in enumerate(risultati, start=1):
+                testi.append(f"\n--- Pagina {indice} ---\n{testo}")
+                if conf is not None:
+                    confidenze.append(conf)
+            media = sum(confidenze) / len(confidenze) if confidenze else None
+            avvisi = ["PDF senza testo incorporato sufficiente: usato OCR locale sulle pagine scansionate."]
+            avvisi += _avviso_confidenza(media)
+            return RisultatoEstrazione("\n".join(testi).strip(), "PDF scansionato OCR",
+                                       len(immagini), True, media, avvisi)
+
+    raise ValueError(f"Formato non supportato: {ext}. Usa .txt, .pdf, .png, .jpg, .jpeg, .tif, .tiff, .webp o .bmp.")

@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""Test automatici del prototipo (solo libreria standard).
+
+Esecuzione:
+  python -m unittest test_prototipo -v
+
+Coprono: anonimizzazione, lotto (mappa, esclusione reversibile, azzeramento),
+trascodifica (formati di risposta, protezione CSV injection), estrazione testo.
+"""
+
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import comuni
+import lotto
+import trascodifica
+from anonimizza import anonimizza
+from estrai_testo import estrai_testo
+
+PROVA_MARIO = """Nome: Mario Rossi
+Classe: 4^B
+Data: 12/12/2026
+Contatto: mario.rossi@esempio.it - 333 1234567
+
+Tema: il valore del silenzio nel dialogo.
+A casa mia, mio padre dice che il silenzio aiuta ad ascoltare davvero.
+"""
+
+PROVA_GIULIA = """Nome: Giulia Bianchi
+Classe: 3^A
+Data: 15/02/2026
+Contatto: giulia.bianchi@esempio.it
+
+Tema: il valore del silenzio nel dialogo.
+Secondo me il silenzio lascia spazio all'altro.
+"""
+
+
+def crea_cartella_temporanea(prove):
+    cartella = Path(tempfile.mkdtemp(prefix="test-prototipo-"))
+    (cartella / "prove").mkdir()
+    for nome, contenuto in prove.items():
+        (cartella / "prove" / nome).write_text(contenuto, encoding="utf-8")
+    (cartella / "classe.txt").write_text("Mario Rossi\nGiulia Bianchi\n", encoding="utf-8")
+    (cartella / "consegna.txt").write_text("Scrivi un breve testo argomentativo.", encoding="utf-8")
+    (cartella / "griglia.txt").write_text("- Tesi chiara\n- Almeno due argomenti\n", encoding="utf-8")
+    return cartella
+
+
+class TestAnonimizza(unittest.TestCase):
+    def test_sostituzioni_principali(self):
+        testo, conteggi, mappa = anonimizza(PROVA_MARIO, ["Mario Rossi", "Mario", "Rossi"])
+        self.assertNotIn("Mario", testo)
+        self.assertNotIn("Rossi", testo)
+        self.assertNotIn("mario.rossi@esempio.it", testo)
+        self.assertNotIn("333 1234567", testo)
+        self.assertNotIn("12/12/2026", testo)
+        self.assertIn("[TERMINE_ELENCO_1]", testo)  # il nome intero, non due mezzi nomi
+        self.assertIn("EMAIL", conteggi)
+        self.assertIn("TELEFONO", conteggi)
+        self.assertTrue(any(originale == "mario rossi" for (_, originale) in mappa))
+
+    def test_email_rimossa_prima_dei_termini(self):
+        testo, _, _ = anonimizza("Scrivi a Mario.Rossi@esempio.it oggi", ["Mario", "Rossi"])
+        self.assertNotIn("esempio.it", testo)
+        self.assertIn("[EMAIL_1]", testo)
+
+    def test_senza_termini_invariato(self):
+        testo, conteggi, _ = anonimizza("Testo neutro senza dati.", [])
+        self.assertEqual(testo, "Testo neutro senza dati.")
+        self.assertEqual(conteggi, {})
+
+
+class TestComuni(unittest.TestCase):
+    def test_testo_sicuro_csv(self):
+        self.assertEqual(comuni.testo_sicuro_csv("ciao"), "ciao")
+        self.assertTrue(comuni.testo_sicuro_csv("=SOMMA(A1)").startswith("'="))
+        self.assertTrue(comuni.testo_sicuro_csv("+1").startswith("'+"))
+        self.assertEqual(comuni.testo_sicuro_csv(None), "")
+
+    def test_scrittura_e_lettura_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "prova.csv"
+            comuni.scrivi_righe_csv(percorso, ["a", "b"], [{"a": "=1+1", "b": "ok"}])
+            righe = comuni.leggi_righe_csv(percorso)
+            self.assertEqual(righe, [{"a": "'=1+1", "b": "ok"}])
+
+    def test_nomi_file_condivisi(self):
+        self.assertEqual(lotto.FILE_MAPPA, comuni.FILE_MAPPA)
+        self.assertEqual(lotto.FILE_BUNDLE, comuni.FILE_BUNDLE)
+        self.assertEqual(lotto.FILE_RAPPORTO, comuni.FILE_RAPPORTO)
+        self.assertEqual(trascodifica.FILE_MAPPA, comuni.FILE_MAPPA)
+        self.assertEqual(trascodifica.FILE_VALUTAZIONI, comuni.FILE_VALUTAZIONI)
+
+    def test_scrittura_atomica(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "file.txt"
+            comuni.scrivi_testo_sicuro(percorso, "prima")
+            comuni.scrivi_testo_sicuro(percorso, "seconda")
+            self.assertEqual(percorso.read_text(encoding="utf-8"), "seconda")
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["file.txt"])
+
+    def test_codice_valido(self):
+        self.assertTrue(comuni.codice_valido("K7QM2"))
+        self.assertFalse(comuni.codice_valido("k7qm2"))
+        self.assertFalse(comuni.codice_valido("../../x"))
+        self.assertFalse(comuni.codice_valido("TOOLONG"))
+        self.assertFalse(comuni.codice_valido(""))
+        self.assertFalse(comuni.codice_valido(None))
+
+
+class TestLotto(unittest.TestCase):
+    def setUp(self):
+        self.base = crea_cartella_temporanea({"a.txt": PROVA_MARIO, "b.txt": PROVA_GIULIA})
+        self.uscita = self.base / "uscita"
+
+    def tearDown(self):
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def _elabora(self, **extra):
+        return lotto.elabora_lotto(
+            self.base / "prove", classe=self.base / "classe.txt", uscita=self.uscita,
+            log=lambda *_a: None, **extra)
+
+    def test_elabora_mappa_e_bundle(self):
+        risultato = self._elabora()
+        self.assertEqual(len(risultato["prove"]), 2)
+        self.assertEqual(risultato["verificati"], 2)
+        self.assertTrue((self.uscita / lotto.FILE_MARCATORE).exists())
+
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        studenti = {riga["studente"] for riga in mappa.values()}
+        self.assertEqual(studenti, {"Mario Rossi", "Giulia Bianchi"})
+
+        for riga in mappa.values():
+            testo = (self.uscita / "revisione" / f"{riga['codice']}.txt").read_text(encoding="utf-8")
+            for vietato in ("Mario", "Rossi", "Giulia", "Bianchi", "@esempio.it", "1234567"):
+                self.assertNotIn(vietato, testo)
+
+        risultato2 = self._elabora(conferma_revisione=True, consegna=self.base / "consegna.txt",
+                                   griglia=self.base / "griglia.txt")
+        self.assertEqual(risultato2["incluse"], 2)
+        bundle = risultato2["bundle"].read_text(encoding="utf-8")
+        for riga in mappa.values():
+            self.assertIn(f"## PROVA {riga['codice']}", bundle)
+        self.assertIn("NON assegnare voti", bundle)
+
+    def test_esclusione_reversibile(self):
+        self._elabora()
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        codice_mario = next(r["codice"] for r in mappa.values() if r["studente"] == "Mario Rossi")
+        self.assertTrue(lotto.escludi_prova(self.uscita, codice_mario))
+        self.assertTrue(lotto.e_esclusa(self.uscita / "revisione", codice_mario))
+
+        # Rilancio senza conferma: l'esclusione non viene annullata
+        self._elabora()
+        self.assertTrue(lotto.e_esclusa(self.uscita / "revisione", codice_mario))
+
+        # Bundle: esclusa con motivo
+        risultato = self._elabora(conferma_revisione=True, consegna=self.base / "consegna.txt",
+                                  griglia=self.base / "griglia.txt")
+        self.assertEqual(risultato["incluse"], 1)
+        self.assertEqual(risultato["escluse"][0]["motivo"], "esclusa dal docente")
+        bundle = risultato["bundle"].read_text(encoding="utf-8")
+        self.assertNotIn(f"## PROVA {codice_mario}", bundle)
+
+        # Re-inclusione
+        self.assertTrue(lotto.reintegra_prova(self.uscita, codice_mario))
+        risultato2 = self._elabora(conferma_revisione=True, consegna=self.base / "consegna.txt",
+                                   griglia=self.base / "griglia.txt")
+        self.assertEqual(risultato2["incluse"], 2)
+
+    def test_azzeramento_sicuro(self):
+        self._elabora()
+        self.assertTrue(lotto.cartella_lotto_gestita(self.uscita))
+        eliminati = lotto.azzera_lotto(self.uscita)
+        self.assertTrue(eliminati)
+        self.assertFalse((self.uscita / lotto.FILE_MAPPA).exists())
+        self.assertFalse((self.uscita / "revisione").exists())
+
+        altra = self.base / "non-un-lotto"
+        altra.mkdir()
+        (altra / "documento.txt").write_text("roba mia", encoding="utf-8")
+        self.assertFalse(lotto.cartella_lotto_gestita(altra))
+        with self.assertRaises(RuntimeError):
+            lotto.azzera_lotto(altra)
+        self.assertTrue((altra / "documento.txt").exists())
+
+    def test_proposta_voto_nel_bundle(self):
+        self._elabora()
+        senza = self._elabora(conferma_revisione=True, consegna=self.base / "consegna.txt",
+                              griglia=self.base / "griglia.txt")
+        testo_senza = senza["bundle"].read_text(encoding="utf-8")
+        self.assertNotIn("voto_proposto", testo_senza)
+        self.assertIn("NON assegnare voti", testo_senza)
+
+        con = self._elabora(conferma_revisione=True, consegna=self.base / "consegna.txt",
+                            griglia=self.base / "griglia.txt", proponi_voto=True)
+        testo_con = con["bundle"].read_text(encoding="utf-8")
+        self.assertIn("voto_proposto;motivazione_voto", testo_con)
+        self.assertIn("NON vincolante", testo_con)
+        self.assertTrue(con["proponi_voto"])
+
+    def test_codici_anomali_ignorati(self):
+        self._elabora()
+        percorso = self.uscita / lotto.FILE_MAPPA
+        comuni.scrivi_righe_csv(percorso, lotto.CAMPI_MAPPA, [
+            {"codice": "../../x", "studente": "Intruso", "file_originale": "evil.txt",
+             "nota_abbinamento": ""},
+            {"codice": "K7QM2", "studente": "Mario Rossi", "file_originale": "a.txt",
+             "nota_abbinamento": ""},
+        ])
+        mappa = lotto.leggi_mappa(percorso)
+        self.assertEqual(list(mappa), ["a.txt"])
+        self.assertFalse(lotto.escludi_prova(self.uscita, "../../x"))
+        self.assertFalse(lotto.reintegra_prova(self.uscita, "../../x"))
+        self.assertFalse((self.base / "x.txt").exists())
+
+    def test_consegna_mancante(self):
+        self._elabora()
+        with self.assertRaises(RuntimeError):
+            self._elabora(conferma_revisione=True, consegna=self.base / "non-esiste.txt",
+                          griglia=self.base / "griglia.txt")
+
+
+class TestTrascodifica(unittest.TestCase):
+    def setUp(self):
+        self.base = crea_cartella_temporanea({"a.txt": PROVA_MARIO, "b.txt": PROVA_GIULIA})
+        self.uscita = self.base / "uscita"
+        lotto.elabora_lotto(self.base / "prove", classe=self.base / "classe.txt",
+                            uscita=self.uscita, log=lambda *_a: None)
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        self.codici = {r["studente"]: r["codice"] for r in mappa.values()}
+
+    def tearDown(self):
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def _risposta(self, contenuto):
+        percorso = self.base / "risposta.txt"
+        percorso.write_text(contenuto, encoding="utf-8")
+        return percorso
+
+    def test_formati_e_sicurezza(self):
+        codice_mario = self.codici["Mario Rossi"]
+        codice_giulia = self.codici["Giulia Bianchi"]
+        contenuto = "\n".join([
+            "Ecco la tabella:",
+            "```",
+            "codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza",
+            f"{codice_mario};=SOMMA(A1:A2);nessuna;buona tesi;Cita il testo;bassa",
+            "ZZZZZ;a;b;c;d;bassa",
+            "```",
+            f"| {codice_giulia} | lessico | introduzione | esempio | riformula | media |",
+        ])
+        risultato = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        self.assertEqual(risultato["esiti"], 2)
+        self.assertEqual(risultato["sconosciute"], ["ZZZZZ"])
+        righe = {r["codice"]: r for r in comuni.leggi_righe_csv(risultato["uscita"])}
+        mario = righe[codice_mario]
+        self.assertEqual(mario["errori"], "'=SOMMA(A1:A2)")  # formula neutralizzata
+        self.assertEqual(mario["feedback_finale"], "Cita il testo")
+        self.assertEqual(mario["voto_docente"], "")
+        self.assertEqual(mario["decisione_docente"], "")
+        self.assertEqual(righe[codice_giulia]["errori"], "lessico")
+
+    def test_codice_mancante(self):
+        codice_mario = self.codici["Mario Rossi"]
+        contenuto = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza\n"
+                     f"{codice_mario};x;y;z;w;bassa\n")
+        risultato = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        self.assertEqual(len(risultato["mancanti"]), 1)
+        righe = {r["codice"]: r for r in comuni.leggi_righe_csv(risultato["uscita"])}
+        altro = next(c for c in self.codici.values() if c != codice_mario)
+        self.assertEqual(righe[altro]["errori"], trascodifica.NESSUNA_RISPOSTA)
+
+    def test_mappa_mancante(self):
+        with self.assertRaises(FileNotFoundError):
+            trascodifica.esegui_trascodifica(
+                self._risposta("codice;errori\n"), lotto=self.base / "inesistente")
+
+    def test_proposta_voto_in_tabella(self):
+        codice_mario = self.codici["Mario Rossi"]
+        codice_giulia = self.codici["Giulia Bianchi"]
+        contenuto = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza;"
+                     "voto_proposto;motivazione_voto\n"
+                     f"{codice_mario};nessuno;conclusione;tesi chiara;aggiungi conclusione;bassa;"
+                     "7,5;Tesi e argomenti solidi\n"
+                     f"{codice_giulia};ambiguo;secondo argomento;esempio;chiarisci la frase;media;"
+                     "7/10;Prova essenziale\n")
+        risultato = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        righe = {r["codice"]: r for r in comuni.leggi_righe_csv(risultato["uscita"])}
+        self.assertEqual(righe[codice_mario]["voto_proposto_ia"], "7,5")
+        self.assertEqual(righe[codice_mario]["motivazione_voto"], "Tesi e argomenti solidi")
+        self.assertEqual(righe[codice_giulia]["voto_proposto_ia"], "7")
+        # Il docente approva, modifica o respinge: nessuna colonna docente precompilata
+        for codice in (codice_mario, codice_giulia):
+            self.assertEqual(righe[codice]["voto_docente"], "")
+            self.assertEqual(righe[codice]["decisione_docente"], "")
+            self.assertEqual(righe[codice]["note_docente"], "")
+
+    def test_normalizza_voto(self):
+        self.assertEqual(trascodifica._normalizza_voto("7,5"), "7,5")
+        self.assertEqual(trascodifica._normalizza_voto("7.5"), "7,5")
+        self.assertEqual(trascodifica._normalizza_voto("8/10"), "8")
+        self.assertEqual(trascodifica._normalizza_voto("nessuno"), "")
+        self.assertEqual(trascodifica._normalizza_voto("12"), "")
+        self.assertEqual(trascodifica._normalizza_voto(""), "")
+
+    def test_risposta_enorme_troncata(self):
+        codice_mario = self.codici["Mario Rossi"]
+        contenuto = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza\n"
+                     + ("x" * 100) + "\n"
+                     + f"{codice_mario};e;o;p;f;bassa\n")
+        originale = trascodifica.MAX_DIMENSIONE_RISPOSTA
+        trascodifica.MAX_DIMENSIONE_RISPOSTA = 60
+        try:
+            risultato = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        finally:
+            trascodifica.MAX_DIMENSIONE_RISPOSTA = originale
+        self.assertEqual(risultato["esiti"], 0)
+        self.assertEqual(len(risultato["mancanti"]), 2)
+
+    def test_cella_tra_virgolette(self):
+        codice_mario = self.codici["Mario Rossi"]
+        contenuto = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza\n"
+                     f'{codice_mario};"errore; con punto e virgola";nessuna;punti;feedback;bassa\n')
+        risultato = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        righe = {r["codice"]: r for r in comuni.leggi_righe_csv(risultato["uscita"])}
+        self.assertEqual(righe[codice_mario]["errori"], "errore; con punto e virgola")
+
+    def test_esporta_feedback(self):
+        cartella = self.base / "feedback-test"
+        cartella.mkdir()
+        tabella = cartella / "tab.csv"
+        comuni.scrivi_righe_csv(
+            tabella,
+            ["codice", "studente", "feedback_finale", "voto_docente"],
+            [
+                {"codice": "ABCDE", "studente": "Mario Rossi",
+                 "feedback_finale": "Bravo: aggiungi la conclusione.", "voto_docente": "7"},
+                {"codice": "FGHIJ", "studente": "Giulia Bianchi",
+                 "feedback_finale": "", "voto_docente": ""},
+                {"codice": "KLMNO", "studente": "DA_ABBINARE",
+                 "feedback_finale": "Da rivedere.", "voto_docente": ""},
+            ])
+        esito = trascodifica.esporta_feedback(tabella)
+        self.assertEqual(esito["creati"], 2)
+        nomi = sorted(p.name for p in esito["cartella"].iterdir())
+        self.assertEqual(nomi, ["DA_ABBINARE_KLMNO.txt", "Mario Rossi.txt"])
+        testo = (esito["cartella"] / "Mario Rossi.txt").read_text(encoding="utf-8")
+        self.assertIn("Bravo: aggiungi la conclusione.", testo)
+        self.assertIn("Voto: 7", testo)
+        self.assertEqual(esito["cartella"].name, comuni.CARTELLA_FEEDBACK)
+
+
+class TestEstrazione(unittest.TestCase):
+    def test_txt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "prova.txt"
+            percorso.write_text("Ciao mondo àèì", encoding="utf-8")
+            risultato = estrai_testo(percorso)
+            self.assertEqual(risultato.tipo, "testo")
+            self.assertFalse(risultato.ocr_usato)
+            self.assertEqual(risultato.testo, "Ciao mondo àèì")
+
+    def test_formato_non_supportato(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "prova.xyz"
+            percorso.write_text("contenuto", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                estrai_testo(percorso)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Piccole utilita' condivise dai moduli del prototipo.
+
+- scrittura atomica dei file (niente file troncati se l'app viene chiusa a meta');
+- scrittura/lettura CSV con punto e virgola in UTF-8 con BOM (Excel-friendly);
+- protezione delle celle CSV da formule Excel (CSV injection): la risposta
+  dell'agente IA e' testo esterno e non deve mai diventare una formula.
+"""
+
+import csv
+import io
+import os
+import re
+import tempfile
+from pathlib import Path
+
+DELIMITATORE_CSV = ";"
+
+# Nomi dei file prodotti dal lotto, condivisi da lotto.py, trascodifica.py e GUI.
+FILE_MAPPA = "NON_CONDIVIDERE_mappa_identita.csv"
+FILE_RAPPORTO = "NON_CONDIVIDERE_rapporto_revisione.md"
+FILE_BUNDLE = "DA_CONDIVIDERE_con_agente.md"
+FILE_VALUTAZIONI = "NON_CONDIVIDERE_valutazioni_da_confermare.csv"
+FILE_RISPOSTA = "risposta_agente.txt"
+CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
+
+_RE_CODICE = re.compile(r"^[A-Z0-9]{5}$")
+
+
+def codice_valido(codice):
+    """True se il codice ha esattamente il formato atteso (difesa da percorsi anomali)."""
+    return bool(_RE_CODICE.fullmatch(str(codice or "")))
+
+
+def testo_sicuro_csv(valore):
+    """Rende innocuo un valore che Excel potrebbe interpretare come formula."""
+    testo = "" if valore is None else str(valore)
+    if testo[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + testo
+    return testo
+
+
+def scrivi_testo_sicuro(percorso, testo, encoding="utf-8"):
+    """Scrittura atomica: file temporaneo nella stessa cartella, poi sostituzione."""
+    percorso = Path(percorso)
+    percorso.parent.mkdir(parents=True, exist_ok=True)
+    descrittore, temporaneo = tempfile.mkstemp(
+        dir=str(percorso.parent), prefix=".tmp-", suffix=percorso.suffix)
+    try:
+        with os.fdopen(descrittore, "w", encoding=encoding, newline="") as file:
+            file.write(testo)
+        os.replace(temporaneo, percorso)
+    except BaseException:
+        try:
+            os.unlink(temporaneo)
+        except OSError:
+            pass
+        raise
+
+
+def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):
+    """Righe di un CSV come dizionari; accetta file con o senza BOM."""
+    percorso = Path(percorso)
+    if not percorso.exists():
+        return []
+    with percorso.open(newline="", encoding="utf-8-sig") as file:
+        return [dict(riga) for riga in csv.DictReader(file, delimiter=delimiter)]
+
+
+def scrivi_righe_csv(percorso, campi, righe, delimiter=DELIMITATORE_CSV,
+                     encoding="utf-8-sig", proteggi=True):
+    """Scrive un CSV in modo atomico, neutralizzando le celle pericolose per Excel."""
+    contenitore = io.StringIO(newline="")
+    scrittore = csv.DictWriter(contenitore, fieldnames=campi, delimiter=delimiter)
+    scrittore.writeheader()
+    for riga in righe:
+        dati = dict(riga)
+        if proteggi:
+            dati = {chiave: testo_sicuro_csv(valore) for chiave, valore in dati.items()}
+        scrittore.writerow(dati)
+    scrivi_testo_sicuro(percorso, contenitore.getvalue(), encoding=encoding)

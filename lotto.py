@@ -1,0 +1,525 @@
+#!/usr/bin/env python3
+"""Uso a lotti per una classe: anonimizza piu' prove e prepara un unico file per l'agente IA.
+
+- Accetta un file singolo o una cartella di prove (.txt, .pdf, immagini con OCR locale).
+- Per ogni prova genera un codice casuale (es. K7QM2) e scrive il testo anonimizzato
+  in revisione/<codice>.txt: e' il file che il docente legge e puo' correggere a mano.
+- La corrispondenza codice -> studente resta solo in locale, in
+  NON_CONDIVIDERE_mappa_identita.csv. I codici non derivano da alcun dato personale.
+- Con --conferma-revisione crea DA_CONDIVIDERE_con_agente.md con tutte le prove
+  cosi' come sono in revisione/ (quindi con le eventuali correzioni del docente) e le
+  istruzioni per l'agente: segnalazioni e feedback, mai il voto.
+
+Uso:
+  python lotto.py cartella_prove --classe classe.txt --uscita uscita-classe
+  python lotto.py cartella_prove --classe classe.txt --uscita uscita-classe \
+      --consegna consegna.txt --griglia griglia.txt --conferma-revisione
+"""
+
+import argparse
+import re
+import secrets
+import sys
+from pathlib import Path
+
+from anonimizza import anonimizza, carica_elenco, righe_da_ricontrollare
+from comuni import (
+    FILE_BUNDLE,
+    FILE_MAPPA,
+    FILE_RAPPORTO,
+    FILE_RISPOSTA,
+    FILE_VALUTAZIONI,
+    codice_valido,
+    leggi_righe_csv,
+    scrivi_righe_csv,
+    scrivi_testo_sicuro,
+)
+from estrai_testo import ESTENSIONI_IMMAGINE, estrai_testo
+
+ESTENSIONI_SUPPORTATE = {".txt", ".pdf"} | ESTENSIONI_IMMAGINE
+
+# Senza I, O, 0, 1: il codice si legge e si ricopia senza errori.
+ALFABETO_CODICE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+LUNGHEZZA_CODICE = 5
+
+CARTELLA_REVISIONE = "revisione"
+FILE_MARCATORE = ".lotto-docente"
+SUFFISSO_ESCLUSO = ".escluso"
+CAMPI_MAPPA = ["codice", "studente", "file_originale", "nota_abbinamento"]
+
+
+def _file_revisione(revisione, codice):
+    return Path(revisione) / f"{codice}.txt"
+
+
+def e_esclusa(revisione, codice):
+    """True se il docente ha escluso la prova (testo rinominato in .escluso)."""
+    return (_file_revisione(revisione, codice).with_suffix(".txt" + SUFFISSO_ESCLUSO).exists()
+            and not _file_revisione(revisione, codice).exists())
+
+
+def escludi_prova(uscita, codice):
+    """Esclude una prova rinominando il suo testo in .escluso (operazione reversibile)."""
+    if not codice_valido(codice):
+        return False
+    revisione = Path(uscita) / CARTELLA_REVISIONE
+    attuale = _file_revisione(revisione, codice)
+    if not attuale.exists():
+        return False
+    attuale.rename(revisione / f"{codice}.txt{SUFFISSO_ESCLUSO}")
+    return True
+
+
+def reintegra_prova(uscita, codice):
+    """Annulla l'esclusione di una prova."""
+    if not codice_valido(codice):
+        return False
+    revisione = Path(uscita) / CARTELLA_REVISIONE
+    escluso = revisione / f"{codice}.txt{SUFFISSO_ESCLUSO}"
+    if not escluso.exists():
+        return False
+    escluso.rename(_file_revisione(revisione, codice))
+    return True
+
+
+def cartella_lotto_gestita(uscita):
+    """True se la cartella e' un lotto creato dal programma (per l'azzeramento sicuro)."""
+    uscita = Path(uscita)
+    if not uscita.is_dir():
+        return False
+    if (uscita / FILE_MARCATORE).exists():
+        return True
+    nomi_ammessi = {FILE_MAPPA, FILE_RAPPORTO, FILE_BUNDLE, FILE_VALUTAZIONI,
+                    FILE_RISPOSTA, FILE_MARCATORE, CARTELLA_REVISIONE}
+    voci = {voce.name for voce in uscita.iterdir()}
+    return FILE_MAPPA in voci and voci <= nomi_ammessi
+
+
+def azzera_lotto(uscita):
+    """Rimuove i file generati dal programma; rifiuta cartelle non gestite."""
+    uscita = Path(uscita)
+    if not cartella_lotto_gestita(uscita):
+        raise RuntimeError("Cartella di uscita non gestita dal programma: azzeramento annullato.")
+    eliminati = []
+    revisione = uscita / CARTELLA_REVISIONE
+    if revisione.is_dir():
+        for file in sorted(revisione.iterdir()):
+            if file.is_file():
+                file.unlink()
+                eliminati.append(f"{CARTELLA_REVISIONE}/{file.name}")
+        try:
+            revisione.rmdir()
+        except OSError:
+            pass
+    for nome in (FILE_MAPPA, FILE_RAPPORTO, FILE_BUNDLE, FILE_VALUTAZIONI,
+                 FILE_RISPOSTA, FILE_MARCATORE):
+        percorso = uscita / nome
+        if percorso.exists():
+            percorso.unlink()
+            eliminati.append(nome)
+    return eliminati
+
+
+def carica_classe(percorso):
+    """Un nome e cognome per riga; righe vuote e commenti '#' ignorati."""
+    if not percorso:
+        return []
+    nomi = []
+    for riga in Path(percorso).read_text(encoding="utf-8-sig").splitlines():
+        riga = riga.strip()
+        if riga and not riga.startswith("#"):
+            nomi.append(re.sub(r"\s+", " ", riga))
+    return nomi
+
+
+def termini_da_classe(nomi):
+    """Nomi completi piu' le singole parti (almeno 3 lettere), i termini piu' lunghi prima."""
+    termini = set()
+    for nome in nomi:
+        termini.add(nome)
+        for parte in re.split(r"[\s'\u2019-]+", nome):
+            if len(parte) >= 3:
+                termini.add(parte)
+    return sorted(termini, key=len, reverse=True)
+
+
+def trova_studenti(testo, nomi):
+    """Nomi della classe presenti nel testo grezzo (maiuscole/minuscole ignorate)."""
+    trovati = []
+    for nome in nomi:
+        schema = r"\b" + r"\s+".join(re.escape(p) for p in nome.split()) + r"\b"
+        if re.search(schema, testo, flags=re.I):
+            trovati.append(nome)
+    return trovati
+
+
+def abbina_studente(testo, nomi):
+    """Restituisce (studente, nota). Se il nome manca o e' ambiguo: DA_ABBINARE."""
+    if not nomi:
+        return "DA_ABBINARE", "classe.txt non fornito: abbina a mano"
+    trovati = trova_studenti(testo, nomi)
+    if len(trovati) == 1:
+        return trovati[0], ""
+    if len(trovati) > 1:
+        return "DA_ABBINARE", "piu' nomi trovati nel testo: " + ", ".join(trovati)
+    return "DA_ABBINARE", "nessun nome della classe trovato nel testo (OCR incerto?): abbina a mano"
+
+
+def nuovo_codice(codici_usati):
+    while True:
+        codice = "".join(secrets.choice(ALFABETO_CODICE) for _ in range(LUNGHEZZA_CODICE))
+        if codice not in codici_usati:
+            codici_usati.add(codice)
+            return codice
+
+
+def leggi_mappa(percorso):
+    """Righe della mappa esistente, indicizzate per nome del file originale."""
+    righe = {}
+    for r in leggi_righe_csv(percorso):
+        codice = (r.get("codice") or "").strip()
+        file_originale = (r.get("file_originale") or "").strip()
+        if codice and file_originale and codice_valido(codice):
+            righe[file_originale] = {
+                "codice": codice,
+                "studente": (r.get("studente") or "").strip(),
+                "file_originale": file_originale,
+                "nota_abbinamento": (r.get("nota_abbinamento") or "").strip(),
+            }
+    return righe
+
+
+def scrivi_mappa(percorso, righe):
+    scrivi_righe_csv(percorso, CAMPI_MAPPA, righe)
+
+
+def elenco_prove(percorso):
+    p = Path(percorso)
+    if p.is_dir():
+        return [
+            f for f in sorted(p.iterdir())
+            if f.is_file()
+            and f.suffix.lower() in ESTENSIONI_SUPPORTATE
+            and not f.name.startswith(".")
+            and not f.name.startswith("~$")
+        ]
+    return [p]
+
+
+def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False):
+    """Crea il file unico da dare all'agente, leggendo i testi gia' revisionati.
+
+    Con proponi_voto=True chiede anche voto_proposto (1-10 o 'nessuno') e motivazione_voto:
+    resta una proposta NON vincolante, il voto finale lo decide sempre il docente.
+    Restituisce {"incluse": numero, "escluse": [{"codice", "file_originale", "motivo"}]}.
+    """
+    presenti, escluse = [], []
+    for riga in sorted(mappa.values(), key=lambda r: r["codice"]):
+        file_testo = _file_revisione(revisione, riga["codice"])
+        if not file_testo.exists():
+            motivo = ("esclusa dal docente" if e_esclusa(revisione, riga["codice"])
+                      else "file mancante in revisione/")
+            escluse.append({"codice": riga["codice"],
+                            "file_originale": riga["file_originale"],
+                            "motivo": motivo})
+            continue
+        presenti.append((riga["codice"], file_testo.read_text(encoding="utf-8", errors="replace").strip()))
+
+    codici = ", ".join(codice for codice, _ in presenti) or "(nessuna prova)"
+    regola_voto = (
+        "- puoi proporre un voto numerico SOLO nella colonna voto_proposto, come proposta"
+        " NON vincolante: il voto finale lo decide sempre il docente;" if proponi_voto else
+        "- NON assegnare voti e NON proporre numeri o giudizi sintetici;")
+    intestazione = "codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza"
+    regole_tabella = [
+        f"- una riga per ciascuno di questi codici, nello stesso ordine: {codici}",
+        "- copia il codice esattamente come scritto;",
+        "- niente virgolette o 'a capo' dentro le celle; scrivi 'nessuno' o 'nessuna' se non serve;",
+        "- incertezza: bassa, media o alta;",
+    ]
+    if proponi_voto:
+        intestazione += ";voto_proposto;motivazione_voto"
+        regole_tabella += [
+            "- voto_proposto: numero da 1 a 10 (al massimo un decimale, con la virgola) oppure 'nessuno';",
+            "- motivazione_voto: una frase breve che collega il voto proposto ai criteri della griglia;",
+        ]
+    righe = [
+        "# Lotto di prove anonimizzate da analizzare",
+        "",
+        "Sei un assistente del docente. Analizza ciascuna prova qui sotto rispetto",
+        "alla consegna e alla griglia fornite.",
+        "",
+        "Regole:",
+        "- segnala possibili errori, omissioni e passaggi da ricontrollare, citando il testo;",
+        "- indica punti di forza e proponi un feedback formativo;",
+        regola_voto,
+        "- NON tentare di indovinare chi sia lo studente e non fare ipotesi su identita',",
+        "  salute, condizioni personali o vissuto;",
+        "- se un passaggio e' ambiguo, dichiaralo invece di inventare.",
+        "",
+        "## CONSEGNA",
+        consegna.strip() or "(consegna non fornita)",
+        "",
+        "## GRIGLIA",
+        griglia.strip() or "(griglia non fornita)",
+        "",
+        "## FORMATO DELLA RISPOSTA (obbligatorio)",
+        "Rispondi SOLO con una tabella CSV separata da punto e virgola, una riga per prova,",
+        "senza testo prima o dopo, con questa intestazione:",
+        "",
+        intestazione,
+        "",
+        "Regole per la tabella:",
+        *regole_tabella,
+        "",
+        f"## PROVE ANONIMIZZATE ({len(presenti)})",
+        "",
+    ]
+    for codice, testo in presenti:
+        righe.append(f"## PROVA {codice}")
+        righe.append("")
+        righe.append(testo)
+        righe.append("")
+    scrivi_testo_sicuro(uscita / FILE_BUNDLE, "\n".join(righe) + "\n")
+    return {"incluse": len(presenti), "escluse": escluse}
+
+
+def scrivi_rapporto(percorso, dettagli, mappa):
+    per_codice = {riga["codice"]: riga for riga in mappa.values()}
+    righe = [
+        "# Rapporto di revisione del lotto (resta in locale, non condividere)",
+        "",
+        "Contiene nomi e corrispondenze: non va inviato all'agente ne' ad altri.",
+        "",
+    ]
+    for d in dettagli:
+        info = per_codice.get(d.get("codice")) if d.get("codice") else None
+        if info:
+            righe.append(f"### {info['codice']} - {info['studente']} ({info['file_originale']})")
+        else:
+            righe.append(f"### {d.get('prova', 'prova')}")
+        righe += d["righe"]
+        righe.append("")
+    righe += [
+        "## Promemoria",
+        "- Leggi e correggi i file in revisione/ prima di qualunque analisi IA.",
+        "- Per escludere una prova dal lotto cancella il suo file oppure rinominalo in"
+        " 'CODICE.txt.escluso' (dalla GUI: pulsante Escludi).",
+        "- Poi rilancia con --conferma-revisione per creare DA_CONDIVIDERE_con_agente.md.",
+        "- NON_CONDIVIDERE_mappa_identita.csv e questo rapporto restano solo in locale.",
+    ]
+    scrivi_testo_sicuro(percorso, "\n".join(righe) + "\n")
+
+
+def _correggi_duplicati(mappa):
+    """Segnala se lo stesso studente compare in piu' file (file duplicati o omonimie)."""
+    per_studente = {}
+    for riga in mappa.values():
+        if riga["studente"] and riga["studente"] != "DA_ABBINARE":
+            per_studente.setdefault(riga["studente"], []).append(riga["file_originale"])
+    for studente, files in per_studente.items():
+        if len(files) > 1:
+            avviso = f"stesso studente in piu' file ({', '.join(files)}): controlla"
+            for riga in mappa.values():
+                if riga["studente"] == studente and avviso not in riga["nota_abbinamento"]:
+                    nota = riga["nota_abbinamento"]
+                    riga["nota_abbinamento"] = f"{nota}; {avviso}" if nota else avviso
+
+
+def _leggi_testo(percorso, predefinito, etichetta):
+    """Legge un file di testo opzionale con messaggio d'errore chiaro."""
+    if not percorso:
+        return predefinito
+    try:
+        return Path(percorso).read_text(encoding="utf-8-sig", errors="replace").strip() or predefinito
+    except OSError as errore:
+        raise RuntimeError(f"File {etichetta} non leggibile ({percorso}): {errore}") from errore
+
+
+def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingua_ocr=None,
+                  conferma_revisione=False, consegna=None, griglia=None, proponi_voto=False, log=print):
+    """Esegue il flusso del lotto (usato da main e dalla GUI) e restituisce un riepilogo.
+
+    proponi_voto=True chiede all'agente anche una proposta di voto (colonne voto_proposto
+    e motivazione_voto nel bundle): non vincolante, il voto finale resta del docente.
+    Chiavi del dizionario restituito: prove, uscita, revisione, mappa, rapporto,
+    bundle (percorso o None), escluse (righe), incluse (numero), errori (dettagli),
+    proponi_voto, verificati (numero di testi presenti in revisione/).
+    """
+    prove = elenco_prove(prova)
+    if not prove:
+        raise RuntimeError("Nessuna prova trovata: controlla la cartella indicata.")
+
+    nomi = carica_classe(classe)
+    if not nomi:
+        log("Avviso: elenco studenti non fornito o vuoto: l'abbinamento studente-codice sara' manuale.")
+    termini = set(termini_da_classe(nomi))
+    termini.update(carica_elenco(elenco))
+    termini = sorted(termini, key=len, reverse=True)
+
+    uscita = Path(uscita)
+    revisione = uscita / CARTELLA_REVISIONE
+    revisione.mkdir(parents=True, exist_ok=True)
+    scrivi_testo_sicuro(uscita / FILE_MARCATORE,
+                        "Cartella gestita dal prototipo di anonimizzazione delle prove.\n")
+
+    mappa = leggi_mappa(uscita / FILE_MAPPA)
+    codici_usati = {riga["codice"] for riga in mappa.values()}
+    dettagli = []
+
+    for prova in prove:
+        riga = mappa.get(prova.name)
+        if riga and e_esclusa(revisione, riga["codice"]):
+            dettagli.append({
+                "codice": riga["codice"],
+                "prova": prova.name,
+                "righe": ["- Esclusa dal docente (file .escluso): esclusione mantenuta, testo non rigenerato."],
+            })
+            continue
+        if riga and _file_revisione(revisione, riga["codice"]).exists():
+            dettagli.append({
+                "codice": riga["codice"],
+                "prova": prova.name,
+                "righe": ["- Testo gia' presente in revisione/: non rigenerato (eventuali correzioni intatte)."],
+            })
+            continue
+        if conferma_revisione:
+            # In fase di conferma non si genera nulla di nuovo: si invia solo cio' che il
+            # docente ha lasciato in revisione/.
+            if riga:
+                stato = f"- Esclusa: file revisione/{riga['codice']}.txt mancante (cancellato dal docente)."
+            else:
+                stato = ("- Ignorata: prova nuova, va prima elaborata e revisionata "
+                         "(rilancia senza --conferma-revisione).")
+            dettagli.append({"codice": riga["codice"] if riga else None, "prova": prova.name, "righe": [stato]})
+            continue
+        try:
+            estrazione = estrai_testo(prova, lingua_ocr=lingua_ocr)
+        except Exception as errore:  # una prova illeggibile non blocca il lotto
+            dettagli.append({"codice": None, "prova": prova.name,
+                             "righe": [f"- ERRORE di estrazione: {errore}"]})
+            continue
+
+        testo = estrazione.testo
+        if riga:
+            codice, nota = riga["codice"], riga["nota_abbinamento"]
+        else:
+            codice = nuovo_codice(codici_usati)
+            studente, nota = abbina_studente(testo, nomi)
+            riga = {"codice": codice, "studente": studente,
+                    "file_originale": prova.name, "nota_abbinamento": nota}
+            mappa[prova.name] = riga
+
+        anonimizzato, conteggi, corrispondenze = anonimizza(testo, termini)
+        da_ricontrollare = righe_da_ricontrollare(anonimizzato)
+        scrivi_testo_sicuro(_file_revisione(revisione, codice), anonimizzato)
+
+        righe_dettaglio = [
+            f"- File: {prova.name}",
+            f"- Estrazione: {estrazione.tipo}, pagine {estrazione.pagine}, "
+            f"OCR: {'si' if estrazione.ocr_usato else 'no'}",
+        ]
+        if estrazione.confidenza_media is not None:
+            righe_dettaglio.append(f"- Confidenza OCR media: {estrazione.confidenza_media:.0f}% (indicativa)")
+        righe_dettaglio += [f"- Avviso: {a}" for a in estrazione.avvisi]
+        sostituzioni = ", ".join(f"{c} x{n}" for c, n in sorted(conteggi.items()))
+        righe_dettaglio.append("- Sostituzioni: " + (sostituzioni or "nessuna (verifica classe ed elenco)"))
+        if corrispondenze:
+            righe_dettaglio.append(
+                "- Corrispondenze segnaposto = originale (solo locale): "
+                + "; ".join(f"{segnaposto} = {originale}"
+                            for (_, originale), segnaposto in corrispondenze.items()))
+        righe_dettaglio.append(f"- Righe da ricontrollare a mano: {len(da_ricontrollare)}")
+        righe_dettaglio += [f"  - Riga {n} ({', '.join(spie)}): {testo_riga}"
+                            for n, spie, testo_riga in da_ricontrollare]
+        if nota:
+            righe_dettaglio.append(f"- Abbinamento: {nota}")
+        dettagli.append({"codice": codice, "prova": prova.name, "righe": righe_dettaglio})
+
+    _correggi_duplicati(mappa)
+    scrivi_mappa(uscita / FILE_MAPPA, list(mappa.values()))
+    scrivi_rapporto(uscita / FILE_RAPPORTO, dettagli, mappa)
+
+    risultato = {
+        "prove": prove,
+        "uscita": uscita,
+        "revisione": revisione,
+        "mappa": uscita / FILE_MAPPA,
+        "rapporto": uscita / FILE_RAPPORTO,
+        "verificati": len(list(revisione.glob("*.txt"))),
+        "errori": [d for d in dettagli if not d.get("codice")],
+        "bundle": None,
+        "escluse": [],
+        "incluse": 0,
+        "proponi_voto": proponi_voto,
+    }
+    if not conferma_revisione:
+        return risultato
+
+    testo_consegna = _leggi_testo(consegna, "(consegna non fornita)", "consegna")
+    testo_griglia = _leggi_testo(griglia, "(griglia non fornita)", "griglia")
+    esito_bundle = crea_bundle(uscita, revisione, mappa, testo_consegna, testo_griglia,
+                               proponi_voto=proponi_voto)
+    risultato["escluse"] = esito_bundle["escluse"]
+    risultato["bundle"] = uscita / FILE_BUNDLE
+    risultato["incluse"] = esito_bundle["incluse"]
+    return risultato
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Uso a lotti: anonimizza una cartella di prove e prepara il file unico per l'agente IA.")
+    parser.add_argument("prove", help="cartella di prove o singolo file (.txt, .pdf, immagine)")
+    parser.add_argument("--classe", help="file con un nome e cognome per riga (classe.txt)")
+    parser.add_argument("--elenco", help="termini extra da rimuovere, uno per riga (scuola, docente, ...)")
+    parser.add_argument("--uscita", default="uscita-classe", help="cartella di uscita (default: uscita-classe)")
+    parser.add_argument("--lingua-ocr", help="lingue Tesseract, es. ita+eng (default: automatico)")
+    parser.add_argument("--consegna", help="file .txt con la consegna, per il file dell'agente")
+    parser.add_argument("--griglia", help="file .txt con la griglia, per il file dell'agente")
+    parser.add_argument("--conferma-revisione", action="store_true",
+                        help="dichiara di aver letto e corretto i file in revisione/: solo allora "
+                             "viene creato il file per l'agente, usando quei file cosi' come sono")
+    parser.add_argument("--proponi-voto", action="store_true",
+                        help="chiede all'agente anche una proposta di voto (1-10) non vincolante: "
+                             "il voto finale resta del docente")
+    args = parser.parse_args()
+
+    try:
+        risultato = elabora_lotto(
+            args.prove, classe=args.classe, elenco=args.elenco, uscita=args.uscita,
+            lingua_ocr=args.lingua_ocr, conferma_revisione=args.conferma_revisione,
+            consegna=args.consegna, griglia=args.griglia, proponi_voto=args.proponi_voto,
+        )
+    except RuntimeError as errore:
+        print(errore, file=sys.stderr)
+        return 2
+
+    print(f"Prove trovate: {len(risultato['prove'])}; testi in revisione/: {risultato['verificati']}")
+    print(f"Mappa locale (non condividere): {risultato['mappa']}")
+    print(f"Rapporto di revisione (non condividere): {risultato['rapporto']}")
+    print(f"Da revisionare: {risultato['revisione']}")
+    if risultato["errori"]:
+        print(f"Attenzione: {len(risultato['errori'])} prove senza testo generato in questo passaggio "
+              "(dettagli nel rapporto).")
+
+    if not args.conferma_revisione:
+        print("File per l'agente NON generato: manca --conferma-revisione.")
+        return 0
+
+    for riga in risultato["escluse"]:
+        print(f"Esclusa dal file per l'agente ({riga['motivo']}): {riga['codice']} ({riga['file_originale']})")
+    if risultato["incluse"] == 0:
+        print("Attenzione: nessuna prova inclusa nel file per l'agente.")
+        return 1
+    print(f"File da dare all'agente IA: {risultato['bundle']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+
+
+
+
+

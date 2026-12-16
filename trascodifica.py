@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Unisce la risposta dell'agente IA con la mappa locale e prepara la tabella per il docente.
+
+Legge la risposta dell'agente (tabella CSV chiesta in DA_CONDIVIDERE_con_agente.md),
+la incrocia con NON_CONDIVIDERE_mappa_identita.csv e produce
+NON_CONDIVIDERE_valutazioni_da_confermare.csv con: codice, studente, segnalazioni
+dell'agente, feedback proposto, incertezza, l'eventuale proposta di voto dell'agente
+(voto_proposto_ia + motivazione_voto, NON vincolante) e tre colonne vuote da compilare
+a mano (voto_docente, decisione_docente, note_docente). Nessun voto viene calcolato dal
+programma: decide il docente. Il file di uscita contiene i nomi: resta solo in locale.
+
+La risposta dell'agente e' testo esterno: viene ripulita dai caratteri di controllo
+e le celle vengono neutralizzate per Excel (comuni.testo_sicuro_csv) prima di
+scrivere il CSV, cosi' nessun contenuto puo' diventare una formula.
+
+Uso:
+  python trascodifica.py risposta_agente.txt --lotto uscita-classe
+"""
+
+import argparse
+import csv
+import io
+import re
+import sys
+from pathlib import Path
+
+from comuni import (
+    CARTELLA_FEEDBACK,
+    FILE_MAPPA,
+    FILE_VALUTAZIONI,
+    codice_valido,
+    leggi_righe_csv,
+    scrivi_righe_csv,
+    scrivi_testo_sicuro,
+)
+
+CAMPI_RISPOSTA = ["errori", "omissioni", "punti_di_forza", "feedback_proposto", "incertezza"]
+CAMPI_PROPOSTA_VOTO = ["voto_proposto", "motivazione_voto"]
+CAMPI_TABELLA = [
+    "codice", "studente",
+    "errori", "omissioni", "punti_di_forza", "feedback_proposto", "feedback_finale", "incertezza",
+    "voto_proposto_ia", "motivazione_voto",
+    "voto_docente", "decisione_docente", "note_docente",
+]
+NESSUNA_RISPOSTA = "NESSUN ESITO DALLA RISPOSTA"
+MAX_LUNGHEZZA_CELLA = 4000
+MAX_DIMENSIONE_RISPOSTA = 2_000_000  # oltre: la risposta viene troncata (difesa da file enormi)
+_RE_CONTROLLO = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _pulisci(testo):
+    """Rimuove caratteri di controllo, compatta spazi e limita celle enormi."""
+    testo = _RE_CONTROLLO.sub(" ", testo or "")
+    testo = " ".join(testo.split())
+    if len(testo) > MAX_LUNGHEZZA_CELLA:
+        testo = testo[:MAX_LUNGHEZZA_CELLA].rstrip() + " [...]"
+    return testo
+
+
+def _normalizza_voto(valore):
+    """Accetta solo numeri 0-10 (virgola o punto, anche '/10') oppure 'nessuno'."""
+    testo = _pulisci(valore)
+    if not testo or testo.lower() in ("nessuno", "nessuna", "n/d", "-"):
+        return ""
+    numero = testo.replace(",", ".")
+    if numero.endswith("/10"):
+        numero = numero[:-3].strip()
+    try:
+        valore_numerico = float(numero)
+    except ValueError:
+        return testo[:40]  # testo breve: verra' comunque neutralizzato per Excel
+    if not 0 <= valore_numerico <= 10:
+        return ""
+    return f"{round(valore_numerico, 2):g}".replace(".", ",")
+
+
+def leggi_mappa(percorso):
+    righe = []
+    for r in leggi_righe_csv(percorso):
+        codice = (r.get("codice") or "").strip().upper()
+        if codice and codice_valido(codice):
+            righe.append({
+                "codice": codice,
+                "studente": (r.get("studente") or "").strip(),
+                "file_originale": (r.get("file_originale") or "").strip(),
+            })
+    return righe
+
+
+def _celle(riga):
+    """Divide una riga della risposta: '|' (markdown) oppure ';' rispettando le virgolette."""
+    riga = riga.strip().lstrip("\ufeff")
+    if not riga or riga.startswith("```"):
+        return []
+    if "|" in riga:
+        return [cella.strip() for cella in riga.strip("|").split("|")]
+    if ";" in riga:
+        try:
+            return [cella.strip() for cella in next(csv.reader(io.StringIO(riga), delimiter=";"))]
+        except (csv.Error, StopIteration):
+            return [cella.strip() for cella in riga.split(";")]
+    return [riga]
+
+
+def estrai_esiti(percorso, codici_validi):
+    """Righe della risposta dell'agente, indicizzate per codice."""
+    esiti, sconosciute = {}, []
+    dati = percorso.read_bytes()[:MAX_DIMENSIONE_RISPOSTA]
+    testo_risposta = dati.decode("utf-8-sig", errors="replace")
+    for riga in testo_risposta.splitlines():
+        celle = _celle(riga)
+        if not celle:
+            continue
+        codice = celle[0].strip("*`\"' ").upper()
+        if codice not in codici_validi:
+            if len(codice) == 5 and codice.isalnum() and codice.upper() == codice:
+                sconosciute.append(codice)
+            continue
+        valori = [c.strip().strip("\"'`") for c in celle[1:]]
+        esito = {campo: _pulisci(valori[i] if i < len(valori) else "")
+                 for i, campo in enumerate(CAMPI_RISPOSTA)}
+        esito["voto_proposto"] = _normalizza_voto(valori[5] if len(valori) > 5 else "")
+        esito["motivazione_voto"] = _pulisci(valori[6] if len(valori) > 6 else "")
+        esiti[codice] = esito
+    return esiti, sorted(set(sconosciute))
+
+
+def scrivi_tabella(percorso, mappa, esiti):
+    mancanti, righe = [], []
+    ordinate = sorted(mappa, key=lambda r: (r["studente"].upper(), r["codice"]))
+    for riga in ordinate:
+        esito = esiti.get(riga["codice"])
+        if esito is None:
+            mancanti.append(riga)
+            esito = {campo: NESSUNA_RISPOSTA for campo in CAMPI_RISPOSTA}
+            esito.update(voto_proposto="", motivazione_voto="")
+        righe.append({
+            "codice": riga["codice"],
+            "studente": riga["studente"],
+            "errori": esito["errori"],
+            "omissioni": esito["omissioni"],
+            "punti_di_forza": esito["punti_di_forza"],
+            "feedback_proposto": esito["feedback_proposto"],
+            "feedback_finale": esito["feedback_proposto"],  # il docente lo modifica o conferma
+            "incertezza": esito["incertezza"],
+            "voto_proposto_ia": esito.get("voto_proposto", ""),
+            "motivazione_voto": esito.get("motivazione_voto", ""),
+            "voto_docente": "",
+            "decisione_docente": "",
+            "note_docente": "",
+        })
+    scrivi_righe_csv(percorso, CAMPI_TABELLA, righe)
+    return mancanti
+
+
+def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
+    """Incrocia la risposta dell'agente con la mappa e scrive la tabella del docente."""
+    lotto_dir = Path(lotto)
+    percorso_mappa = lotto_dir / FILE_MAPPA
+    if not percorso_mappa.exists():
+        raise FileNotFoundError(f"Mappa non trovata: {percorso_mappa}. Esegui prima lotto.py.")
+    percorso_risposta = Path(risposta)
+    if not percorso_risposta.exists():
+        raise FileNotFoundError(f"Risposta dell'agente non trovata: {percorso_risposta}")
+
+    mappa = leggi_mappa(percorso_mappa)
+    codici_validi = {riga["codice"] for riga in mappa}
+    esiti, sconosciute = estrai_esiti(percorso_risposta, codici_validi)
+    percorso_uscita = Path(uscita) if uscita else lotto_dir / FILE_VALUTAZIONI
+    mancanti = scrivi_tabella(percorso_uscita, mappa, esiti)
+    return {
+        "mappa": mappa,
+        "esiti": len(esiti),
+        "sconosciute": sconosciute,
+        "mancanti": mancanti,
+        "uscita": percorso_uscita,
+    }
+
+
+def _nome_file_sicuro(testo, codice):
+    """Nome file ricavato dallo studente, senza caratteri problematici."""
+    pulito = re.sub(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ' _-]+", "_", testo or "").strip(" ._")
+    if not pulito or pulito.upper() == "DA_ABBINARE":
+        return f"DA_ABBINARE_{codice}"
+    return pulito
+
+
+def esporta_feedback(tabella, cartella=None):
+    """Crea una scheda .txt per studente con feedback_finale (e voto_docente se compilato)."""
+    tabella = Path(tabella)
+    if not tabella.exists():
+        raise FileNotFoundError(f"Tabella non trovata: {tabella}")
+    destinazione = Path(cartella) if cartella else tabella.parent / CARTELLA_FEEDBACK
+    destinazione.mkdir(parents=True, exist_ok=True)
+    creati, usati = [], set()
+    for riga in leggi_righe_csv(tabella):
+        feedback = (riga.get("feedback_finale") or "").strip()
+        if not feedback:
+            continue
+        codice = (riga.get("codice") or "").strip() or "PROVA"
+        studente = (riga.get("studente") or "").strip()
+        nome = _nome_file_sicuro(studente, codice)
+        if nome.lower() in usati:
+            nome = f"{nome}_{codice}"
+        usati.add(nome.lower())
+        percorso = destinazione / f"{nome}.txt"
+        righe = [f"Scheda di feedback - {studente or 'studente'}", "", feedback]
+        voto = (riga.get("voto_docente") or "").strip()
+        if voto:
+            righe += ["", f"Voto: {voto}"]
+        scrivi_testo_sicuro(percorso, "\n".join(righe) + "\n")
+        creati.append(percorso)
+    return {"cartella": destinazione, "creati": len(creati), "file": creati}
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Incrocia la risposta dell'agente IA con la mappa locale e prepara la tabella da confermare.")
+    parser.add_argument("risposta", help="file di testo con la risposta dell'agente (tabella CSV)")
+    parser.add_argument("--lotto", default="uscita-classe",
+                        help="cartella del lotto uscita da lotto.py (default: uscita-classe)")
+    parser.add_argument("--uscita", help="file CSV di uscita (default: dentro la cartella del lotto)")
+    parser.add_argument("--esporta-feedback", action="store_true",
+                        help="crea anche una scheda .txt per studente con il feedback_finale compilato")
+    args = parser.parse_args()
+
+    try:
+        risultato = esegui_trascodifica(args.risposta, lotto=args.lotto, uscita=args.uscita)
+    except FileNotFoundError as errore:
+        print(errore, file=sys.stderr)
+        return 2
+
+    print(f"Prove in mappa: {len(risultato['mappa'])}; righe lette dalla risposta: {risultato['esiti']}")
+    if risultato["sconosciute"]:
+        print(f"Attenzione: codici sconosciuti ignorati: {', '.join(risultato['sconosciute'])}")
+    if risultato["mancanti"]:
+        print(f"Prove senza esito nella risposta (marcate {NESSUNA_RISPOSTA}):")
+        for riga in risultato["mancanti"]:
+            print(f"- {riga['codice']} ({riga['studente']})")
+    print(f"Tabella per il docente: {risultato['uscita']}")
+    print("Compila solo voto_docente, decisione_docente e note_docente: la valutazione resta tua.")
+    print("Il file contiene i nomi degli studenti: non condividerlo.")
+    if args.esporta_feedback:
+        esito_feedback = esporta_feedback(risultato["uscita"])
+        print(f"Schede feedback: {esito_feedback['creati']} file in {esito_feedback['cartella']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

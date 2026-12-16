@@ -1,0 +1,4 @@
+# Un termine da rimuovere per riga. Esempio interamente inventato.
+Mario Rossi
+Mario
+Rossi

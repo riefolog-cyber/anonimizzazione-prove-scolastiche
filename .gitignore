@@ -1,0 +1,15 @@
+# Cache Python
+__pycache__/
+*.pyc
+
+# Preferenze locali della GUI (contengono percorsi del computer del docente)
+impostazioni_gui.json
+
+# File temporanei e di sistema
+.tmp-*
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/

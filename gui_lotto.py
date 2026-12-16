@@ -1,0 +1,955 @@
+#!/usr/bin/env python3
+"""Finestra grafica del prototipo: anonimizza, rivedi, file per l'IA, tabella finale.
+
+Si avvia con il doppio clic su avvia_gui.bat (oppure: python gui_lotto.py).
+Tutti i passaggi si fanno con i pulsanti: nessun comando da scrivere.
+"""
+
+import json
+import os
+import threading
+import traceback
+from pathlib import Path
+
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+import estrai_testo
+import lotto
+import trascodifica
+from comuni import scrivi_testo_sicuro
+
+BASE = Path(__file__).resolve().parent
+DEMO = BASE / "demo"
+FILE_IMPOSTAZIONI = "impostazioni_gui.json"
+CARTELLA_REVISIONE = lotto.CARTELLA_REVISIONE
+
+COLORI = {
+    "sfondo": "#F3F5F9",
+    "superficie": "#FFFFFF",
+    "bordo": "#D5DBE5",
+    "testo": "#1D2A3A",
+    "testo_tenue": "#5C6B7E",
+    "primario": "#1F5AA6",
+    "primario_scuro": "#173F73",
+    "ok": "#1E7A46",
+    "attenzione": "#9A6100",
+    "errore": "#B3261E",
+    "log_sfondo": "#101C2C",
+    "log_testo": "#CBD5E1",
+}
+
+FONT_BASE = ("Segoe UI", 10)
+FONT_PICCOLO = ("Segoe UI", 9)
+FONT_PICCOLO_BOLD = ("Segoe UI Semibold", 9)
+FONT_SEZIONE = ("Segoe UI Semibold", 11)
+FONT_PULSANTE = ("Segoe UI Semibold", 10)
+FONT_TESTO = ("Consolas", 10)
+FONT_LOG = ("Consolas", 9)
+
+
+def _abilita_dpi():
+    """Nitidezza su Windows: rende la finestra non sfocata ai DPI alti."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            pass
+
+
+def _valore_iniziale(preferito, alternativo):
+    return str(preferito) if preferito.exists() else str(alternativo)
+
+
+class EditorTesto(tk.Toplevel):
+    """Finestra di modifica per un file di testo (revisione, consegna, griglia)."""
+
+    def __init__(self, genitore, percorso, titolo=None, al_salvataggio=None):
+        super().__init__(genitore)
+        self.percorso = Path(percorso)
+        self.al_salvataggio = al_salvataggio
+        self.title(titolo or f"Modifica - {self.percorso.name}")
+        self.geometry("860x620")
+        self.minsize(560, 360)
+        self.configure(bg=COLORI["superficie"])
+        self.transient(genitore)
+
+        intestazione = ttk.Frame(self, style="Card.TFrame")
+        intestazione.pack(fill="x", padx=14, pady=(12, 6))
+        ttk.Label(intestazione, text=self.percorso.name, style="TitoloCard.TLabel").pack(anchor="w")
+        ttk.Label(intestazione, text=str(self.percorso), style="Tenue.TLabel").pack(anchor="w")
+
+        corpo = ttk.Frame(self, style="Card.TFrame")
+        corpo.pack(fill="both", expand=True, padx=14, pady=4)
+        self.testo = tk.Text(
+            corpo, wrap="word", undo=True, font=FONT_TESTO, relief="flat",
+            bg="#FFFFFF", fg=COLORI["testo"], padx=10, pady=8,
+            highlightthickness=1, highlightbackground=COLORI["bordo"],
+            highlightcolor=COLORI["primario"])
+        scorri = ttk.Scrollbar(corpo, command=self.testo.yview)
+        self.testo.configure(yscrollcommand=scorri.set)
+        self.testo.pack(side="left", fill="both", expand=True)
+        scorri.pack(side="right", fill="y")
+
+        if self.percorso.exists():
+            self.testo.insert("1.0", self.percorso.read_text(encoding="utf-8", errors="replace"))
+
+        barra = ttk.Frame(self, style="Card.TFrame")
+        barra.pack(fill="x", padx=14, pady=(6, 12))
+        self.etichetta_stato = ttk.Label(barra, text="", style="Tenue.TLabel")
+        self.etichetta_stato.pack(side="left")
+        ttk.Button(barra, text="Chiudi", style="Secondario.TButton", command=self.destroy).pack(side="right")
+        ttk.Button(barra, text="Salva (Ctrl+S)", style="Primario.TButton", command=self.salva).pack(side="right", padx=6)
+
+        self.bind("<Control-s>", lambda _evento: self.salva())
+        self.bind("<Escape>", lambda _evento: self.destroy())
+        self.testo.focus_set()
+
+    def salva(self):
+        contenuto = self.testo.get("1.0", "end-1c")
+        if not contenuto.endswith("\n"):
+            contenuto += "\n"
+        try:
+            scrivi_testo_sicuro(self.percorso, contenuto)
+        except OSError as errore:
+            messagebox.showerror("Salvataggio non riuscito", str(errore), parent=self)
+            return
+        self.etichetta_stato.configure(text="Salvato.")
+        if self.al_salvataggio:
+            self.al_salvataggio()
+
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Prove anonimizzate - strumento per il docente")
+        self.minsize(720, 480)
+
+        impostazioni = self._carica_impostazioni()
+        self.var_prove = tk.StringVar(value=impostazioni.get("prove") or _valore_iniziale(DEMO / "prove", BASE / "prove"))
+        self.var_classe = tk.StringVar(value=impostazioni.get("classe") or _valore_iniziale(DEMO / "classe.txt", BASE / "classe.txt"))
+        self.var_uscita = tk.StringVar(value=impostazioni.get("uscita") or _valore_iniziale(DEMO / "uscita", BASE / "uscita-classe"))
+        self.var_consegna = tk.StringVar(value=impostazioni.get("consegna") or _valore_iniziale(DEMO / "consegna.txt", BASE / "consegna.txt"))
+        self.var_griglia = tk.StringVar(value=impostazioni.get("griglia") or _valore_iniziale(DEMO / "griglia.txt", BASE / "griglia.txt"))
+        self.var_elenco = tk.StringVar(value=impostazioni.get("elenco") or "")
+        self.var_conferma = tk.BooleanVar(value=False)
+        self.var_proponi_voto = tk.BooleanVar(value=bool(impostazioni.get("proponi_voto", True)))
+        self.var_filtro = tk.StringVar(value="")
+
+        self._occupato = False
+        self._pulsanti = []
+        self._revisione_file = {}
+        self._timer_filtro = None
+
+        self._prepara_stile()
+        self._costruisci_interfaccia()
+        self._dimensiona_finestra()
+        self._aggiorna_pulsanti()
+        self._aggiorna_tabella()
+
+        self._log("Benvenuto. I percorsi sono pronti per la demo (cartella demo/): puoi provare subito.")
+        self._log("1) 'Anonimizza le prove'  2) correggi i testi in revisione/ e spunta la conferma  3) crea il file per l'IA")
+        self._log("4) incolla la risposta dell'IA e premi 'Crea la tabella finale'.")
+
+    # --- impostazioni -----------------------------------------------------
+
+    def _carica_impostazioni(self):
+        try:
+            dati = json.loads((BASE / FILE_IMPOSTAZIONI).read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+        if not isinstance(dati, dict):
+            return {}
+        return {
+            chiave: valore for chiave, valore in dati.items()
+            if chiave in ("prove", "classe", "uscita", "consegna", "griglia", "elenco", "proponi_voto")
+            and isinstance(valore, (str, bool))
+        }
+
+    def _salva_impostazioni(self):
+        dati = {
+            "prove": self.var_prove.get(), "classe": self.var_classe.get(),
+            "uscita": self.var_uscita.get(), "consegna": self.var_consegna.get(),
+            "griglia": self.var_griglia.get(), "elenco": self.var_elenco.get(),
+            "proponi_voto": bool(self.var_proponi_voto.get()),
+        }
+        try:
+            scrivi_testo_sicuro(BASE / FILE_IMPOSTAZIONI, json.dumps(dati, ensure_ascii=False, indent=2) + "\n")
+        except OSError:
+            pass
+
+    # --- stile ------------------------------------------------------------
+
+    def _prepara_stile(self):
+        stile = ttk.Style(self)
+        try:
+            stile.theme_use("clam")
+        except tk.TclError:
+            pass
+        self.configure(bg=COLORI["sfondo"])
+        stile.configure(".", background=COLORI["sfondo"], foreground=COLORI["testo"], font=FONT_BASE)
+        stile.configure("TFrame", background=COLORI["sfondo"])
+        stile.configure("Card.TFrame", background=COLORI["superficie"])
+        stile.configure("TLabel", background=COLORI["superficie"], foreground=COLORI["testo"])
+        stile.configure("Tenue.TLabel", background=COLORI["superficie"],
+                        foreground=COLORI["testo_tenue"], font=FONT_PICCOLO)
+        stile.configure("TitoloCard.TLabel", background=COLORI["superficie"],
+                        foreground=COLORI["testo"], font=FONT_SEZIONE)
+        stile.configure("TEntry", fieldbackground="#FFFFFF", bordercolor=COLORI["bordo"], padding=4)
+        stile.configure("TCheckbutton", background=COLORI["superficie"], foreground=COLORI["testo"])
+        stile.configure("Primario.TButton", background=COLORI["primario"], foreground="#FFFFFF",
+                        padding=(14, 7), font=FONT_PULSANTE, borderwidth=0)
+        stile.map("Primario.TButton",
+                  background=[("active", COLORI["primario_scuro"]), ("disabled", "#9AAEC7")],
+                  foreground=[("disabled", "#E8EEF5")])
+        stile.configure("Secondario.TButton", background="#E8EDF4", foreground=COLORI["testo"],
+                        padding=(12, 6), borderwidth=0)
+        stile.map("Secondario.TButton",
+                  background=[("active", "#D8E1EC"), ("disabled", "#F1F3F6")],
+                  foreground=[("disabled", "#9AA5B1")])
+        stile.configure("Pericolo.TButton", background="#F6E3E1", foreground=COLORI["errore"],
+                        padding=(12, 6), borderwidth=0)
+        stile.map("Pericolo.TButton",
+                  background=[("active", "#EFD0CD"), ("disabled", "#F4F0EF")],
+                  foreground=[("disabled", "#C4B4B2")])
+        stile.configure("Sottile.Horizontal.TProgressbar", troughcolor="#E3E8F0",
+                        background=COLORI["primario"], bordercolor=COLORI["bordo"],
+                        lightcolor=COLORI["primario"], darkcolor=COLORI["primario"])
+        stile.configure("Treeview", background="#FFFFFF", fieldbackground="#FFFFFF",
+                        foreground=COLORI["testo"], rowheight=26, bordercolor=COLORI["bordo"])
+        stile.configure("Treeview.Heading", background="#EDF1F7", foreground=COLORI["testo"],
+                        font=FONT_PICCOLO_BOLD, relief="flat")
+        stile.map("Treeview", background=[("selected", "#D6E4F7")],
+                  foreground=[("selected", COLORI["testo"])])
+
+    def _intestazione(self):
+        testata = tk.Frame(self, bg=COLORI["primario_scuro"])
+        testata.grid(row=0, column=0, sticky="ew")
+        testata.columnconfigure(0, weight=1)
+        titolo = tk.Frame(testata, bg=COLORI["primario_scuro"])
+        titolo.grid(row=0, column=0, sticky="w", padx=18, pady=12)
+        tk.Label(titolo, text="Prove anonimizzate", bg=COLORI["primario_scuro"], fg="#FFFFFF",
+                 font=("Segoe UI Semibold", 17)).pack(anchor="w")
+        tk.Label(titolo, text="Strumento locale per il docente: anonimizza, rivedi, file per l'IA, tabella dei voti.",
+                 bg=COLORI["primario_scuro"], fg="#C9D8EA", font=FONT_PICCOLO).pack(anchor="w")
+        self.chip_ocr = tk.Label(testata, text="", font=FONT_PICCOLO_BOLD, padx=10, pady=4, fg="#FFFFFF")
+        self.chip_ocr.grid(row=0, column=1, padx=(0, 6), pady=12)
+        self.chip_pdf = tk.Label(testata, text="", font=FONT_PICCOLO_BOLD, padx=10, pady=4, fg="#FFFFFF")
+        self.chip_pdf.grid(row=0, column=2, padx=(0, 8), pady=12)
+        tk.Button(testata, text="?", command=self._mostra_aiuto, font=FONT_PULSANTE,
+                  bg=COLORI["primario"], fg="#FFFFFF", activebackground="#2F6FBF",
+                  activeforeground="#FFFFFF", relief="flat", bd=0, width=3,
+                  cursor="hand2").grid(row=0, column=3, padx=(0, 16), pady=12)
+        tk.Frame(testata, bg="#3C82D6", height=3).grid(row=1, column=0, columnspan=4, sticky="ew")
+        self._aggiorna_chip()
+
+    def _mostra_aiuto(self):
+        messagebox.showinfo(
+            "Come si usa",
+            "1) Controlla i percorsi (gia' pronti per la demo).\n"
+            "2) Premi '1) Anonimizza le prove', poi apri e correggi i testi in revisione/\n"
+            "   (doppio clic sulla riga; Ctrl+S per salvare).\n"
+            "3) Spunta la conferma e premi '2) Crea il file per l'agente IA': aprilo o\n"
+            "   copialo e incollalo nella chat IA.\n"
+            "4) Incolla la risposta dell'IA nel riquadro e premi '3) Crea la tabella finale'.\n"
+            "5) Apri con Excel e compila voto_docente, decisione_docente, note_docente.\n\n"
+            "Solo DA_CONDIVIDERE_con_agente.md va all'IA: tutto il resto resta in locale.")
+
+    def _aggiorna_chip(self):
+        strumenti = estrai_testo.strumenti_disponibili()
+        for etichetta, widget, disponibile in (
+            ("OCR immagini", self.chip_ocr, strumenti["ocr"]),
+            ("PDF", self.chip_pdf, strumenti["pdf"]),
+        ):
+            widget.configure(
+                text=f"{etichetta}: {'ok' if disponibile else 'non disponibile'}",
+                bg=COLORI["ok"] if disponibile else "#8A5A00")
+
+    def _costruisci_interfaccia(self):
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+        self._intestazione()
+
+        esterno = ttk.Frame(self)
+        esterno.grid(row=1, column=0, sticky="nsew")
+        esterno.columnconfigure(0, weight=1)
+        esterno.rowconfigure(0, weight=1)
+        self.tela = tk.Canvas(esterno, bg=COLORI["sfondo"], highlightthickness=0, bd=0)
+        self.tela.grid(row=0, column=0, sticky="nsew")
+        barra_scorrimento = ttk.Scrollbar(esterno, orient="vertical", command=self.tela.yview)
+        barra_scorrimento.grid(row=0, column=1, sticky="ns")
+        self.tela.configure(yscrollcommand=barra_scorrimento.set)
+
+        contenitore = ttk.Frame(self.tela, padding=(14, 10, 14, 6))
+        finestra = self.tela.create_window((0, 0), window=contenitore, anchor="nw")
+        contenitore.bind("<Configure>",
+                         lambda _evento: self.tela.configure(scrollregion=self.tela.bbox("all")))
+
+        def adatta_larghezza(evento):
+            richiesta = contenitore.winfo_reqheight()
+            self.tela.itemconfigure(finestra, width=evento.width,
+                                    height=max(evento.height, richiesta))
+
+        self.tela.bind("<Configure>", adatta_larghezza)
+        self.tela.bind_all("<MouseWheel>", self._rotella_mouse)
+
+        contenitore.columnconfigure(0, weight=1)
+        contenitore.rowconfigure(4, weight=1)
+        self._card_percorsi(contenitore)
+        self._card_passo1(contenitore)
+        self._card_passo2(contenitore)
+        self._card_passo3(contenitore)
+        self._area_registro(contenitore)
+        self._barra_stato()
+        self._pulsanti = [self.btn1, self.btn2, self.btn3]
+        self.protocol("WM_DELETE_WINDOW", self._chiudi)
+
+    def _dimensiona_finestra(self):
+        """Adatta la finestra allo schermo (anche con zoom/DPI alti) e la centra."""
+        self.update_idletasks()
+        schermo_l = max(640, self.winfo_screenwidth())
+        schermo_a = max(480, self.winfo_screenheight())
+        larghezza = max(min(1060, schermo_l - 60), min(720, schermo_l - 60))
+        altezza = max(min(870, schermo_a - 110), min(520, schermo_a - 110))
+        x = max(0, (schermo_l - larghezza) // 2)
+        y = max(0, (schermo_a - altezza) // 2 - 10)
+        self.geometry(f"{int(larghezza)}x{int(altezza)}+{int(x)}+{int(y)}")
+
+    def _rotella_mouse(self, evento):
+        """Rotella del mouse: scorre il contenuto solo se non entra tutto in finestra."""
+        if evento.widget.winfo_class() in ("Text", "Treeview", "Listbox", "TCombobox"):
+            return
+        regione = self.tela.bbox("all")
+        if not regione or regione[3] - regione[1] <= self.tela.winfo_height():
+            return
+        passi = int(-evento.delta / 120)
+        if passi:
+            self.tela.yview_scroll(passi * 3, "units")
+
+    def _crea_card(self, genitore, riga, titolo, numero=None, espandi=False):
+        """Card con bordo, badge numerato e intestazione; restituisce (testa, corpo)."""
+        cornice = tk.Frame(genitore, bg=COLORI["superficie"], highlightthickness=1,
+                           highlightbackground=COLORI["bordo"], bd=0)
+        cornice.grid(row=riga, column=0, sticky="nsew" if espandi else "ew", pady=(0, 10))
+        cornice.columnconfigure(0, weight=1)
+        if espandi:
+            cornice.rowconfigure(1, weight=1)
+        testa = tk.Frame(cornice, bg=COLORI["superficie"])
+        testa.grid(row=0, column=0, sticky="ew", padx=14, pady=(10, 4))
+        testa.columnconfigure(1, weight=1)
+        sfondo_badge = COLORI["primario"] if numero else COLORI["testo_tenue"]
+        tk.Label(testa, text=str(numero) if numero else "·", bg=sfondo_badge, fg="#FFFFFF",
+                 font=("Segoe UI Semibold", 10), width=3, pady=1).grid(
+            row=0, column=0, sticky="w", padx=(0, 10))
+        tk.Label(testa, text=titolo, bg=COLORI["superficie"], fg=COLORI["testo"],
+                 font=FONT_SEZIONE).grid(row=0, column=1, sticky="w")
+        corpo = tk.Frame(cornice, bg=COLORI["superficie"])
+        corpo.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 12))
+        corpo.columnconfigure(0, weight=1)
+        return testa, corpo
+
+    def _riga_percorso(self, card, riga, etichetta, variabile, modo, extra=None):
+        ttk.Label(card, text=etichetta).grid(row=riga, column=0, sticky="w", padx=(2, 8), pady=3)
+        ttk.Entry(card, textvariable=variabile).grid(row=riga, column=1, sticky="ew", pady=3)
+        ttk.Button(card, text="Sfoglia...", style="Secondario.TButton",
+                   command=lambda: self._scegli_percorso(etichetta, variabile, modo)).grid(
+            row=riga, column=2, padx=(8, 0), pady=3)
+        if extra:
+            testo, comando = extra
+            stile = "Pericolo.TButton" if testo.startswith("Svuota") else "Secondario.TButton"
+            ttk.Button(card, text=testo, style=stile, command=comando).grid(
+                row=riga, column=3, padx=(6, 0), pady=3)
+
+    def _scegli_percorso(self, etichetta, variabile, modo):
+        attuale = Path(variabile.get()) if variabile.get().strip() else BASE
+        partenza = attuale if attuale.is_dir() else attuale.parent
+        if modo == "dir":
+            scelta = filedialog.askdirectory(title=etichetta, initialdir=str(partenza))
+        else:
+            scelta = filedialog.askopenfilename(
+                title=etichetta, initialdir=str(partenza),
+                filetypes=[("File di testo", "*.txt *.csv"), ("Tutti i file", "*.*")])
+        if scelta:
+            variabile.set(scelta)
+            if variabile is self.var_uscita:
+                self._aggiorna_tabella()
+            self._salva_impostazioni()
+
+    def _card_percorsi(self, contenitore):
+        testa, corpo = self._crea_card(contenitore, 0, "Percorsi")
+        ttk.Button(testa, text="Ripristina demo", style="Secondario.TButton",
+                   command=self._usa_demo).grid(row=0, column=2, sticky="e")
+        ttk.Button(testa, text="Svuota lotto...", style="Pericolo.TButton",
+                   command=self._nuovo_lotto).grid(row=0, column=3, sticky="e", padx=(6, 0))
+        corpo.columnconfigure(1, weight=1)
+        self._riga_percorso(corpo, 0, "Cartella prove:", self.var_prove, "dir")
+        self._riga_percorso(corpo, 1, "Elenco studenti (classe.txt):", self.var_classe, "file")
+        self._riga_percorso(corpo, 2, "Cartella di uscita:", self.var_uscita, "dir")
+        self._riga_percorso(corpo, 3, "Consegna (opzionale):", self.var_consegna, "file",
+                            extra=("Modifica...", lambda: self._modifica_file_var(self.var_consegna, "Consegna")))
+        self._riga_percorso(corpo, 4, "Griglia di valutazione (opzionale):", self.var_griglia, "file",
+                            extra=("Modifica...", lambda: self._modifica_file_var(self.var_griglia, "Griglia")))
+        self._riga_percorso(corpo, 5, "Termini extra (opzionale):", self.var_elenco, "file")
+
+    def _usa_demo(self):
+        self.var_prove.set(_valore_iniziale(DEMO / "prove", BASE / "prove"))
+        self.var_classe.set(_valore_iniziale(DEMO / "classe.txt", BASE / "classe.txt"))
+        self.var_uscita.set(_valore_iniziale(DEMO / "uscita", BASE / "uscita-classe"))
+        self.var_consegna.set(_valore_iniziale(DEMO / "consegna.txt", BASE / "consegna.txt"))
+        self.var_griglia.set(_valore_iniziale(DEMO / "griglia.txt", BASE / "griglia.txt"))
+        self.var_elenco.set("")
+        self._aggiorna_tabella()
+        self._log("Percorsi della demo ripristinati.")
+
+    def _card_passo1(self, contenitore):
+        testa, corpo = self._crea_card(contenitore, 1, "Anonimizza e rivedi", numero=1)
+        ttk.Button(testa, text="Apri revisione", style="Secondario.TButton",
+                   command=lambda: self._apri(self._uscita() / CARTELLA_REVISIONE)).grid(row=0, column=2)
+        ttk.Button(testa, text="Apri rapporto", style="Secondario.TButton",
+                   command=lambda: self._apri(self._uscita() / lotto.FILE_RAPPORTO)).grid(
+            row=0, column=3, padx=(6, 0))
+
+        barra = ttk.Frame(corpo, style="Card.TFrame")
+        barra.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        self.btn1 = ttk.Button(barra, text="1) Anonimizza le prove", style="Primario.TButton", command=self._passo1)
+        self.btn1.pack(side="left")
+        filtro = ttk.Frame(barra, style="Card.TFrame")
+        filtro.pack(side="right")
+        self.lbl_conteggio = ttk.Label(filtro, text="", style="Tenue.TLabel")
+        self.lbl_conteggio.pack(side="left", padx=(0, 12))
+        ttk.Label(filtro, text="Cerca:", style="Tenue.TLabel").pack(side="left", padx=(0, 4))
+        self.var_filtro.trace_add("write", lambda *_argomenti: self._filtro_cambiato())
+        ttk.Entry(filtro, textvariable=self.var_filtro, width=18).pack(side="left")
+
+        elenco = ttk.Frame(corpo, style="Card.TFrame")
+        elenco.grid(row=1, column=0, sticky="nsew")
+        elenco.columnconfigure(0, weight=1)
+        self.tree = ttk.Treeview(elenco, columns=("codice", "studente", "file", "stato"),
+                                 show="headings", height=5, selectmode="browse")
+        for colonna, titolo, larghezza in (
+            ("codice", "Codice", 80),
+            ("studente", "Studente", 210),
+            ("file", "File di partenza", 210),
+            ("stato", "Stato del testo", 240),
+        ):
+            self.tree.heading(colonna, text=titolo)
+            self.tree.column(colonna, width=larghezza, anchor="w")
+        self.tree.tag_configure("attenzione", foreground=COLORI["attenzione"])
+        self.tree.tag_configure("dispari", background="#F7F9FC")
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        scorri = ttk.Scrollbar(elenco, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scorri.set)
+        scorri.grid(row=0, column=1, sticky="ns")
+        self.tree.bind("<Double-1>", self._apri_da_tabella)
+        self.tree.bind("<<TreeviewSelect>>", lambda _evento: self._selezione_cambiata())
+
+        azioni = ttk.Frame(corpo, style="Card.TFrame")
+        azioni.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+        self.btn_modifica = ttk.Button(azioni, text="Modifica testo", style="Secondario.TButton",
+                                       command=self._modifica_selezionata, state="disabled")
+        self.btn_modifica.pack(side="left")
+        self.btn_escludi = ttk.Button(azioni, text="Escludi dal lotto", style="Pericolo.TButton",
+                                      command=self._cambia_esclusione, state="disabled")
+        self.btn_escludi.pack(side="left", padx=(6, 0))
+        ttk.Label(azioni, text="Doppio clic su una riga per aprire il testo (Ctrl+S per salvare).",
+                  style="Tenue.TLabel").pack(side="left", padx=(10, 0))
+
+    def _card_passo2(self, contenitore):
+        _testa, corpo = self._crea_card(contenitore, 2, "Crea il file da dare all'agente IA", numero=2)
+        verifiche = ttk.Frame(corpo, style="Card.TFrame")
+        verifiche.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        self.chk_conferma = ttk.Checkbutton(
+            verifiche, variable=self.var_conferma, command=self._aggiorna_pulsanti,
+            text="Ho letto e corretto i testi in revisione/ (obbligatorio per continuare)")
+        self.chk_conferma.pack(side="left")
+        self.chk_voto = ttk.Checkbutton(
+            verifiche, variable=self.var_proponi_voto,
+            text="Chiedi all'IA anche una proposta di voto (non vincolante: approvi o modifichi tu)")
+        self.chk_voto.pack(side="left", padx=(14, 0))
+        barra = ttk.Frame(corpo, style="Card.TFrame")
+        barra.grid(row=1, column=0, sticky="ew")
+        self.btn2 = ttk.Button(barra, text="2) Crea il file per l'agente IA", style="Primario.TButton",
+                               command=self._passo2, state="disabled")
+        self.btn2.pack(side="left")
+        ttk.Button(barra, text="Apri file per l'IA", style="Secondario.TButton",
+                   command=self._apri_bundle).pack(side="left", padx=(8, 0))
+        ttk.Button(barra, text="Copia per la chat", style="Secondario.TButton",
+                   command=self._copia_bundle).pack(side="left", padx=(6, 0))
+        ttk.Label(barra, text="Incolla il contenuto in una chat IA: la risposta torna in tabella al punto 3.",
+                  style="Tenue.TLabel").pack(side="left", padx=(10, 0))
+
+    def _card_passo3(self, contenitore):
+        _testa, corpo = self._crea_card(contenitore, 3, "Risposta dell'agente IA e tabella finale", numero=3)
+        barra = ttk.Frame(corpo, style="Card.TFrame")
+        barra.grid(row=0, column=0, sticky="ew", pady=(0, 4))
+        ttk.Label(barra, text="Incolla qui sotto la risposta dell'IA (oppure caricala da file):").pack(side="left")
+        ttk.Button(barra, text="Carica risposta da file...", style="Secondario.TButton",
+                   command=self._carica_risposta).pack(side="right")
+        contenitore_testo = ttk.Frame(corpo, style="Card.TFrame")
+        contenitore_testo.grid(row=1, column=0, sticky="ew")
+        contenitore_testo.columnconfigure(0, weight=1)
+        self.txt_risposta = tk.Text(
+            contenitore_testo, height=4, wrap="word", font=FONT_TESTO, relief="flat",
+            bg="#FFFFFF", fg=COLORI["testo"], padx=8, pady=6,
+            highlightthickness=1, highlightbackground=COLORI["bordo"],
+            highlightcolor=COLORI["primario"])
+        self.txt_risposta.grid(row=0, column=0, sticky="ew")
+        scorri = ttk.Scrollbar(contenitore_testo, orient="vertical", command=self.txt_risposta.yview)
+        self.txt_risposta.configure(yscrollcommand=scorri.set)
+        scorri.grid(row=0, column=1, sticky="ns")
+        barra2 = ttk.Frame(corpo, style="Card.TFrame")
+        barra2.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+        self.btn3 = ttk.Button(barra2, text="3) Crea la tabella finale", style="Primario.TButton", command=self._passo3)
+        self.btn3.pack(side="left")
+        ttk.Button(barra2, text="Apri tabella (Excel)", style="Secondario.TButton",
+                   command=self._apri_tabella).pack(side="left", padx=(8, 0))
+        ttk.Button(barra2, text="Apri cartella di uscita", style="Secondario.TButton",
+                   command=lambda: self._apri(self._uscita())).pack(side="left", padx=(6, 0))
+        ttk.Button(barra2, text="Crea schede feedback", style="Secondario.TButton",
+                   command=self._esporta_feedback).pack(side="left", padx=(6, 0))
+        self.lbl_esito = ttk.Label(corpo, text="", style="Tenue.TLabel")
+        self.lbl_esito.grid(row=3, column=0, sticky="w", pady=(6, 0))
+
+    def _area_registro(self, contenitore):
+        testa, corpo = self._crea_card(contenitore, 4, "Registro operazioni", espandi=True)
+        ttk.Button(testa, text="Copia registro", style="Secondario.TButton",
+                   command=self._copia_registro).grid(row=0, column=2, sticky="e")
+        corpo.rowconfigure(0, weight=1)
+        contenitore_log = ttk.Frame(corpo, style="Card.TFrame")
+        contenitore_log.grid(row=0, column=0, sticky="nsew")
+        contenitore_log.columnconfigure(0, weight=1)
+        contenitore_log.rowconfigure(0, weight=1)
+        self.txt_log = tk.Text(contenitore_log, height=6, wrap="word", state="disabled", relief="flat",
+                               bg=COLORI["log_sfondo"], fg=COLORI["log_testo"], font=FONT_LOG,
+                               padx=10, pady=8, insertbackground=COLORI["log_testo"])
+        self.txt_log.grid(row=0, column=0, sticky="nsew")
+        scorri = ttk.Scrollbar(contenitore_log, orient="vertical", command=self.txt_log.yview)
+        self.txt_log.configure(yscrollcommand=scorri.set)
+        scorri.grid(row=0, column=1, sticky="ns")
+        self.txt_log.tag_configure("errore", foreground="#F87171")
+
+    def _barra_stato(self):
+        barra = tk.Frame(self, bg=COLORI["superficie"], highlightthickness=1,
+                         highlightbackground=COLORI["bordo"])
+        barra.grid(row=2, column=0, sticky="ew")
+        self.lbl_stato = tk.Label(barra, text="Pronto", bg=COLORI["superficie"], fg=COLORI["testo"],
+                                  font=FONT_PICCOLO, anchor="w", padx=12, pady=5)
+        self.lbl_stato.pack(side="left", fill="x", expand=True)
+        tk.Label(barra, text="Nessun dato esce dal computer tranne DA_CONDIVIDERE_con_agente.md",
+                 bg=COLORI["superficie"], fg=COLORI["testo_tenue"], font=FONT_PICCOLO,
+                 padx=12, pady=5).pack(side="right")
+        self.progresso = ttk.Progressbar(barra, mode="indeterminate", length=130,
+                                         style="Sottile.Horizontal.TProgressbar")
+
+    # --- percorsi e utilità ------------------------------------------------
+
+    def _uscita(self):
+        testo = self.var_uscita.get().strip()
+        return Path(testo) if testo else BASE / "uscita-classe"
+
+    def _bundle(self):
+        return self._uscita() / lotto.FILE_BUNDLE
+
+    def _tabella(self):
+        return self._uscita() / lotto.FILE_VALUTAZIONI
+
+    def _apri(self, percorso):
+        percorso = Path(percorso)
+        if not percorso.exists():
+            messagebox.showinfo("Non trovato", f"Non esiste ancora:\n{percorso}")
+            return
+        if hasattr(os, "startfile"):
+            os.startfile(str(percorso))
+        else:
+            messagebox.showinfo("Percorso", str(percorso))
+
+    def _apri_bundle(self):
+        if not self._bundle().exists():
+            messagebox.showinfo("File mancante", "Premi prima '2) Crea il file per l'agente IA'.")
+            return
+        self._apri(self._bundle())
+
+    def _apri_tabella(self):
+        if not self._tabella().exists():
+            messagebox.showinfo("File mancante", "Premi prima '3) Crea la tabella finale'.")
+            return
+        self._apri(self._tabella())
+
+    def _copia_bundle(self):
+        if not self._bundle().exists():
+            messagebox.showinfo("File mancante", "Premi prima '2) Crea il file per l'agente IA'.")
+            return
+        testo = self._bundle().read_text(encoding="utf-8")
+        self.clipboard_clear()
+        self.clipboard_append(testo)
+        self.update_idletasks()
+        self._log(f"Copiati negli appunti {len(testo)} caratteri: incollali nella chat dell'IA.")
+
+    def _carica_risposta(self):
+        partenza = self._uscita().parent if self._uscita().parent.exists() else BASE
+        percorso = filedialog.askopenfilename(
+            title="Scegli il file con la risposta dell'IA", initialdir=str(partenza),
+            filetypes=[("File di testo", "*.txt *.csv *.md"), ("Tutti i file", "*.*")])
+        if not percorso:
+            return
+        testo = Path(percorso).read_text(encoding="utf-8-sig", errors="replace")
+        self.txt_risposta.delete("1.0", "end")
+        self.txt_risposta.insert("1.0", testo)
+        self._log(f"Risposta dell'IA caricata da: {percorso}")
+
+    def _modifica_file_var(self, variabile, titolo):
+        testo = variabile.get().strip()
+        if not testo:
+            messagebox.showinfo(titolo, "Indica prima il file con 'Sfoglia...'.")
+            return
+        self._apri_editor(Path(testo), titolo)
+
+    def _apri_editor(self, percorso, titolo=None):
+        def dopo_salvataggio():
+            self._aggiorna_tabella()
+            self._salva_impostazioni()
+            self._log(f"Salvato: {Path(percorso).name}")
+
+        EditorTesto(self, percorso, titolo=titolo, al_salvataggio=dopo_salvataggio)
+
+    def _apri_da_tabella(self, _evento=None):
+        selezione = self.tree.selection()
+        if not selezione:
+            return
+        codice = self.tree.item(selezione[0], "values")[0]
+        file_testo = self._revisione_file.get(codice)
+        if file_testo and file_testo.exists():
+            self._apri_editor(file_testo, titolo=f"Revisione prova {codice}")
+        elif file_testo and lotto.e_esclusa(file_testo.parent, codice):
+            messagebox.showinfo("Prova esclusa",
+                                f"{codice} e' esclusa dal lotto: premi 'Re includi nel lotto' per riaprirla.")
+        else:
+            messagebox.showinfo("Testo mancante", "Esegui prima il punto 1) 'Anonimizza le prove'.")
+
+    def _modifica_selezionata(self):
+        selezione = self.tree.selection()
+        if not selezione:
+            return
+        codice = self.tree.item(selezione[0], "values")[0]
+        file_testo = self._revisione_file.get(codice)
+        if file_testo and file_testo.exists():
+            self._apri_editor(file_testo, titolo=f"Revisione prova {codice}")
+
+    # --- stato della finestra ------------------------------------------------
+
+    def _cambia_esclusione(self):
+        selezione = self.tree.selection()
+        if not selezione:
+            return
+        codice = self.tree.item(selezione[0], "values")[0]
+        uscita = self._uscita()
+        revisione = uscita / CARTELLA_REVISIONE
+        if lotto.e_esclusa(revisione, codice):
+            if lotto.reintegra_prova(uscita, codice):
+                self._log(f"{codice}: prova re inclusa nel lotto.")
+        else:
+            if lotto.escludi_prova(uscita, codice):
+                self._log(f"{codice}: prova esclusa dal lotto (potrai reintegrarla).")
+        self._aggiorna_tabella(codice)
+
+    def _aggiorna_tabella(self, codice_selezionato=None):
+        if codice_selezionato is None and self.tree.selection():
+            codice_selezionato = self.tree.item(self.tree.selection()[0], "values")[0]
+        for elemento in self.tree.get_children():
+            self.tree.delete(elemento)
+        self._revisione_file.clear()
+        uscita = self._uscita()
+        file_mappa = uscita / lotto.FILE_MAPPA
+        righe = lotto.leggi_mappa(file_mappa) if file_mappa.exists() else {}
+        filtro = self.var_filtro.get().strip().lower()
+        visibili = 0
+        for riga in righe.values():
+            codice = riga["codice"]
+            file_testo = uscita / CARTELLA_REVISIONE / f"{codice}.txt"
+            self._revisione_file[codice] = file_testo
+            if lotto.e_esclusa(uscita / CARTELLA_REVISIONE, codice):
+                stato, etichetta = "esclusa dal lotto", ("attenzione",)
+            elif file_testo.exists():
+                stato, etichetta = "pronta per la revisione", ()
+            else:
+                stato, etichetta = "manca il testo: esegui il punto 1", ("attenzione",)
+            if filtro and not any(filtro in campo.lower()
+                                  for campo in (codice, riga["studente"], riga["file_originale"])):
+                continue
+            etichette = etichetta + (("dispari",) if visibili % 2 else ())
+            elemento = self.tree.insert("", "end",
+                                        values=(codice, riga["studente"], riga["file_originale"], stato),
+                                        tags=etichette)
+            visibili += 1
+            if codice == codice_selezionato:
+                self.tree.selection_set(elemento)
+        self.lbl_conteggio.configure(
+            text=f"{visibili} di {len(righe)} prove" if filtro else f"{len(righe)} prove")
+        self._selezione_cambiata()
+
+    def _selezione_cambiata(self):
+        selezione = self.tree.selection()
+        if self._occupato or not selezione:
+            self.btn_modifica.configure(state="disabled")
+            self.btn_escludi.configure(state="disabled", text="Escludi dal lotto")
+            return
+        codice = self.tree.item(selezione[0], "values")[0]
+        file_testo = self._revisione_file.get(codice)
+        esclusa = bool(file_testo) and lotto.e_esclusa(file_testo.parent, codice)
+        presente = bool(file_testo) and file_testo.exists()
+        self.btn_modifica.configure(state="normal" if presente else "disabled")
+        self.btn_escludi.configure(state="normal" if (presente or esclusa) else "disabled")
+        self.btn_escludi.configure(text="Re includi nel lotto" if esclusa else "Escludi dal lotto")
+
+    def _aggiorna_pulsanti(self):
+        if self._occupato:
+            for pulsante in self._pulsanti:
+                pulsante.configure(state="disabled")
+            self.btn_modifica.configure(state="disabled")
+            self.btn_escludi.configure(state="disabled")
+            return
+        self.btn1.configure(state="normal")
+        self.btn2.configure(state="normal" if self.var_conferma.get() else "disabled")
+        self.btn3.configure(state="normal")
+        self._selezione_cambiata()
+
+    def _filtro_cambiato(self):
+        """Debounce: ricostruisce l'elenco 150 ms dopo l'ultimo tasto premuto."""
+        if self._timer_filtro is not None:
+            self.after_cancel(self._timer_filtro)
+        self._timer_filtro = self.after(150, self._aggiorna_tabella)
+
+    def _copia_registro(self):
+        self.clipboard_clear()
+        self.clipboard_append(self.txt_log.get("1.0", "end-1c"))
+        self.update_idletasks()
+        self._stato("Registro copiato negli appunti.")
+
+    def _log(self, testo, errore=False):
+        self.txt_log.configure(state="normal")
+        self.txt_log.insert("end", testo.rstrip() + "\n", ("errore",) if errore else ())
+        self.txt_log.see("end")
+        self.txt_log.configure(state="disabled")
+
+    def _stato(self, testo):
+        self.lbl_stato.configure(text=testo)
+
+    def _chiudi(self):
+        self._salva_impostazioni()
+        self.destroy()
+
+    def _nuovo_lotto(self):
+        uscita = self._uscita()
+        if not lotto.cartella_lotto_gestita(uscita):
+            messagebox.showinfo(
+                "Svuota lotto",
+                "La cartella di uscita non e' un lotto creato dal programma: per sicurezza non viene toccata.\n"
+                "Scegli un'altra cartella di uscita o svuotala a mano.")
+            return
+        conferma = messagebox.askyesno(
+            "Svuota lotto",
+            f"Rimuovere tutti i file del lotto in:\n{uscita}\n\n"
+            "Testi in revisione/, mappa, rapporto, file per l'IA e tabella voti.")
+        if not conferma:
+            return
+        self._in_background(lambda: lotto.azzera_lotto(uscita), self._dopo_nuovo_lotto,
+                            "Svuotamento del lotto...")
+
+    def _dopo_nuovo_lotto(self, eliminati):
+        self.var_conferma.set(False)
+        self.txt_risposta.delete("1.0", "end")
+        self._aggiorna_tabella()
+        self._aggiorna_pulsanti()
+        self._log(f"Lotto azzerato: rimossi {len(eliminati)} file.")
+
+    def _in_background(self, azione, dopo, messaggio):
+        if self._occupato:
+            return
+        self._occupato = True
+        self._aggiorna_pulsanti()
+        self.configure(cursor="watch")
+        self._stato(messaggio)
+        self.progresso.pack(side="right", padx=(0, 8), pady=5)
+        self.progresso.start(12)
+
+        def lavora():
+            try:
+                esito, errore, traccia = azione(), None, None
+            except Exception as eccezione:
+                esito, errore, traccia = None, eccezione, traceback.format_exc()
+            self.after(0, lambda: self._fine_lavoro(dopo, esito, errore, traccia))
+
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def _fine_lavoro(self, dopo, esito, errore, traccia):
+        self._occupato = False
+        self.progresso.stop()
+        self.progresso.pack_forget()
+        self.configure(cursor="")
+        self._aggiorna_pulsanti()
+        if errore is not None:
+            self._stato("Operazione non riuscita")
+            self._log(f"ERRORE: {errore}", errore=True)
+            if traccia:
+                self._log("Dettaglio: " + traccia.strip().splitlines()[-1])
+            messagebox.showerror("Operazione non riuscita", str(errore))
+            return
+        self._stato("Pronto")
+        dopo(esito)
+
+    # --- i tre passi --------------------------------------------------------
+
+    def _passo1(self):
+        prove = self.var_prove.get().strip()
+        if not prove or not Path(prove).exists():
+            messagebox.showwarning("Cartella prove", f"Indica una cartella (o un file) di prove esistente.\n{prove}")
+            return
+        uscita = self.var_uscita.get().strip()
+        if not uscita:
+            messagebox.showwarning("Cartella di uscita", "Indica la cartella di uscita.")
+            return
+        classe = self.var_classe.get().strip() or None
+        elenco = self.var_elenco.get().strip() or None
+
+        def azione():
+            messaggi = []
+            esito = lotto.elabora_lotto(prove, classe=classe, elenco=elenco, uscita=uscita,
+                                        conferma_revisione=False, log=messaggi.append)
+            return esito, messaggi
+
+        self._log("Anonimizzazione in corso...")
+        self._in_background(azione, self._dopo_passo1, "Anonimizzazione in corso...")
+
+    def _dopo_passo1(self, esito):
+        risultato, messaggi = esito
+        for messaggio in messaggi:
+            self._log(messaggio)
+        self._aggiorna_tabella()
+        self._salva_impostazioni()
+        self._log(f"Prove: {len(risultato['prove'])}; testi in revisione/: {risultato['verificati']}.")
+        if risultato["errori"]:
+            self._log(f"Attenzione: {len(risultato['errori'])} prove senza testo (dettagli nel rapporto).")
+        self._log("Ora leggi e correggi i testi in revisione/ (doppio clic sulla riga in elenco).")
+        self._log("Quando hai finito, spunta la conferma e premi '2) Crea il file per l'agente IA'.")
+
+    def _passo2(self):
+        if not self.var_conferma.get():
+            messagebox.showwarning(
+                "Conferma richiesta",
+                "Spunta prima la casella: 'Ho letto e corretto i testi in revisione/'. "
+                "La revisione del docente e' obbligatoria.")
+            return
+        prove = self.var_prove.get().strip()
+        if not prove or not Path(prove).exists():
+            messagebox.showwarning("Cartella prove", f"Indica una cartella di prove esistente.\n{prove}")
+            return
+        uscita = self.var_uscita.get().strip()
+        if not uscita:
+            messagebox.showwarning("Cartella di uscita", "Indica la cartella di uscita.")
+            return
+        if not list((Path(uscita) / CARTELLA_REVISIONE).glob("*.txt")):
+            messagebox.showwarning("Nessun testo",
+                                   "Nella cartella revisione/ non c'e' nessun testo: esegui prima il punto 1.")
+            return
+        classe = self.var_classe.get().strip() or None
+        elenco = self.var_elenco.get().strip() or None
+        consegna = self.var_consegna.get().strip() or None
+        griglia = self.var_griglia.get().strip() or None
+        proponi_voto = bool(self.var_proponi_voto.get())
+
+        def azione():
+            messaggi = []
+            esito = lotto.elabora_lotto(prove, classe=classe, elenco=elenco, uscita=uscita,
+                                        conferma_revisione=True, consegna=consegna, griglia=griglia,
+                                        proponi_voto=proponi_voto, log=messaggi.append)
+            return esito, messaggi
+
+        self._log("Creazione del file per l'agente IA...")
+        self._in_background(azione, self._dopo_passo2, "Creazione del file per l'IA...")
+
+    def _dopo_passo2(self, esito):
+        risultato, messaggi = esito
+        for messaggio in messaggi:
+            self._log(messaggio)
+        for riga in risultato["escluse"]:
+            self._log(f"Esclusa dal file per l'agente ({riga['motivo']}): "
+                      f"{riga['codice']} ({riga['file_originale']})")
+        if risultato["incluse"] == 0:
+            messagebox.showwarning("Nessuna prova inclusa",
+                                   "Nessuna prova e' stata inclusa: controlla i file in revisione/.")
+            return
+        self._aggiorna_tabella()
+        self._salva_impostazioni()
+        self._log(f"File per l'agente pronto: {risultato['bundle']} ({risultato['incluse']} prove incluse).")
+        if risultato.get("proponi_voto"):
+            self._log("Il file chiede anche una proposta di voto NON vincolante: "
+                      "la ritrovi nella colonna voto_proposto_ia della tabella.")
+        self._log("Aprilo o copialo con i pulsanti, incollalo nella chat IA e incolla la risposta qui sotto.")
+
+    def _passo3(self):
+        testo = self.txt_risposta.get("1.0", "end").strip()
+        if not testo:
+            messagebox.showwarning(
+                "Risposta mancante",
+                "Incolla la risposta dell'IA nel riquadro qui sopra (oppure usa 'Carica risposta da file...').")
+            return
+        uscita = self._uscita()
+        if not (uscita / lotto.FILE_MAPPA).exists():
+            messagebox.showwarning("Manca la mappa", "Esegui prima il punto 1) 'Anonimizza le prove'.")
+            return
+        file_risposta = uscita / lotto.FILE_RISPOSTA
+
+        def azione():
+            uscita.mkdir(parents=True, exist_ok=True)
+            scrivi_testo_sicuro(file_risposta, testo + "\n")
+            return trascodifica.esegui_trascodifica(file_risposta, lotto=uscita)
+
+        self._log("Creazione della tabella finale...")
+        self._in_background(azione, self._dopo_passo3, "Creazione della tabella finale...")
+
+    def _dopo_passo3(self, risultato):
+        self._salva_impostazioni()
+        self.lbl_esito.configure(
+            text=f"Ultima tabella: {len(risultato['mappa'])} prove - {risultato['esiti']} esiti letti"
+                 f" - {len(risultato['mancanti'])} senza esito.")
+        self._log(f"Prove in mappa: {len(risultato['mappa'])}; righe lette dalla risposta: {risultato['esiti']}.")
+        if risultato["sconosciute"]:
+            self._log("Attenzione: codici sconosciuti ignorati: " + ", ".join(risultato["sconosciute"]))
+        for riga in risultato["mancanti"]:
+            self._log(f"Prove senza esito nella risposta: {riga['codice']} ({riga['studente']}).")
+        self._log(f"Tabella finale pronta: {risultato['uscita']}")
+        self._log("Aprilo con Excel ('Apri tabella') e compila solo voto_docente, decisione_docente, note_docente.")
+        self._log("Il file contiene i nomi: resta in locale. Solo DA_CONDIVIDERE_con_agente.md va all'IA.")
+
+    def _esporta_feedback(self):
+        tabella = self._tabella()
+        if not tabella.exists():
+            messagebox.showinfo("Tabella mancante", "Premi prima '3) Crea la tabella finale'.")
+            return
+
+        def azione():
+            return trascodifica.esporta_feedback(tabella)
+
+        self._log("Creazione delle schede di feedback...")
+        self._in_background(azione, self._dopo_esporta_feedback, "Creazione schede feedback...")
+
+    def _dopo_esporta_feedback(self, esito):
+        if not esito["creati"]:
+            self.lbl_esito.configure(
+                text="Schede feedback: nessun feedback_finale compilato nella tabella.")
+            self._log("Nessuna scheda creata: compila la colonna feedback_finale nella tabella.")
+            return
+        self.lbl_esito.configure(
+            text=f"Schede feedback: {esito['creati']} file in {esito['cartella'].name}.")
+        self._log(f"Schede feedback create: {esito['creati']} in {esito['cartella']}")
+
+
+def main():
+    _abilita_dpi()
+    app = App()
+    app.mainloop()
+
+
+if __name__ == "__main__":
+    main()

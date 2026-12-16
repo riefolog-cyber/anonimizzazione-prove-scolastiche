@@ -1,0 +1,200 @@
+# Prototipo locale di anonimizzazione delle prove — testo, PDF e immagini OCR
+
+Programma Python che gira **solo sul computer**, senza rete. Prende le prove di una classe
+(`.txt`, PDF con testo, PDF scansionati, immagini `.png/.jpg/.tif/.webp/.bmp` con OCR locale),
+le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'agente IA**
+(con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
+tabella Excel** con codice → studente e colonne vuote per il voto del docente.
+
+## Avvio facile con la finestra grafica (consigliato)
+
+Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la finestra
+"Prove anonimizzate", già impostata sulla cartella `demo/` per una prova immediata.
+
+- **Percorsi**: prove, `classe.txt`, cartella di uscita, consegna, griglia, termini extra —
+  con "Sfoglia…", pulsanti "Modifica…" (editor integrato) e "Ripristina percorsi demo".
+  I percorsi scelti vengono **ricordati** (`impostazioni_gui.json`).
+- **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file e stato;
+  filtro di ricerca con conteggio ("3 di 25 prove") e righe alternate; **doppio clic** apre il
+  testo anonimizzato in un editor integrato (Ctrl+S per salvare); pulsanti **Modifica testo**,
+  **Escludi dal lotto / Re includi** (l'esclusione è reversibile: il file diventa `.escluso`).
+- **2 - Crea il file da dare all'agente IA**: si abilita solo dopo aver spuntato
+  "Ho letto e corretto i testi in revisione/"; crea `DA_CONDIVIDERE_con_agente.md`
+  con "Apri file per l'IA" e "Copia per la chat" (negli appunti). Accanto c'è la casella
+  **"Chiedi all'IA anche una proposta di voto"** (attiva di default, non vincolante).
+- **3 - Risposta dell'agente IA e tabella finale**: incolla la risposta (o "Carica risposta
+  da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)". La tabella riporta,
+  oltre alle segnalazioni, `voto_proposto_ia` e `motivazione_voto` dell'IA e le tre colonne
+  vuote del docente: `voto_docente`, `decisione_docente`, `note_docente`. Il pulsante
+  **Crea schede feedback** genera una scheda `.txt` per studente (dal `feedback_finale`, più
+  il voto se compilato) nella cartella `NON_CONDIVIDERE_schede_feedback/`.
+- In alto due indicatori mostrano se OCR immagini e PDF sono disponibili e il pulsante **?**
+  apre la guida rapida; in basso il **Registro operazioni** (con "Copia registro") e la barra
+  di stato con **barra di avanzamento** durante le operazioni; la sezione 3 mostra un
+  riepilogo dell'ultima tabella creata. Le card dei passi hanno badge numerati 1 · 2 · 3.
+- Il pulsante **Svuota lotto…** azzera solo cartelle create dal programma (con conferma).
+- Il `.bat` aggiunge automaticamente Tesseract al PATH se è in `C:\Program Files\Tesseract-OCR`
+  (e Poppler se presente in `C:\tools\poppler` o simili); anche avviando senza `.bat` il
+  programma cerca Tesseract/Poppler nei percorsi comuni di Windows.
+- La finestra si adatta allo schermo e il contenuto è **scorrevole** (barra a destra o rotella
+  del mouse): se lo schermo è piccolo o il zoom di Windows è alto, le sezioni in basso non
+  vengono tagliate ma si raggiungono scorrendo.
+
+### Cosa condividere e cosa no
+
+| File | Dove può andare |
+|---|---|
+| `DA_CONDIVIDERE_con_agente.md` | **solo** all'agente IA o al fornitore approvato |
+| `revisione/CODICE.txt` | testo revisionabile; contiene solo segnaposto |
+| `NON_CONDIVIDERE_mappa_identita.csv` | resta in locale (contiene i nomi) |
+| `NON_CONDIVIDERE_rapporto_revisione.md` | resta in locale (corrispondenze, segnalazioni) |
+| `NON_CONDIVIDERE_valutazioni_da_confermare.csv` | resta in locale (nome + IA + voto docente) |
+
+## Requisiti
+
+- **Python 3.10** o superiore (tkinter è incluso). `Pillow` consigliato: `pip install Pillow`.
+- **Tesseract OCR** con italiano (per immagini e PDF scansionati).
+- **Poppler** (`pdftotext`, `pdftoppm`) solo per i PDF.
+  - Linux: `sudo apt install tesseract-ocr tesseract-ocr-ita poppler-utils`
+  - macOS: `brew install tesseract tesseract-lang poppler`
+  - Windows: installer Tesseract (UB Mannheim) e Poppler for Windows; `avvia_gui.bat` li
+    cerca nelle posizioni più comuni, altrimenti aggiungili al PATH.
+
+Senza Tesseract funzionano comunque i `.txt`; senza Poppler i PDF vengono segnalati come
+errore nel rapporto **senza bloccare il lotto**.
+
+## Demo pronta
+
+Nella cartella `demo/` ci sono due studenti sintetici — `prova_1.png` (foto, letta con OCR)
+e `prova_2.txt` (testo) — più `classe.txt`, `consegna.txt`, `griglia.txt`,
+`risposta_agente.txt` (risposta di esempio di un agente IA) e l'uscita completa in
+`demo/uscita/`. Per rifare la demo: cancella `demo/uscita` (o usa "Svuota lotto…") e ripeti
+i tre passi.
+
+Nella cartella `esempio/` c'è invece la stessa prova sintetica in quattro formati
+(`.txt`, PDF con testo, PDF scansionato, PNG) con le uscite del vecchio flusso a file singolo.
+
+## Uso da terminale (stesse funzioni della GUI)
+
+```bash
+# 1) Anonimizza il lotto di prove in una cartella
+python lotto.py prove --classe classe.txt --uscita uscita-classe
+
+# 2) Dopo aver letto e corretto i testi in uscita-classe/revisione/ (per escludere una prova:
+#    cancella il file oppure rinominalo in CODICE.txt.escluso), crea il file per l'agente
+python lotto.py prove --classe classe.txt --uscita uscita-classe \
+    --consegna consegna.txt --griglia griglia.txt --conferma-revisione
+
+#    aggiungi --proponi-voto per chiedere all'IA anche una proposta di voto non vincolante
+
+# 3) Salva la risposta dell'agente in un file di testo e trascodificala nella tabella docente
+python trascodifica.py risposta_agente.txt --lotto uscita-classe
+#    aggiungi --esporta-feedback per creare anche le schede .txt per studente
+```
+
+Vale sempre la regola del prototipo: in fase di conferma il programma **non genera né
+rigenera nulla**, invia solo ciò che il docente ha lasciato in `revisione/`; senza
+`--conferma-revisione` il file per l'agente non viene creato.
+
+`classe.txt`: un nome e cognome per riga (righe vuote e commenti `#` ignorati). I nomi interi
+e le singole parti (almeno 3 lettere) vengono sostituiti con `[TERMINE_ELENCO_n]`; il nome
+trovato nel testo grezzo abbina automaticamente lo studente al codice (altrimenti
+`DA_ABBINARE`). `--elenco` aggiunge termini extra (scuola, docente, luoghi).
+
+### Vecchio flusso a file singolo (lasciato per compatibilità)
+
+`anonimizza.py` lavora su una singola prova e produce `testo_estratto.txt`,
+`prova_anonimizzata.txt`, `rapporto_revisione.md` e (con `--conferma-revisione`)
+`prompt_agente.txt`. Se `prova_anonimizzata.txt` esiste già, `--conferma-revisione` usa quel
+file (con le correzioni del docente) invece di rigenerarlo.
+
+## Sicurezza, privacy e scelte tecniche
+
+- **Nessuna rete**: nessuna libreria di rete nel codice; OCR, anonimizzazione e archivi sono locali.
+- **Codici casuali** a 5 caratteri (senza I/O/0/1, da `secrets`), mai derivati da nome,
+  cognome o altri dati. In lettura il codice è accettato solo se rispetta `^[A-Z0-9]{5}$`:
+  una mappa manomessa non può far uscire i file dalla cartella di lavoro.
+- **Minimizzazione**: all'IA vanno solo consegna, griglia e testi anonimizzati; il prompt
+  vieta di assegnare voti, indovinare l'identità e inventare.
+- **Proposta di voto facoltativa e non vincolante**: con la casella "Chiedi all'IA anche una
+  proposta di voto" (GUI, attiva di default) o `--proponi-voto` (terminale) il file per l'IA
+  chiede `voto_proposto` (1–10 oppure "nessuno") e `motivazione_voto`. Finiscono nella
+  tabella in `voto_proposto_ia` e `motivazione_voto`; `voto_docente`, `decisione_docente` e
+  `note_docente` restano vuote: il docente approva, modifica o respinge. Il voto proposto
+  viene accettato solo se è un numero 0–10 (anche `7,5` o `7/10`), altrimenti scartato.
+- **Revisione obbligatoria**: il file per l'IA si crea solo con conferma esplicita
+  (casella nella GUI, `--conferma-revisione` da terminale).
+- **Esclusione reversibile**: "Escludi dal lotto" rinomina il testo in `.escluso`; i rilanci
+  mantengono l'esclusione e la prova resta fuori dal file per l'IA.
+- **Protezione da formule Excel (CSV injection)**: la risposta dell'IA è testo esterno; tutte
+  le celle vengono neutralizzate (`=`, `+`, `-`, `@` preceduti da `'`), i caratteri di
+  controllo rimossi e le celle troppo lunghe troncate prima di scrivere la tabella.
+- **Scritture atomiche** di tutti i file prodotti (nessun file troncato se il programma
+  viene chiuso a metà); CSV in UTF-8 con BOM, separati da `;`, pronti per Excel.
+- **Azzeramento sicuro**: "Svuota lotto…" agisce solo su cartelle riconosciute come lotto
+  (marcatore `.lotto-docente` o soli file previsti) e non tocca altre cartelle.
+- **Temporanei**: le pagine OCR create in locale stanno in una cartella temporanea e vengono
+  eliminate al termine; gli originali non vengono modificati né copiati nell'uscita.
+- **OCR robusto**: output di Tesseract e Poppler decodificato in UTF-8 esplicito (accenti
+  corretti anche su Windows), pagine di PDF scansionati OCR-izzate in parallelo (fino a 4),
+  lingua e disponibilità degli strumenti calcolate una sola volta.
+- **Limiti difensivi**: la risposta dell'IA viene letta al massimo per 2 MB (oltre: troncata);
+  ogni comando esterno (Tesseract/Poppler) ha un timeout di 300 secondi per evitare blocchi.
+- **Prestazioni**: i termini dell'elenco sono sostituiti con un'unica espressione regolare
+  (una scansione invece di una per termine), i termini più lunghi prima ("Mario Rossi"
+  prima di "Mario"); il filtro dell'elenco è ritardato (debounce 150 ms) per non ricostruire
+  la tabella a ogni tasto premuto.
+
+## Struttura del progetto
+
+| File | Ruolo |
+|---|---|
+| `avvia_gui.bat` | avvio con doppio clic della finestra grafica |
+| `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
+| `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
+| `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
+| `anonimizza.py` | regole di rilevamento: pattern strutturati + termini dell'elenco locale |
+| `estrai_testo.py` | estrazione locale: TXT, PDF (Poppler), immagini e scansioni (Tesseract) |
+| `comuni.py` | nomi file condivisi, scritture atomiche, CSV sicuri, protezione formule |
+| `test_prototipo.py` | test automatici (solo libreria standard) |
+| `demo/` | prova dimostrativa pronta: due studenti sintetici, uscita completa |
+| `esempio/` | esempi del flusso a file singolo (4 formati) |
+| `requirements.txt` | Pillow (opzionale, consigliato) |
+
+File prodotti in una cartella di uscita: `revisione/CODICE.txt` (testi anonimizzati, più
+eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
+`NON_CONDIVIDERE_rapporto_revisione.md`, `DA_CONDIVIDERE_con_agente.md`,
+`risposta_agente.txt` (salvata dalla GUI), `NON_CONDIVIDERE_valutazioni_da_confermare.csv`,
+`NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate), marcatore `.lotto-docente`.
+
+## Test automatici
+
+```bash
+python -m unittest test_prototipo -v
+```
+
+24 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, mappa e bundle,
+esclusione reversibile e rilancio, azzeramento sicuro (con rifiuto delle cartelle estranee),
+codici anomali ignorati, consegna mancante, formati di risposta dell'IA (CSV, tabella
+markdown, celle tra virgolette, codici sconosciuti/mancanti), protezione da formule Excel,
+proposta di voto nel bundle e in tabella (normalizzazione e colonne docente vuote), risposta
+enorme troncata, schede feedback per studente, estrazione TXT, formato non supportato.
+
+## Limiti
+
+- L'OCR può sbagliare, soprattutto con scrittura a mano, foto inclinate o poco contrastate:
+  un nome trascritto male può sfuggire all'anonimizzazione. Controllare `revisione/`.
+- Non capisce il contesto: soprannomi ed episodi personali possono sfuggire; la revisione del
+  docente non è facoltativa.
+- La tabella finale è un supporto: le osservazioni dell'IA possono essere sbagliate e il voto
+  resta sempre del docente.
+- Da provare **solo con prove sintetiche**. L'uso con prove reali che concorrono alla
+  valutazione richiede prima la procedura autorizzata dall'istituto (schema tecnico).
+- La mappa identità non è ancora cifrata a riposo (resta in locale, con nome esplicito
+  `NON_CONDIVIDERE_*`).
+
+## Passi successivi possibili
+
+Riconoscimento automatico dei nomi (NER italiano), agente IA locale integrato (es. Ollama),
+cifratura della mappa identità, gestione di più classi/lotti con archivio dedicato.
