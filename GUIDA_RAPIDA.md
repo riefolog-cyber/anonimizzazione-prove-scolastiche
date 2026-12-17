@@ -1,0 +1,23 @@
+# Guida rapida per il docente
+
+1. **Avvia**: doppio clic su `avvia_gui.bat`.
+2. **Prepara** (una volta): metti le prove in una cartella e crea `classe.txt` (un nome e
+   cognome per riga). Per criteri già pronti scegli un **Profilo di valutazione** in alto e
+   premi **Carica** (es. "Tema argomentativo").
+3. **1) Anonimizza le prove** → controlla i testi in `revisione/` (doppio clic sulla riga) e
+   correggi ciò che serve; per escludere una prova premi **Escludi dal lotto**.
+4. **2) Crea il file per l'agente IA** (spunta la conferma; la casella "proposta di voto" è
+   facoltativa) → usa **Anteprima** / **Copia per la chat** e incollalo in una chat IA.
+5. **3) Crea la tabella finale**: incolla la risposta dell'IA, premi il pulsante e apri
+   l'`.xlsx`. Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
+   tuo**. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`).
+6. **Crea schede feedback** per avere un `.txt` per studente; **Svuota lotto…** per
+   ricominciare.
+
+Promemoria:
+
+- Solo `DA_CONDIVIDERE_con_agente.md` va all'IA; tutto il resto resta in locale.
+- Se qualcosa non funziona: menu **Guida → Diagnostica** (copia il testo per assistenza).
+- Test automatici: `avvia_test.bat`.
+- Guida completa: `README.md` — novità per versione: `CHANGELOG.md`.
+- Da usare solo con prove sintetiche finché l'istituto non autorizza la procedura.

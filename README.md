@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.14.0** (vedi `CHANGELOG.md`).
+Versione attuale: **0.15.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -62,7 +62,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   del mouse): se lo schermo è piccolo o il zoom di Windows è alto, le sezioni in basso non
   vengono tagliate ma si raggiungono scorrendo.
 - Barra dei menu **File** (Aggiorna elenco con **F5**, apri cartelle uscita/revisione/feedback/profili,
-  svuota lotto, esci) e **Guida** (Come si usa, Informazioni con versione e link al repository).
+  svuota lotto, esci) e **Guida** (Come si usa, **Diagnostica**, Informazioni con versione e
+  link al repository).
 
 ### Cosa condividere e cosa no
 
@@ -206,6 +207,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 |---|---|
 | `avvia_gui.bat` | avvio con doppio clic della finestra grafica |
 | `avvia_test.bat` | doppio clic: esegue tutte le suite di test |
+| `GUIDA_RAPIDA.md` | foglio di una pagina per il docente (6 passi) |
 | `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
@@ -234,13 +236,13 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 39 test di logica
-python -m unittest test_gui -v          # 2 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 40 test di logica
+python -m unittest test_gui -v          # 3 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-39 test di logica (durata < 1 secondo) + 2 test GUI (saltati se non c'è un desktop):
+40 test di logica (durata < 1 secondo) + 3 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -257,10 +259,11 @@ riga fissa, filtro), ricalcolo che conserva voti/decisione/note del docente e fe
 personalizzati, crea il backup e ruota i backup più vecchi, risposta enorme troncata,
 schede feedback per studente (nomi file riservati di Windows e
 ripristino dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto
-di voto, estrazione TXT (anche con BOM), formato non supportato.
+di voto, estrazione TXT (anche con BOM), versioni degli strumenti per la diagnostica,
+formato non supportato.
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
-bundle → tabella CSV/XLSX → schede feedback → svuota lotto) e profilo/preferenze.
+bundle → tabella CSV/XLSX → schede feedback → svuota lotto), profilo/preferenze e diagnostica.
 
 ## Limiti
 

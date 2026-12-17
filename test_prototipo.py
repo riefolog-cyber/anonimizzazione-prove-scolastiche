@@ -599,6 +599,12 @@ class TestEstrazione(unittest.TestCase):
             self.assertTrue(risultato.testo.startswith("Ciao prova"))
             self.assertNotIn("\ufeff", risultato.testo)
 
+    def test_versioni_strumenti(self):
+        from estrai_testo import strumenti_disponibili, versioni_strumenti
+        self.assertIsInstance(versioni_strumenti(), dict)
+        if strumenti_disponibili()["ocr"]:
+            self.assertIn("tesseract", versioni_strumenti())
+
     def test_formato_non_supportato(self):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "prova.xyz"

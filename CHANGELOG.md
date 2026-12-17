@@ -2,6 +2,17 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.15.0
+
+- **Guida → Diagnostica**: finestra di sola lettura con versione del programma, Python/tkinter,
+  sistema, Tesseract/Poppler con versione, percorsi correnti, stato della cartella di uscita
+  e link al repository; pulsante "Copia testo" per incollarla in una segnalazione.
+- AnteprimaTesto generalizzata (file o testo) con pulsante **Copia testo** e stato
+  "Copiato negli appunti"; usata anche per la diagnostica.
+- `estrai_testo.versioni_strumenti()` per leggere in sicurezza le versioni di Tesseract e Poppler.
+- Nuova **`GUIDA_RAPIDA.md`** di una pagina per il docente (6 passi + promemoria).
+- Test: +1 di logica (versioni strumenti), +1 GUI (diagnostica).
+
 ## 0.14.0
 
 - **Test GUI versionati** (`test_gui.py`): flusso completo in finestra nascosta (anonimizza →

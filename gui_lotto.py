@@ -7,7 +7,9 @@ Tutti i passaggi si fanno con i pulsanti: nessun comando da scrivere.
 
 import json
 import os
+import platform
 import queue
+import sys
 import threading
 import traceback
 from pathlib import Path
@@ -130,11 +132,11 @@ class EditorTesto(tk.Toplevel):
 
 
 class AnteprimaTesto(tk.Toplevel):
-    """Finestra di sola lettura per controllare un file prima di usarlo (es. file per l'IA)."""
+    """Finestra di sola lettura per controllare un file o un testo (file per l'IA, diagnostica)."""
 
-    def __init__(self, genitore, percorso, titolo="Anteprima"):
+    def __init__(self, genitore, percorso=None, titolo="Anteprima", contenuto=None, nome=None):
         super().__init__(genitore)
-        self.percorso = Path(percorso)
+        self.percorso = Path(percorso) if percorso is not None else None
         self.title(titolo)
         self.minsize(560, 360)
         self.configure(bg=COLORI["superficie"])
@@ -142,8 +144,9 @@ class AnteprimaTesto(tk.Toplevel):
 
         intestazione = ttk.Frame(self, style="Card.TFrame")
         intestazione.pack(fill="x", padx=14, pady=(12, 6))
-        ttk.Label(intestazione, text=self.percorso.name, style="TitoloCard.TLabel").pack(anchor="w")
-        ttk.Label(intestazione, text="Sola lettura: per portarlo all'IA usa 'Copia per la chat' o 'Apri file per l'IA'.",
+        nome_mostrato = nome or (self.percorso.name if self.percorso else titolo)
+        ttk.Label(intestazione, text=nome_mostrato, style="TitoloCard.TLabel").pack(anchor="w")
+        ttk.Label(intestazione, text="Sola lettura: puoi copiare il testo con il pulsante in basso.",
                   style="Tenue.TLabel").pack(anchor="w")
 
         corpo = ttk.Frame(self, style="Card.TFrame")
@@ -156,18 +159,33 @@ class AnteprimaTesto(tk.Toplevel):
         self.testo.configure(yscrollcommand=scorri.set)
         self.testo.pack(side="left", fill="both", expand=True)
         scorri.pack(side="right", fill="y")
-        try:
-            contenuto = self.percorso.read_text(encoding="utf-8", errors="replace")
-        except OSError as errore:
-            contenuto = f"(lettura non riuscita: {errore})"
-        self.testo.insert("1.0", contenuto)
+        if contenuto is not None:
+            testo_mostrato = contenuto
+        elif self.percorso is not None:
+            try:
+                testo_mostrato = self.percorso.read_text(encoding="utf-8", errors="replace")
+            except OSError as errore:
+                testo_mostrato = f"(lettura non riuscita: {errore})"
+        else:
+            testo_mostrato = ""
+        self.testo.insert("1.0", testo_mostrato)
         self.testo.configure(state="disabled")
 
         barra = ttk.Frame(self, style="Card.TFrame")
         barra.pack(fill="x", padx=14, pady=(6, 12))
+        self.etichetta_stato = ttk.Label(barra, text="", style="Tenue.TLabel")
+        self.etichetta_stato.pack(side="left")
         ttk.Button(barra, text="Chiudi", style="Primario.TButton", command=self.destroy).pack(side="right")
+        ttk.Button(barra, text="Copia testo", style="Secondario.TButton",
+                   command=self._copia).pack(side="right", padx=6)
         self.bind("<Escape>", lambda _evento: self.destroy())
         self._posiziona(genitore)
+
+    def _copia(self):
+        self.clipboard_clear()
+        self.clipboard_append(self.testo.get("1.0", "end-1c"))
+        self.update_idletasks()
+        self.etichetta_stato.configure(text="Copiato negli appunti.")
 
     def _posiziona(self, genitore):
         self.update_idletasks()
@@ -379,6 +397,7 @@ class App(tk.Tk):
         barra.add_cascade(label="File", menu=menu_file)
         menu_guida = tk.Menu(barra, tearoff=0)
         menu_guida.add_command(label="Come si usa", command=self._mostra_aiuto)
+        menu_guida.add_command(label="Diagnostica", command=self._mostra_diagnostica)
         menu_guida.add_command(label="Informazioni", command=self._mostra_informazioni)
         barra.add_cascade(label="Guida", menu=menu_guida)
         self.configure(menu=barra)
@@ -416,6 +435,42 @@ class App(tk.Tk):
         if self._bundle().exists():
             self._log("Promemoria: premi '2) Crea il file per l'agente IA' per aggiornare il file "
                       "con questa scelta.")
+
+    def _mostra_diagnostica(self):
+        """Riepilogo di versioni, strumenti, percorsi e stato: da copiare per una segnalazione."""
+        strumenti = estrai_testo.strumenti_disponibili()
+        versioni = estrai_testo.versioni_strumenti()
+        uscita = self._uscita()
+        revisione = uscita / CARTELLA_REVISIONE
+        righe = [
+            f"Prove anonimizzate v{VERSIONE}",
+            f"Python {sys.version.split()[0]} - tkinter {tk.TkVersion}",
+            f"Sistema: {platform.platform()}",
+            "",
+            "Strumenti:",
+            "- OCR immagini (Tesseract): "
+            + (f"ok - {versioni.get('tesseract', 'presente')}" if strumenti["ocr"] else "non trovato"),
+            "- PDF (Poppler): "
+            + (f"ok - {versioni.get('pdftotext', 'presente')}" if strumenti["pdf"] else "non trovato"),
+            "",
+            "Percorsi correnti:",
+            f"- prove: {self.var_prove.get()}",
+            f"- classe: {self.var_classe.get()}",
+            f"- uscita: {uscita}",
+            f"- consegna: {self.var_consegna.get()}",
+            f"- griglia: {self.var_griglia.get()}",
+            f"- istruzioni: {self.var_istruzioni.get()}",
+            f"- profilo: {self.var_profilo.get() if hasattr(self, 'var_profilo') else ''}",
+            "",
+            "Stato della cartella di uscita:",
+            f"- testi in revisione/: {len(list(revisione.glob('*.txt'))) if revisione.is_dir() else 0}",
+            f"- file per l'IA: {'presente' if self._bundle().exists() else 'assente'}",
+            f"- tabella: {'presente' if self._tabella().exists() else 'assente'}",
+            "",
+            "Repository: https://github.com/riefolog-cyber/prototipo-anonimizzazione-prove",
+        ]
+        AnteprimaTesto(self, titolo="Diagnostica", nome="diagnostica.txt",
+                       contenuto="\n".join(righe))
 
     def _mostra_informazioni(self):
         messagebox.showinfo(

@@ -90,6 +90,25 @@ def strumenti_disponibili() -> dict[str, bool]:
     }
 
 
+def versioni_strumenti() -> dict[str, str]:
+    """Versioni leggibili di Tesseract e Poppler per la diagnostica (chiave assente se manca)."""
+    aggiungi_percorsi_comuni()
+    versioni = {}
+    if _ha("tesseract"):
+        try:
+            versioni["tesseract"] = _esegui(["tesseract", "--version"]).stdout.splitlines()[0].strip()
+        except Exception:
+            versioni["tesseract"] = "presente"
+    if _ha("pdftotext"):
+        try:
+            risultato = _esegui(["pdftotext", "-v"])
+            testo = (risultato.stdout + risultato.stderr).strip()
+            versioni["pdftotext"] = testo.splitlines()[0].strip() if testo else "presente"
+        except Exception:
+            versioni["pdftotext"] = "presente"
+    return versioni
+
+
 def _esegui(comando: list[str]) -> subprocess.CompletedProcess:
     """Esegue un programma locale e decodifica l'output come UTF-8.
 

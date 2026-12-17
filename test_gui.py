@@ -128,6 +128,21 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_diagnostica(self):
+        app = self._nuova_app()
+        try:
+            app._mostra_diagnostica()
+            app.update()
+            finestre = [w for w in app.winfo_children() if isinstance(w, tk.Toplevel)]
+            self.assertTrue(finestre)
+            testo = finestre[-1].testo.get("1.0", "end-1c")
+            self.assertIn("Prove anonimizzate v", testo)
+            self.assertIn("Strumenti:", testo)
+            self.assertIn("Stato della cartella di uscita:", testo)
+            finestre[-1].destroy()
+        finally:
+            app.destroy()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
