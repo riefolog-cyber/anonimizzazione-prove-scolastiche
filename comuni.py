@@ -12,6 +12,7 @@ import io
 import os
 import re
 import tempfile
+import unicodedata
 from pathlib import Path
 
 DELIMITATORE_CSV = ";"
@@ -26,7 +27,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.16.0"
+VERSIONE = "0.17.0"
 
 # Nomi di file/cartelle non utilizzabili su Windows: prefisso "_" quando servono come nome.
 NOMI_RISERVATI_WINDOWS = {
@@ -41,6 +42,12 @@ _RE_CODICE = re.compile(r"^[A-Z0-9]{5}$")
 def codice_valido(codice):
     """True se il codice ha esattamente il formato atteso (difesa da percorsi anomali)."""
     return bool(_RE_CODICE.fullmatch(str(codice or "")))
+
+
+def senza_accenti(testo):
+    """Riporta il testo a lettere base (Niccolò -> Niccolo): confronti tolleranti all'OCR."""
+    normalizzato = unicodedata.normalize("NFD", testo or "")
+    return "".join(carattere for carattere in normalizzato if unicodedata.category(carattere) != "Mn")
 
 
 def testo_sicuro_csv(valore):

@@ -22,7 +22,7 @@ import re
 import sys
 from pathlib import Path
 
-from comuni import scrivi_testo_sicuro
+from comuni import scrivi_testo_sicuro, senza_accenti
 from estrai_testo import estrai_testo
 
 PATTERN = [
@@ -75,8 +75,14 @@ def anonimizza(testo, termini):
 
     if termini:
         # Un'unica espressione regolare con i termini piu' lunghi prima: una sola
-        # scansione del testo invece di una per ogni termine.
-        uniti = "|".join(re.escape(t) for t in sorted(termini, key=len, reverse=True))
+        # scansione del testo invece di una per ogni termine. Vengono aggiunte anche le
+        # varianti senza accenti: se l'OCR legge "Niccolo", "Niccolò" viene comunque tolto.
+        tutte = set(termini)
+        for termine in termini:
+            variante = senza_accenti(termine)
+            if variante:
+                tutte.add(variante)
+        uniti = "|".join(re.escape(t) for t in sorted(tutte, key=len, reverse=True))
         testo = re.sub(
             r"\b(?:" + uniti + r")\b",
             lambda m: segnaposto("TERMINE_ELENCO", m.group(0)),

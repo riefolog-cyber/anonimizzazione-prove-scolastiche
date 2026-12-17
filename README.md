@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.16.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.17.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -27,7 +27,9 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   e **Studente…** per correggere l'abbinamento del codice selezionato (le righe `DA_ABBINARE`
   sono evidenziate e contate nel riquadro "da abbinare").
 - **2 - Crea il file da dare all'agente IA**: si abilita solo dopo aver spuntato
-  "Ho letto e corretto i testi in revisione/"; crea `DA_CONDIVIDERE_con_agente.md`
+  "Ho letto e corretto i testi in revisione/"; se consegna o griglia mancano (o il file non
+  esiste) chiede conferma, perché il feedback sarebbe generico; crea
+  `DA_CONDIVIDERE_con_agente.md`
   con "Apri file per l'IA", "Copia per la chat" (negli appunti) e **Anteprima** (finestra in
   sola lettura per controllarlo prima dell'invio). Accanto c'è la casella
   **"Chiedi all'IA anche una proposta di voto"** (attiva di default, non vincolante).
@@ -169,7 +171,8 @@ file (con le correzioni del docente) invece di rigenerarlo.
   cognome o altri dati. In lettura il codice è accettato solo se rispetta `^[A-Z0-9]{5}$`:
   una mappa manomessa non può far uscire i file dalla cartella di lavoro.
 - **Minimizzazione**: all'IA vanno solo consegna, griglia e testi anonimizzati; il prompt
-  vieta di assegnare voti, indovinare l'identità e inventare.
+  vieta di assegnare voti, indovinare l'identità e inventare. Le sostituzioni tollerano gli
+  accenti persi dall'OCR ("Niccolo" viene rimosso come "Niccolò").
 - **Testo delle prove trattato come contenuto**: il file per l'IA istruisce l'agente a non
   eseguire eventuali istruzioni scritte dentro le prove (difesa da prompt injection).
 - **Proposta di voto facoltativa e non vincolante**: con la casella "Chiedi all'IA anche una
@@ -238,19 +241,20 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 41 test di logica
+python -m unittest test_prototipo -v    # 43 test di logica
 python -m unittest test_gui -v          # 3 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-41 test di logica (durata < 1 secondo) + 3 test GUI (saltati se non c'è un desktop):
-sostituzioni e segnaposto, email rimossa prima dei termini,
+43 test di logica (durata < 1 secondo) + 3 test GUI (saltati se non c'è un desktop):
+sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
 bundle, esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate,
 schede feedback, xlsx, richiesta voto e backup rimossi), codici anomali ignorati, consegna
-mancante, schemi nomi precompilati, correzione abbinamento studente a mano, tre prove estratte in parallelo (ordine del rapporto
+mancante, schemi nomi precompilati, abbinamento senza accenti, correzione abbinamento
+studente a mano, tre prove estratte in parallelo (ordine del rapporto
 preservato), difesa da istruzioni scritte nelle prove, istruzioni aggiuntive del docente nel
 bundle (sezione, precedenza alle regole obbligatorie, file mancante), formati di risposta
 dell'IA (CSV, tabella markdown, celle tra virgolette, codici sconosciuti/mancanti),

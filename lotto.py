@@ -39,6 +39,7 @@ from comuni import (
     leggi_righe_csv,
     scrivi_righe_csv,
     scrivi_testo_sicuro,
+    senza_accenti,
 )
 from estrai_testo import ESTENSIONI_IMMAGINE, estrai_testo
 
@@ -154,16 +155,17 @@ def termini_da_classe(nomi):
 
 
 def compila_schemi_nomi(nomi):
-    """Compila una sola volta le espressioni regolari dei nomi della classe."""
+    """Compila una sola volta le espressioni regolari dei nomi (accenti e spazi tollerati)."""
     return [
-        (nome, re.compile(r"\b" + r"\s+".join(re.escape(p) for p in nome.split()) + r"\b", re.I))
+        (nome, re.compile(r"\b" + r"\s+".join(re.escape(p) for p in senza_accenti(nome).split()) + r"\b", re.I))
         for nome in nomi
     ]
 
 
 def trova_studenti(testo, nomi):
-    """Nomi della classe presenti nel testo grezzo (maiuscole/minuscole ignorate)."""
-    return [nome for nome, schema in compila_schemi_nomi(nomi) if schema.search(testo)]
+    """Nomi della classe presenti nel testo grezzo (maiuscole e accenti tollerati)."""
+    testo_norm = senza_accenti(testo)
+    return [nome for nome, schema in compila_schemi_nomi(nomi) if schema.search(testo_norm)]
 
 
 def abbina_studente(testo, nomi, schemi=None):
@@ -173,7 +175,8 @@ def abbina_studente(testo, nomi, schemi=None):
     if schemi is None:
         trovati = trova_studenti(testo, nomi)
     else:
-        trovati = [nome for nome, schema in schemi if schema.search(testo)]
+        testo_norm = senza_accenti(testo)
+        trovati = [nome for nome, schema in schemi if schema.search(testo_norm)]
     if len(trovati) == 1:
         return trovati[0], ""
     if len(trovati) > 1:

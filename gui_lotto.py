@@ -1294,6 +1294,15 @@ class App(tk.Tk):
             messagebox.showwarning("Nessun testo",
                                    "Nella cartella revisione/ non c'e' nessun testo: esegui prima il punto 1.")
             return
+        mancanti = [nome for nome, variabile in (("consegna", self.var_consegna),
+                                                 ("griglia", self.var_griglia))
+                    if not (variabile.get().strip() and Path(variabile.get().strip()).exists())]
+        if mancanti:
+            if not messagebox.askyesno(
+                    "Senza " + " e ".join(mancanti),
+                    "Non hai indicato " + " e ".join(mancanti)
+                    + ": il feedback dell'IA sara' generico.\nContinuare comunque?"):
+                return
         classe = self.var_classe.get().strip() or None
         elenco = self.var_elenco.get().strip() or None
         consegna = self.var_consegna.get().strip() or None

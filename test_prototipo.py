@@ -75,6 +75,12 @@ class TestAnonimizza(unittest.TestCase):
         self.assertEqual(testo, "Testo neutro senza dati.")
         self.assertEqual(conteggi, {})
 
+    def test_variante_senza_accenti(self):
+        testo, conteggi, _ = anonimizza("Niccolo Verdi ha scritto la prova", ["Niccolò Verdi", "Verdi"])
+        self.assertNotIn("Niccolo", testo)
+        self.assertNotIn("Verdi", testo)
+        self.assertIn("TERMINE_ELENCO", conteggi)
+
     def test_prompt_legacy_senza_divieto_voto(self):
         import anonimizza as modulo_anonimizza
         with tempfile.TemporaryDirectory() as tmp:
@@ -321,6 +327,18 @@ class TestLotto(unittest.TestCase):
         self.assertEqual(aggiornata["c.txt"]["studente"], "Luca Verdi")
         self.assertFalse(lotto.imposta_studente(self.uscita, "ZZZZZ", "X"))
         self.assertFalse(lotto.imposta_studente(self.uscita, riga_c["codice"], "   "))
+
+    def test_abbinamento_senza_accenti(self):
+        (self.base / "classe.txt").write_text("Niccolò Verdi\nMario Rossi\n", encoding="utf-8")
+        (self.base / "prove" / "a.txt").write_text(
+            "Nome: Niccolo Verdi\nClasse: 2^A\n\nTema: prova\nTesto di prova.\n", encoding="utf-8")
+        self._elabora()
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        self.assertEqual(mappa["a.txt"]["studente"], "Niccolò Verdi")
+        revisione = (self.uscita / "revisione" / f"{mappa['a.txt']['codice']}.txt").read_text(
+            encoding="utf-8")
+        self.assertNotIn("Niccolo", revisione)
+        self.assertNotIn("Verdi", revisione)
 
     def test_schemi_nomi_precompilati(self):
         schemi = lotto.compila_schemi_nomi(["Mario Rossi"])

@@ -2,6 +2,16 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.17.0
+
+- **Tolleranza agli accenti persi dall'OCR**:
+  - l'anonimizzazione sostituisce anche le varianti senza accenti dei termini dell'elenco e dei
+    nomi della classe ("Niccolo" viene tolto come "Niccolò") — protezione più solida;
+  - l'abbinamento studente cerca i nomi su testo normalizzato: "Niccolo Verdi" viene abbinato
+    a "Niccolò Verdi".
+- GUI: se consegna o griglia non sono indicate (o il file non esiste), prima di creare il file
+  per l'IA compare una conferma ("il feedback dell'IA sarà generico: continuare?").
+
 ## 0.16.0
 
 - **Correzione abbinamento studente dalla GUI**: pulsante **"Studente..."** in sezione 1 —

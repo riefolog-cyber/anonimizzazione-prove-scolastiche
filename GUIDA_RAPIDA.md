@@ -9,6 +9,7 @@
    `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
 4. **2) Crea il file per l'agente IA** (spunta la conferma; la casella "proposta di voto" è
    facoltativa) → usa **Anteprima** / **Copia per la chat** e incollalo in una chat IA.
+   Se mancano consegna o griglia il programma chiede conferma (feedback generico).
 5. **3) Crea la tabella finale**: incolla la risposta dell'IA, premi il pulsante e apri
    l'`.xlsx`. Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
    tuo**. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`).
