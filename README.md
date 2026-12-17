@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.13.0** (vedi `CHANGELOG.md`).
+Versione attuale: **0.14.0** (vedi `CHANGELOG.md`).
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -205,6 +205,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | File | Ruolo |
 |---|---|
 | `avvia_gui.bat` | avvio con doppio clic della finestra grafica |
+| `avvia_test.bat` | doppio clic: esegue tutte le suite di test |
 | `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
@@ -214,6 +215,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `estrai_testo.py` | estrazione locale: TXT, PDF (Poppler), immagini e scansioni (Tesseract) |
 | `comuni.py` | nomi file condivisi, scritture atomiche, CSV sicuri, protezione formule |
 | `test_prototipo.py` | test automatici (solo libreria standard) |
+| `test_gui.py` | test automatici dell'interfaccia grafica (finestra nascosta) |
 | `demo/` | prova dimostrativa pronta: due studenti sintetici, uscita completa |
 | `esempio/` | esempi del flusso a file singolo (4 formati) |
 | `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
@@ -232,10 +234,14 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v
+python -m unittest test_prototipo -v    # 39 test di logica
+python -m unittest test_gui -v          # 2 test dell'interfaccia (finestra nascosta)
 ```
 
-39 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
+
+39 test di logica (durata < 1 secondo) + 2 test GUI (saltati se non c'è un desktop):
+sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
 bundle, esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate,
@@ -252,6 +258,9 @@ personalizzati, crea il backup e ruota i backup più vecchi, risposta enorme tro
 schede feedback per studente (nomi file riservati di Windows e
 ripristino dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto
 di voto, estrazione TXT (anche con BOM), formato non supportato.
+
+I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
+bundle → tabella CSV/XLSX → schede feedback → svuota lotto) e profilo/preferenze.
 
 ## Limiti
 

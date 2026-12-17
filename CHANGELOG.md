@@ -2,6 +2,15 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.14.0
+
+- **Test GUI versionati** (`test_gui.py`): flusso completo in finestra nascosta (anonimizza →
+  bundle → tabella CSV/XLSX → schede feedback → svuota lotto) e profilo/preferenze; i test
+  vengono saltati automaticamente se manca un desktop.
+- **`avvia_test.bat`**: doppio clic esegue tutte le suite e mostra l'esito.
+- Backup: copia con `copyfile` (data del backup = adesso), così la rotazione ordina
+  correttamente per età reale dei salvataggi.
+
 ## 0.13.0
 
 - GUI: pulsante **Anteprima** in sezione 2 — apre il file per l'IA in una finestra di sola

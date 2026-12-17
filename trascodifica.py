@@ -224,7 +224,9 @@ def _backup_tabella(percorsi):
             cartella = percorso.parent / CARTELLA_BACKUP
             cartella.mkdir(parents=True, exist_ok=True)
             destinazione = cartella / f"{percorso.stem}_{marca}{percorso.suffix}"
-            shutil.copy2(percorso, destinazione)
+            # copyfile (non copy2): la data del backup deve essere "adesso", cosi' la
+            # rotazione ordina correttamente per eta' reale dei salvataggi
+            shutil.copyfile(percorso, destinazione)
             creati.append(destinazione)
             cartelle.add(cartella)
     for cartella in cartelle:
