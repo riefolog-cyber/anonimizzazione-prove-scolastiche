@@ -174,6 +174,7 @@ class App(tk.Tk):
         self.minsize(720, 480)
 
         impostazioni = self._carica_impostazioni()
+        self._profilo_iniziale = impostazioni.get("profilo") or ""
         self.var_prove = tk.StringVar(value=impostazioni.get("prove") or _valore_iniziale(DEMO / "prove", BASE / "prove"))
         self.var_classe = tk.StringVar(value=impostazioni.get("classe") or _valore_iniziale(DEMO / "classe.txt", BASE / "classe.txt"))
         self.var_uscita = tk.StringVar(value=impostazioni.get("uscita") or _valore_iniziale(DEMO / "uscita", BASE / "uscita-classe"))
@@ -215,7 +216,7 @@ class App(tk.Tk):
         return {
             chiave: valore for chiave, valore in dati.items()
             if chiave in ("prove", "classe", "uscita", "consegna", "griglia", "elenco",
-                          "istruzioni", "proponi_voto")
+                          "istruzioni", "profilo", "proponi_voto")
             and isinstance(valore, (str, bool))
         }
 
@@ -225,6 +226,7 @@ class App(tk.Tk):
             "uscita": self.var_uscita.get(), "consegna": self.var_consegna.get(),
             "griglia": self.var_griglia.get(), "elenco": self.var_elenco.get(),
             "istruzioni": self.var_istruzioni.get(),
+            "profilo": self.var_profilo.get() if hasattr(self, "var_profilo") else "",
             "proponi_voto": bool(self.var_proponi_voto.get()),
         }
         try:
@@ -320,6 +322,8 @@ class App(tk.Tk):
                               command=lambda: self._apri(self._uscita() / CARTELLA_REVISIONE))
         menu_file.add_command(label="Apri cartella feedback",
                               command=lambda: self._apri(self._uscita() / CARTELLA_FEEDBACK))
+        menu_file.add_command(label="Apri cartella profili",
+                              command=lambda: self._apri(BASE / profili.CARTELLA_PROFILI))
         menu_file.add_separator()
         menu_file.add_command(label="Svuota lotto...", command=self._nuovo_lotto)
         menu_file.add_separator()
@@ -556,7 +560,12 @@ class App(tk.Tk):
     def _aggiorna_profili(self):
         nomi = profili.elenco_profili(BASE)
         self.cmb_profilo.configure(values=nomi)
-        if self.var_profilo.get() not in nomi:
+        if self.var_profilo.get() in nomi:
+            return
+        iniziale = getattr(self, "_profilo_iniziale", "")
+        if iniziale in nomi:
+            self.var_profilo.set(iniziale)
+        else:
             self.var_profilo.set(nomi[0] if nomi else "")
 
     def _carica_profilo(self):
@@ -573,8 +582,11 @@ class App(tk.Tk):
         self.var_griglia.set(str(percorsi["griglia"]))
         self.var_istruzioni.set(str(percorsi["istruzioni"]))
         self._salva_impostazioni()
+        self._profilo_iniziale = nome
         self._log(f"Profilo '{nome}' caricato: consegna, griglia e istruzioni puntano a "
                   f"{percorsi['consegna'].parent}. Le modifiche con 'Modifica...' aggiornano il profilo.")
+        if self._bundle().exists():
+            self._log("Premi '2) Crea il file per l'agente IA' per rigenerare il file con questo profilo.")
 
     def _nuovo_profilo(self):
         nome = simpledialog.askstring("Nuovo profilo",
@@ -1192,11 +1204,19 @@ class App(tk.Tk):
         avviso = risultato.get("avviso_voto", "")
         if avviso:
             testo_esito += " Proposta di voto mancante nella risposta."
+        if risultato.get("conservati"):
+            testo_esito += f" - {risultato['conservati']} valori docente conservati."
         self.lbl_esito.configure(text=testo_esito)
         if avviso:
             self._log(f"Attenzione: {avviso}", errore=True)
             messagebox.showwarning("Proposta di voto mancante", avviso)
             self._prepara_richiesta_voto()
+        if risultato.get("conservati"):
+            self._log(f"Valori del docente conservati: {risultato['conservati']} righe "
+                      "(voto, decisione, note).")
+        if risultato.get("backup"):
+            self._log(f"Copia di sicurezza della tabella precedente in "
+                      f"{Path(risultato['backup'][0]).parent} ({len(risultato['backup'])} file).")
         self._log(f"Prove in mappa: {len(risultato['mappa'])}; righe lette dalla risposta: {risultato['esiti']}.")
         if risultato["sconosciute"]:
             self._log("Attenzione: codici sconosciuti ignorati: " + ", ".join(risultato["sconosciute"]))

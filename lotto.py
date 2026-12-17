@@ -25,6 +25,7 @@ from pathlib import Path
 
 from anonimizza import anonimizza, carica_elenco, righe_da_ricontrollare
 from comuni import (
+    CARTELLA_BACKUP,
     CARTELLA_FEEDBACK,
     FILE_BUNDLE,
     FILE_MAPPA,
@@ -97,7 +98,7 @@ def cartella_lotto_gestita(uscita):
         return True
     nomi_ammessi = {FILE_MAPPA, FILE_RAPPORTO, FILE_BUNDLE, FILE_VALUTAZIONI,
                     FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA, FILE_RICHIESTA_VOTO,
-                    FILE_MARCATORE, CARTELLA_REVISIONE, CARTELLA_FEEDBACK}
+                    FILE_MARCATORE, CARTELLA_REVISIONE, CARTELLA_FEEDBACK, CARTELLA_BACKUP}
     voci = {voce.name for voce in uscita.iterdir()}
     return FILE_MAPPA in voci and voci <= nomi_ammessi
 
@@ -108,7 +109,7 @@ def azzera_lotto(uscita):
     if not cartella_lotto_gestita(uscita):
         raise RuntimeError("Cartella di uscita non gestita dal programma: azzeramento annullato.")
     eliminati = []
-    for cartella in (CARTELLA_REVISIONE, CARTELLA_FEEDBACK):
+    for cartella in (CARTELLA_REVISIONE, CARTELLA_FEEDBACK, CARTELLA_BACKUP):
         percorso_cartella = uscita / cartella
         if percorso_cartella.is_dir():
             for file in sorted(percorso_cartella.iterdir()):

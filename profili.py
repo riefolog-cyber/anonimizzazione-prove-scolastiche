@@ -44,7 +44,9 @@ def elenco_profili(base):
 
 
 def percorsi_profilo(base, nome):
-    """Percorsi dei tre file del profilo."""
+    """Percorsi dei tre file del profilo; rifiuta nomi non validi (difesa da percorsi anomali)."""
+    if nome_profilo_sicuro(nome) != nome:
+        raise ValueError(f"Nome profilo non valido: {nome!r}")
     cartella = _cartella_profili(base) / nome
     return {chiave: cartella / file for chiave, file in NOMI_FILE.items()}
 

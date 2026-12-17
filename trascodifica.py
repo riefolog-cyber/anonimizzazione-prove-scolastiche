@@ -21,10 +21,13 @@ import argparse
 import csv
 import io
 import re
+import shutil
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from comuni import (
+    CARTELLA_BACKUP,
     CARTELLA_FEEDBACK,
     FILE_BUNDLE,
     FILE_MAPPA,
@@ -36,6 +39,8 @@ from comuni import (
     scrivi_testo_sicuro,
 )
 from excel import scrivi_xlsx
+
+COLONNE_DOCENTE = ["voto_docente", "decisione_docente", "note_docente"]
 
 LARGHEZZE_COLONNE = {
     "codice": 9, "studente": 22,
@@ -135,8 +140,12 @@ def estrai_esiti(percorso, codici_validi):
     return esiti, sorted(set(sconosciute))
 
 
-def _righe_tabella(mappa, esiti):
-    """Righe della tabella (ordinate per studente) e prove senza esito."""
+def _righe_tabella(mappa, esiti, precedenti=None):
+    """Righe della tabella (ordinate per studente) e prove senza esito.
+
+    precedenti (opzionale) e' {codice: riga}: i valori del docente (voto, decisione, note)
+    vengono conservati quando la tabella viene ricalcolata su una nuova risposta dell'IA.
+    """
     mancanti, righe = [], []
     ordinate = sorted(mappa, key=lambda r: (r["studente"].upper(), r["codice"]))
     for riga in ordinate:
@@ -145,7 +154,7 @@ def _righe_tabella(mappa, esiti):
             mancanti.append(riga)
             esito = {campo: NESSUNA_RISPOSTA for campo in CAMPI_RISPOSTA}
             esito.update(voto_proposto="", motivazione_voto="")
-        righe.append({
+        uscita = {
             "codice": riga["codice"],
             "studente": riga["studente"],
             "errori": esito["errori"],
@@ -159,21 +168,41 @@ def _righe_tabella(mappa, esiti):
             "voto_docente": "",
             "decisione_docente": "",
             "note_docente": "",
-        })
+        }
+        if precedenti:
+            vecchia = precedenti.get(riga["codice"], {})
+            for campo in COLONNE_DOCENTE:
+                uscita[campo] = (vecchia.get(campo) or "").strip()
+        righe.append(uscita)
     return righe, mancanti
 
 
-def scrivi_tabella(percorso, mappa, esiti):
-    righe, mancanti = _righe_tabella(mappa, esiti)
+def scrivi_tabella(percorso, mappa, esiti, precedenti=None):
+    righe, mancanti = _righe_tabella(mappa, esiti, precedenti)
     scrivi_righe_csv(percorso, CAMPI_TABELLA, righe)
     return mancanti
 
 
-def scrivi_tabella_xlsx(percorso, mappa, esiti):
+def scrivi_tabella_xlsx(percorso, mappa, esiti, precedenti=None):
     """Versione Excel leggibile: larghezze colonne, testo a capo, prima riga fissa."""
-    righe, mancanti = _righe_tabella(mappa, esiti)
+    righe, mancanti = _righe_tabella(mappa, esiti, precedenti)
     scrivi_xlsx(percorso, CAMPI_TABELLA, righe, LARGHEZZE_COLONNE, nome_foglio="Valutazioni")
     return mancanti
+
+
+def _backup_tabella(percorsi):
+    """Prima di sovrascrivere, salva in backup/ una copia con data e ora dei file esistenti."""
+    creati = []
+    marca = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    for percorso in percorsi:
+        percorso = Path(percorso)
+        if percorso.exists():
+            cartella = percorso.parent / CARTELLA_BACKUP
+            cartella.mkdir(parents=True, exist_ok=True)
+            destinazione = cartella / f"{percorso.stem}_{marca}{percorso.suffix}"
+            shutil.copy2(percorso, destinazione)
+            creati.append(destinazione)
+    return creati
 
 
 def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
@@ -190,9 +219,22 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
     codici_validi = {riga["codice"] for riga in mappa}
     esiti, sconosciute = estrai_esiti(percorso_risposta, codici_validi)
     percorso_uscita = Path(uscita) if uscita else lotto_dir / FILE_VALUTAZIONI
-    mancanti = scrivi_tabella(percorso_uscita, mappa, esiti)
     percorso_xlsx = percorso_uscita.with_suffix(".xlsx")
-    scrivi_tabella_xlsx(percorso_xlsx, mappa, esiti)
+
+    precedenti = {}
+    if percorso_uscita.exists():
+        for riga in leggi_righe_csv(percorso_uscita):
+            codice = (riga.get("codice") or "").strip().upper()
+            if codice:
+                precedenti[codice] = riga
+    conservati = sum(
+        1 for riga in mappa
+        if any((precedenti.get(riga["codice"], {}).get(campo) or "").strip()
+               for campo in COLONNE_DOCENTE))
+    backup = _backup_tabella([percorso_uscita, percorso_xlsx])
+
+    mancanti = scrivi_tabella(percorso_uscita, mappa, esiti, precedenti)
+    scrivi_tabella_xlsx(percorso_xlsx, mappa, esiti, precedenti)
     avviso_voto = ""
     percorso_bundle = lotto_dir / FILE_BUNDLE
     if percorso_bundle.exists():
@@ -213,6 +255,8 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
         "uscita": percorso_uscita,
         "uscita_xlsx": percorso_xlsx,
         "avviso_voto": avviso_voto,
+        "conservati": conservati,
+        "backup": backup,
     }
 
 
@@ -288,6 +332,11 @@ def main():
             print(f"- {riga['codice']} ({riga['studente']})")
     print(f"Tabella per il docente: {risultato['uscita']}")
     print(f"Tabella Excel con testo a capo: {risultato['uscita_xlsx']}")
+    if risultato.get("conservati"):
+        print(f"Valori del docente conservati dal calcolo precedente: {risultato['conservati']} righe.")
+    if risultato.get("backup"):
+        print(f"Copia di sicurezza della tabella precedente: {len(risultato['backup'])} file "
+              f"in {Path(risultato['backup'][0]).parent}")
     print("Compila solo voto_docente, decisione_docente e note_docente: la valutazione resta tua.")
     print("Il file contiene i nomi degli studenti: non condividerlo.")
     if risultato.get("avviso_voto"):

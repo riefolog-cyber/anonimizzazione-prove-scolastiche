@@ -2,6 +2,18 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.11.0
+
+- **Protezione dei voti del docente**: rifacendo "3) Crea la tabella finale" la tabella
+  precedente (CSV e XLSX) viene salvata in `backup/` con data e ora, e i valori già inseriti
+  (`voto_docente`, `decisione_docente`, `note_docente`) vengono conservati per codice.
+  Esito e registro indicano quanti valori sono stati conservati e dov'è il backup.
+- Profilo di valutazione selezionato ricordato nelle preferenze; menu File → "Apri cartella
+  profili".
+- Sicurezza: `percorsi_profilo` rifiuta nomi non validi; l'azzeramento del lotto rimuove
+  anche la cartella `backup/`.
+- Pulizia: controllo automatico degli import (nessun import inutilizzato nei moduli).
+
 ## 0.10.0
 
 - **Profili di valutazione**: in cima a Percorsi menu a tendina + "Carica" + "Nuovo...".

@@ -142,6 +142,8 @@ class TestProfili(unittest.TestCase):
             self.assertEqual(percorsi["istruzioni"].read_text(encoding="utf-8").strip(), "Tono semplice")
             with self.assertRaises(FileExistsError):
                 profili.crea_profilo(tmp, "Tema italiano")
+            with self.assertRaises(ValueError):
+                profili.percorsi_profilo(tmp, "../x")
             self.assertEqual(profili.elenco_profili(Path(tmp) / "vuota"), [])
 
 
@@ -229,8 +231,12 @@ class TestLotto(unittest.TestCase):
         (feedback / "Mario Rossi.txt").write_text("scheda", encoding="utf-8")
         (self.uscita / comuni.FILE_VALUTAZIONI_XLSX).write_bytes(b"x")
         (self.uscita / comuni.FILE_RICHIESTA_VOTO).write_text("testo", encoding="utf-8")
+        backup = self.uscita / comuni.CARTELLA_BACKUP
+        backup.mkdir()
+        (backup / "tabella_vecchia.csv").write_text("x", encoding="utf-8")
         eliminati = lotto.azzera_lotto(self.uscita)
         self.assertFalse(feedback.exists())
+        self.assertFalse(backup.exists())
         self.assertIn(f"{comuni.CARTELLA_FEEDBACK}/Mario Rossi.txt", eliminati)
         self.assertFalse((self.uscita / comuni.FILE_VALUTAZIONI_XLSX).exists())
         self.assertFalse((self.uscita / comuni.FILE_RICHIESTA_VOTO).exists())
@@ -521,6 +527,38 @@ class TestTrascodifica(unittest.TestCase):
             self.assertIn("6,5", foglio)
             self.assertIn("motivazione_voto", foglio)
             self.assertIn('customHeight="1"', foglio)
+
+    def test_ricalcolo_conserva_voti_e_backup(self):
+        codice_mario = self.codici["Mario Rossi"]
+        codice_giulia = self.codici["Giulia Bianchi"]
+        contenuto1 = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza;"
+                      "voto_proposto;motivazione_voto\n"
+                      f"{codice_mario};nessuno;nessuna;punti;primo feedback;media;6,5;motivo\n"
+                      f"{codice_giulia};nessuno;nessuna;punti;secondo feedback;media;5,5;motivo\n")
+        primo = trascodifica.esegui_trascodifica(self._risposta(contenuto1), lotto=self.uscita)
+        self.assertEqual(primo["conservati"], 0)
+        self.assertEqual(primo["backup"], [])
+        tabella = Path(primo["uscita"])
+        righe = comuni.leggi_righe_csv(tabella)
+        for riga in righe:
+            if riga["codice"] == codice_mario:
+                riga["voto_docente"] = "7"
+                riga["decisione_docente"] = "MODIFICO"
+                riga["note_docente"] = "rivalutato"
+        comuni.scrivi_righe_csv(tabella, trascodifica.CAMPI_TABELLA, righe)
+
+        contenuto2 = contenuto1.replace("primo feedback", "feedback rivisto")
+        secondo = trascodifica.esegui_trascodifica(self._risposta(contenuto2), lotto=self.uscita)
+        self.assertEqual(secondo["conservati"], 1)
+        self.assertTrue(secondo["backup"])
+        self.assertTrue(all(Path(b).exists() for b in secondo["backup"]))
+        self.assertEqual(Path(secondo["backup"][0]).parent.name, comuni.CARTELLA_BACKUP)
+        nuove = {r["codice"]: r for r in comuni.leggi_righe_csv(tabella)}
+        self.assertEqual(nuove[codice_mario]["voto_docente"], "7")
+        self.assertEqual(nuove[codice_mario]["decisione_docente"], "MODIFICO")
+        self.assertEqual(nuove[codice_mario]["note_docente"], "rivalutato")
+        self.assertEqual(nuove[codice_mario]["feedback_proposto"], "feedback rivisto")
+        self.assertEqual(nuove[codice_giulia]["voto_docente"], "")
 
 
 class TestEstrazione(unittest.TestCase):
