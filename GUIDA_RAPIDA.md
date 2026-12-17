@@ -5,7 +5,8 @@
    cognome per riga). Per criteri già pronti scegli un **Profilo di valutazione** in alto e
    premi **Carica** (es. "Tema argomentativo").
 3. **1) Anonimizza le prove** → controlla i testi in `revisione/` (doppio clic sulla riga) e
-   correggi ciò che serve; per escludere una prova premi **Escludi dal lotto**.
+   correggi ciò che serve; per escludere una prova premi **Escludi dal lotto**. Se compare
+   `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
 4. **2) Crea il file per l'agente IA** (spunta la conferma; la casella "proposta di voto" è
    facoltativa) → usa **Anteprima** / **Copia per la chat** e incollalo in una chat IA.
 5. **3) Crea la tabella finale**: incolla la risposta dell'IA, premi il pulsante e apri

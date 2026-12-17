@@ -309,6 +309,19 @@ class TestLotto(unittest.TestCase):
             self._elabora(conferma_revisione=True, consegna=self.base / "non-esiste.txt",
                           griglia=self.base / "griglia.txt")
 
+    def test_correzione_studente_a_mano(self):
+        (self.base / "prove" / "c.txt").write_text(
+            "Classe: 2^A\n\nTema: prova\nTesto senza nome dello studente.\n", encoding="utf-8")
+        self._elabora()
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        riga_c = next(r for r in mappa.values() if r["file_originale"] == "c.txt")
+        self.assertEqual(riga_c["studente"], "DA_ABBINARE")
+        self.assertTrue(lotto.imposta_studente(self.uscita, riga_c["codice"], "Luca Verdi"))
+        aggiornata = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        self.assertEqual(aggiornata["c.txt"]["studente"], "Luca Verdi")
+        self.assertFalse(lotto.imposta_studente(self.uscita, "ZZZZZ", "X"))
+        self.assertFalse(lotto.imposta_studente(self.uscita, riga_c["codice"], "   "))
+
     def test_schemi_nomi_precompilati(self):
         schemi = lotto.compila_schemi_nomi(["Mario Rossi"])
         studente, nota = lotto.abbina_studente("Ciao MARIO   Rossi!", ["Mario Rossi"], schemi)

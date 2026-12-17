@@ -209,6 +209,22 @@ def scrivi_mappa(percorso, righe):
     scrivi_righe_csv(percorso, CAMPI_MAPPA, righe)
 
 
+def imposta_studente(uscita, codice, studente):
+    """Corregge a mano lo studente abbinato a un codice nella mappa locale (scrive atomico)."""
+    codice = (codice or "").strip().upper()
+    studente = " ".join((studente or "").split())
+    if not codice_valido(codice) or not studente:
+        return False
+    percorso = Path(uscita) / FILE_MAPPA
+    righe = leggi_mappa(percorso)
+    for riga in righe.values():
+        if riga["codice"] == codice:
+            riga["studente"] = studente
+            scrivi_mappa(percorso, list(righe.values()))
+            return True
+    return False
+
+
 def elenco_prove(percorso):
     p = Path(percorso)
     if p.is_dir():

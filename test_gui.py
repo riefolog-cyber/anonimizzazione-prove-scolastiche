@@ -87,6 +87,18 @@ class TestGui(unittest.TestCase):
             self.assertEqual(len(app.tree.get_children()), 2)
             self.assertEqual(app.lbl_conteggio.cget("text"), "2 prove")
             self.assertIn("non ancora creato", app.lbl_bundle.cget("text"))
+            # correzione manuale dello studente dalla GUI
+            app.tree.selection_set(app.tree.get_children()[0])
+            app._selezione_cambiata()
+            self.assertEqual(str(app.btn_studente.cget("state")), "normal")
+            salva_ask = self.gui.simpledialog.askstring
+            self.gui.simpledialog.askstring = lambda *a, **k: "Nome Corretto"
+            try:
+                app._correggi_studente()
+            finally:
+                self.gui.simpledialog.askstring = salva_ask
+            nomi = [app.tree.item(i, "values")[1] for i in app.tree.get_children()]
+            self.assertIn("Nome Corretto", nomi)
             app.var_conferma.set(True)
             app._aggiorna_pulsanti()
             app._passo2()

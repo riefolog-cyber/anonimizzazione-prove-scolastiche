@@ -2,6 +2,15 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.16.0
+
+- **Correzione abbinamento studente dalla GUI**: pulsante **"Studente..."** in sezione 1 —
+  con un dialogo si corregge il nome abbinato al codice selezionato (caso tipico:
+  `DA_ABBINARE` per OCR incerto). Aggiorna solo la mappa locale, in modo atomico
+  (`lotto.imposta_studente`).
+- Le righe `DA_ABBINARE` sono evidenziate nel colore di attenzione e il conteggio mostra
+  "N da abbinare".
+
 ## 0.15.0
 
 - **Guida → Diagnostica**: finestra di sola lettura con versione del programma, Python/tkinter,

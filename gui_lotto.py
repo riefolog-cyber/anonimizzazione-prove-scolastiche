@@ -255,6 +255,7 @@ class App(tk.Tk):
         self._occupato = False
         self._pulsanti = []
         self._revisione_file = {}
+        self._studenti = {}
         self._timer_filtro = None
         self._ordinamento = ("codice", False)
 
@@ -776,6 +777,9 @@ class App(tk.Tk):
         self.btn_escludi = ttk.Button(azioni, text="Escludi dal lotto", style="Pericolo.TButton",
                                       command=self._cambia_esclusione, state="disabled")
         self.btn_escludi.pack(side="left", padx=(6, 0))
+        self.btn_studente = ttk.Button(azioni, text="Studente...", style="Secondario.TButton",
+                                       command=self._correggi_studente, state="disabled")
+        self.btn_studente.pack(side="left", padx=(6, 0))
         ttk.Label(azioni, text="Doppio clic su una riga per aprire il testo (Ctrl+S per salvare).",
                   style="Tenue.TLabel").pack(side="left", padx=(10, 0))
 
@@ -1018,6 +1022,23 @@ class App(tk.Tk):
 
     # --- stato della finestra ------------------------------------------------
 
+    def _correggi_studente(self):
+        """Corregge a mano l'abbinamento codice -> studente (es. quando compare DA_ABBINARE)."""
+        codice = self._codice_selezionato()
+        if not codice:
+            return
+        attuale = self._studenti.get(codice, "")
+        nuovo = simpledialog.askstring(f"Studente per {codice}",
+                                       "Nome e cognome dello studente:",
+                                       initialvalue=attuale, parent=self)
+        if nuovo is None or not nuovo.strip():
+            return
+        if not lotto.imposta_studente(self._uscita(), codice, nuovo):
+            messagebox.showwarning("Mappa non aggiornata", "Codice non trovato nella mappa locale.")
+            return
+        self._aggiorna_tabella(codice)
+        self._log(f"{codice}: studente aggiornato in '{nuovo.strip()}' (solo mappa locale).")
+
     def _cambia_esclusione(self):
         codice = self._codice_selezionato()
         if not codice:
@@ -1044,6 +1065,7 @@ class App(tk.Tk):
         for elemento in self.tree.get_children():
             self.tree.delete(elemento)
         self._revisione_file.clear()
+        self._studenti.clear()
         uscita = self._uscita()
         file_mappa = uscita / lotto.FILE_MAPPA
         righe = lotto.leggi_mappa(file_mappa) if file_mappa.exists() else {}
@@ -1053,6 +1075,7 @@ class App(tk.Tk):
             codice = riga["codice"]
             file_testo = uscita / CARTELLA_REVISIONE / f"{codice}.txt"
             self._revisione_file[codice] = file_testo
+            self._studenti[codice] = riga["studente"]
             if lotto.e_esclusa(uscita / CARTELLA_REVISIONE, codice):
                 stato, etichetta = "esclusa dal lotto", ("attenzione",)
             elif file_testo.exists():
@@ -1066,11 +1089,16 @@ class App(tk.Tk):
         colonna, inverso = self._ordinamento
         indice = {"codice": 0, "studente": 1, "file": 2, "stato": 3}.get(colonna, 0)
         voci.sort(key=lambda voce: str(voce[indice]).lower(), reverse=inverso)
+        da_abbinare = sum(1 for voce in voci if voce[1] == "DA_ABBINARE")
         for posizione, (codice, studente, file_originale, stato, etichetta) in enumerate(voci):
-            etichette = etichetta + (("dispari",) if posizione % 2 else ())
+            etichette = list(etichetta)
+            if studente == "DA_ABBINARE" and "attenzione" not in etichette:
+                etichette.append("attenzione")
+            if posizione % 2:
+                etichette.append("dispari")
             elemento = self.tree.insert("", "end",
                                         values=(codice, studente, file_originale, stato),
-                                        tags=etichette)
+                                        tags=tuple(etichette))
             if codice == codice_selezionato:
                 self.tree.selection_set(elemento)
         for nome, titolo, _larghezza in COLONNE_ELENCO:
@@ -1078,8 +1106,10 @@ class App(tk.Tk):
             if nome == colonna:
                 freccia = " \u25bc" if inverso else " \u25b2"
             self.tree.heading(nome, text=titolo + freccia)
-        self.lbl_conteggio.configure(
-            text=f"{len(voci)} di {len(righe)} prove" if filtro else f"{len(righe)} prove")
+        conteggio = f"{len(voci)} di {len(righe)} prove" if filtro else f"{len(righe)} prove"
+        if da_abbinare:
+            conteggio += f" - {da_abbinare} da abbinare"
+        self.lbl_conteggio.configure(text=conteggio)
         self._selezione_cambiata()
 
     def _selezione_cambiata(self):
@@ -1087,6 +1117,7 @@ class App(tk.Tk):
         if self._occupato or not selezione:
             self.btn_modifica.configure(state="disabled")
             self.btn_escludi.configure(state="disabled", text="Escludi dal lotto")
+            self.btn_studente.configure(state="disabled")
             return
         codice = self.tree.item(selezione[0], "values")[0]
         file_testo = self._revisione_file.get(codice)
@@ -1095,6 +1126,7 @@ class App(tk.Tk):
         self.btn_modifica.configure(state="normal" if presente else "disabled")
         self.btn_escludi.configure(state="normal" if (presente or esclusa) else "disabled")
         self.btn_escludi.configure(text="Re includi nel lotto" if esclusa else "Escludi dal lotto")
+        self.btn_studente.configure(state="normal")
 
     def _aggiorna_pulsanti(self):
         if self._occupato:
@@ -1102,6 +1134,7 @@ class App(tk.Tk):
                 pulsante.configure(state="disabled")
             self.btn_modifica.configure(state="disabled")
             self.btn_escludi.configure(state="disabled")
+            self.btn_studente.configure(state="disabled")
             return
         self.btn1.configure(state="normal")
         self.btn2.configure(state="normal" if self.var_conferma.get() else "disabled")

@@ -26,7 +26,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.15.0"
+VERSIONE = "0.16.0"
 
 # Nomi di file/cartelle non utilizzabili su Windows: prefisso "_" quando servono come nome.
 NOMI_RISERVATI_WINDOWS = {
