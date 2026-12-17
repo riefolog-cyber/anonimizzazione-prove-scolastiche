@@ -72,6 +72,14 @@ class TestAnonimizza(unittest.TestCase):
         self.assertEqual(testo, "Testo neutro senza dati.")
         self.assertEqual(conteggi, {})
 
+    def test_prompt_legacy_senza_divieto_voto(self):
+        import anonimizza as modulo_anonimizza
+        with tempfile.TemporaryDirectory() as tmp:
+            modulo_anonimizza.genera_prompt(Path(tmp), "prova anonima", None, None)
+            prompt = (Path(tmp) / "prompt_agente.txt").read_text(encoding="utf-8")
+            self.assertNotIn("NON assegnare un voto", prompt)
+            self.assertIn("voto finale lo decide il docente", prompt)
+
 
 class TestComuni(unittest.TestCase):
     def test_testo_sicuro_csv(self):
@@ -220,6 +228,8 @@ class TestLotto(unittest.TestCase):
         self.assertIn("NON vincolante", testo_con)
         self.assertIn("DEVE avere 8 colonne", testo_con)
         self.assertIn("Esempio di riga", testo_con)
+        self.assertNotIn("NON assegnare voti", testo_con)
+        self.assertNotIn("NON proporre numeri", testo_con)
         self.assertTrue(con["proponi_voto"])
 
     def test_codici_anomali_ignorati(self):

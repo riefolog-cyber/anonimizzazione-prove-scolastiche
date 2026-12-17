@@ -23,7 +23,7 @@ FILE_BUNDLE = "DA_CONDIVIDERE_con_agente.md"
 FILE_VALUTAZIONI = "NON_CONDIVIDERE_valutazioni_da_confermare.csv"
 FILE_RISPOSTA = "risposta_agente.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
-VERSIONE = "0.7.1"
+VERSIONE = "0.7.2"
 
 _RE_CODICE = re.compile(r"^[A-Z0-9]{5}$")
 

@@ -109,7 +109,7 @@ rispetto alla consegna e alla griglia.
 Regole:
 - segnala possibili errori, omissioni e passaggi da ricontrollare, citando il testo;
 - proponi un feedback formativo;
-- NON assegnare un voto e NON stimare l'identita' dello studente;
+- NON stimare l'identita' dello studente; puoi proporre un voto NON vincolante, il voto finale lo decide il docente;
 - se un passaggio e' ambiguo, dichiaralo invece di inventare.
 
 CONSEGNA

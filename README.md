@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.7.1** (vedi `CHANGELOG.md`).
+Versione attuale: **0.7.2** (vedi `CHANGELOG.md`).
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -28,8 +28,9 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   **"Chiedi all'IA anche una proposta di voto"** (attiva di default, non vincolante).
   Sotto i pulsanti una riga dice se il file per l'IA esiste e se **include o no la proposta
   di voto**; cambiando la casella dopo aver creato il file, il programma ricorda di
-  rigenerarlo. La richiesta è esplicita ("la tabella DEVE avere 8 colonne") e include una
-  riga di esempio.
+  rigenerarlo (l'etichetta diventa arancione con "da rigenerare") e **"Apri file per l'IA" /
+  "Copia per la chat" bloccano un file non aggiornato**. La richiesta è esplicita ("la
+  tabella DEVE avere 8 colonne") e include una riga di esempio.
 - **3 - Risposta dell'agente IA e tabella finale**: all'avvio la GUI ricarica l'ultima risposta
   da `risposta_agente.txt` se presente; incolla la risposta (o "Carica risposta
   da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)". La tabella riporta,
@@ -190,17 +191,18 @@ eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
 python -m unittest test_prototipo -v
 ```
 
-32 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+33 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, mappa e bundle,
 esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate, schede
 feedback rimosse), codici anomali ignorati, consegna mancante, schemi nomi precompilati, tre
 prove estratte in parallelo (ordine del rapporto preservato), difesa da istruzioni scritte
 nelle prove, formati di risposta dell'IA (CSV, tabella markdown, celle tra virgolette,
 codici sconosciuti/mancanti), protezione da formule Excel, proposta di voto nel bundle
-(istruzione a 8 colonne ed esempio) e in tabella (normalizzazione e colonne docente vuote),
-avviso quando l'IA omette la proposta di voto, risposta enorme troncata, schede feedback
-per studente (nomi file riservati di Windows e ripristino dell'apostrofo di protezione
-compresi), estrazione TXT (anche con BOM), formato non supportato.
+(istruzione a 8 colonne, esempio, assenza del divieto) e in tabella (normalizzazione e
+colonne docente vuote), avviso quando l'IA omette la proposta di voto, risposta enorme
+troncata, schede feedback per studente (nomi file riservati di Windows e ripristino
+dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto di voto,
+estrazione TXT (anche con BOM), formato non supportato.
 
 ## Limiti
 

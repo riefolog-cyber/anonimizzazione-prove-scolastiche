@@ -2,6 +2,16 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.7.2
+
+- Eliminato il divieto "NON assegnare un voto" anche dal vecchio prompt (`anonimizza.py` e
+  esempio): ora la proposta di voto non vincolante è ammessa in tutti i flussi.
+- GUI: "Apri file per l'IA" e "Copia per la chat" bloccano un file non coerente con la
+  casella "proposta di voto" e chiedono di premere "2) Crea il file per l'agente IA";
+  l'etichetta di stato diventa arancione con "da rigenerare (premi 2)" se il file è vecchio.
+- Demo: file per l'IA rigenerato con la richiesta di proposta di voto.
+- Test: confermata l'assenza di "NON assegnare voti" quando la proposta è attiva.
+
 ## 0.7.1
 
 - Richiesta della proposta di voto resa esplicita nel file per l'IA: "la tabella DEVE avere

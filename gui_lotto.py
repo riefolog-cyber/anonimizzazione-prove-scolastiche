@@ -328,8 +328,9 @@ class App(tk.Tk):
         self._aggiorna_stato_bundle()
 
     def _aggiorna_stato_bundle(self):
-        """Mostra se il file per l'IA esiste e se contiene la richiesta di proposta di voto."""
+        """Mostra se il file per l'IA esiste, se include la proposta di voto e se e' allineato."""
         bundle = self._bundle()
+        da_rigenerare = False
         if not bundle.exists():
             testo = "File per l'IA: non ancora creato (premi il pulsante 2)"
         else:
@@ -337,11 +338,16 @@ class App(tk.Tk):
                 contenuto = bundle.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 contenuto = ""
-            if "voto_proposto;motivazione_voto" in contenuto:
+            ha_voto = "voto_proposto;motivazione_voto" in contenuto
+            if ha_voto:
                 testo = "File per l'IA pronto: include la proposta di voto"
             else:
                 testo = "File per l'IA pronto: SENZA proposta di voto"
-        self.lbl_bundle.configure(text=testo)
+            if ha_voto != bool(self.var_proponi_voto.get()):
+                da_rigenerare = True
+                testo += " - da rigenerare (premi 2)"
+        self.lbl_bundle.configure(
+            text=testo, foreground=COLORI["attenzione"] if da_rigenerare else COLORI["testo_tenue"])
 
     def _proponi_voto_cambiato(self):
         self._aggiorna_stato_bundle()
@@ -683,9 +689,26 @@ class App(tk.Tk):
         else:
             messagebox.showinfo("Percorso", str(percorso))
 
+    def _bundle_coerente(self):
+        """True se il file per l'IA esiste e riflette la casella 'proposta di voto'."""
+        bundle = self._bundle()
+        if not bundle.exists():
+            return False
+        try:
+            contenuto = bundle.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return False
+        return ("voto_proposto;motivazione_voto" in contenuto) == bool(self.var_proponi_voto.get())
+
     def _apri_bundle(self):
         if not self._bundle().exists():
             messagebox.showinfo("File mancante", "Premi prima '2) Crea il file per l'agente IA'.")
+            return
+        if not self._bundle_coerente():
+            messagebox.showwarning(
+                "File per l'IA non aggiornato",
+                "Il file non corrisponde alla casella 'proposta di voto' attuale.\n"
+                "Premi '2) Crea il file per l'agente IA' per rigenerarlo prima di usarlo.")
             return
         self._apri(self._bundle())
 
@@ -698,6 +721,12 @@ class App(tk.Tk):
     def _copia_bundle(self):
         if not self._bundle().exists():
             messagebox.showinfo("File mancante", "Premi prima '2) Crea il file per l'agente IA'.")
+            return
+        if not self._bundle_coerente():
+            messagebox.showwarning(
+                "File per l'IA non aggiornato",
+                "Il file non corrisponde alla casella 'proposta di voto' attuale.\n"
+                "Premi '2) Crea il file per l'agente IA' per rigenerarlo prima di copiarlo.")
             return
         testo = self._bundle().read_text(encoding="utf-8")
         self.clipboard_clear()
