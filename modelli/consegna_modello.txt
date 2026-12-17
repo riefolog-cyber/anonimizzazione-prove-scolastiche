@@ -1,0 +1,15 @@
+# CONSEGNA DELLA PROVA - modello da adattare e salvare come .txt
+# Il testo che scrivi qui viene letto dall'agente IA: descrivi la richiesta con precisione.
+
+Materia: Italiano
+Classe: 4^B
+Tipo di prova: tema argomentativo
+Tempo a disposizione: 2 ore
+
+Consegna:
+Scrivi un breve testo argomentativo sul valore del silenzio nel dialogo.
+Il testo deve avere:
+1. una tesi chiara;
+2. almeno due argomenti a sostegno;
+3. una conclusione coerente con la tesi.
+Lunghezza consigliata: 2-3 paragrafi.

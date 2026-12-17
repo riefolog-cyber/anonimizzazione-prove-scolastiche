@@ -25,7 +25,7 @@ FILE_VALUTAZIONI_XLSX = "NON_CONDIVIDERE_valutazioni_da_confermare.xlsx"
 FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
-VERSIONE = "0.8.0"
+VERSIONE = "0.9.0"
 
 _RE_CODICE = re.compile(r"^[A-Z0-9]{5}$")
 

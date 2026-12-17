@@ -6,16 +6,16 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.8.0** (vedi `CHANGELOG.md`).
+Versione attuale: **0.9.0** (vedi `CHANGELOG.md`).
 
 ## Avvio facile con la finestra grafica (consigliato)
 
 Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la finestra
 "Prove anonimizzate", già impostata sulla cartella `demo/` per una prova immediata.
 
-- **Percorsi**: prove, `classe.txt`, cartella di uscita, consegna, griglia, termini extra —
-  con "Sfoglia…", pulsanti "Modifica…" (editor integrato) e "Ripristina percorsi demo".
-  I percorsi scelti vengono **ricordati** (`impostazioni_gui.json`).
+- **Percorsi**: prove, `classe.txt`, cartella di uscita, consegna, griglia, **istruzioni per
+  l'IA** (opzionale), termini extra — con "Sfoglia…", pulsanti "Modifica…" (editor integrato)
+  e "Ripristina percorsi demo". I percorsi scelti vengono **ricordati** (`impostazioni_gui.json`).
 - **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file e stato;
   filtro di ricerca con conteggio ("3 di 25 prove") e righe alternate; **clic sulle intestazioni
   ordina** (Codice, Studente, File, Stato; secondo clic: ordine inverso, freccia ▲▼); **doppio
@@ -66,6 +66,27 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
 | `NON_CONDIVIDERE_mappa_identita.csv` | resta in locale (contiene i nomi) |
 | `NON_CONDIVIDERE_rapporto_revisione.md` | resta in locale (corrispondenze, segnalazioni) |
 | `NON_CONDIVIDERE_valutazioni_da_confermare.csv` | resta in locale (nome + IA + voto docente) |
+| `NON_CONDIVIDERE_valutazioni_da_confermare.xlsx` | versione Excel leggibile (testo a capo), resta in locale |
+
+## Adattare la valutazione: com'è fatto il file per l'IA
+
+Il file `DA_CONDIVIDERE_con_agente.md` è in parte **universale** e in parte **adattabile**:
+
+- **Regole universali (sempre uguali)**: segnala errori/omissioni citando il testo, feedback
+  formativo, nessuna ipotesi sull'identità, testo delle prove trattato solo come contenuto,
+  formato tabella obbligatorio, proposta di voto facoltativa e NON vincolante.
+- **Parte adattabile dal docente**:
+  - `consegna` (`.txt`): cosa chiede la prova e cosa valutare;
+  - `griglia` (`.txt`): criteri; possono includere **fasce indicative di voto** che l'IA
+    userà per `voto_proposto`;
+  - `istruzioni` (`.txt`, facoltativo; campo "Istruzioni per l'IA" nella GUI o
+    `--istruzioni` da terminale): indicazioni specifiche (tono del feedback, cosa ignorare,
+    errori tipici da cercare). Nel file per l'IA finiscono come "ISTRUZIONI AGGIUNTIVE DEL
+    DOCENTE"; in caso di contrasto **prevalgono le regole universali**.
+- In `modelli/` ci sono tre fac-simile da copiare e adattare: `consegna_modello.txt`,
+  `griglia_modello.txt` (con fasce di voto), `istruzioni_aggiuntive_modello.txt`.
+- Dalla GUI modifichi consegna, griglia e istruzioni con il pulsante "Modifica…" accanto al
+  percorso, senza uscire dal programma.
 
 ## Requisiti
 
@@ -103,6 +124,7 @@ python lotto.py prove --classe classe.txt --uscita uscita-classe \
     --consegna consegna.txt --griglia griglia.txt --conferma-revisione
 
 #    aggiungi --proponi-voto per chiedere all'IA anche una proposta di voto non vincolante
+#    aggiungi --istruzioni istruzioni_ia.txt per istruzioni aggiuntive del docente (facoltativo)
 
 # 3) Salva la risposta dell'agente in un file di testo e trascodificala nella tabella docente
 python trascodifica.py risposta_agente.txt --lotto uscita-classe
@@ -181,6 +203,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `test_prototipo.py` | test automatici (solo libreria standard) |
 | `demo/` | prova dimostrativa pronta: due studenti sintetici, uscita completa |
 | `esempio/` | esempi del flusso a file singolo (4 formati) |
+| `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
 | `requirements.txt` | Pillow (opzionale, consigliato) |
 
 File prodotti in una cartella di uscita: `revisione/CODICE.txt` (testi anonimizzati, più
@@ -197,19 +220,20 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 python -m unittest test_prototipo -v
 ```
 
-34 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+35 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, mappa e bundle,
 esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate, schede
 feedback, xlsx e richiesta voto rimossi), codici anomali ignorati, consegna mancante, schemi
 nomi precompilati, tre prove estratte in parallelo (ordine del rapporto preservato), difesa
-da istruzioni scritte nelle prove, formati di risposta dell'IA (CSV, tabella markdown, celle
-tra virgolette, codici sconosciuti/mancanti), protezione da formule Excel, proposta di voto
-nel bundle (istruzione a 8 colonne, esempio, assenza del divieto) e in tabella
-(normalizzazione e colonne docente vuote), avviso quando l'IA omette la proposta di voto,
-struttura del file `.xlsx` (testo a capo, larghezze, prima riga fissa, filtro), risposta
-enorme troncata, schede feedback per studente (nomi file riservati di Windows e ripristino
-dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto di voto,
-estrazione TXT (anche con BOM), formato non supportato.
+da istruzioni scritte nelle prove, istruzioni aggiuntive del docente nel bundle (sezione,
+precedenza alle regole obbligatorie, file mancante), formati di risposta dell'IA (CSV,
+tabella markdown, celle tra virgolette, codici sconosciuti/mancanti), protezione da formule
+Excel, proposta di voto nel bundle (istruzione a 8 colonne, esempio, assenza del divieto) e
+in tabella (normalizzazione e colonne docente vuote), avviso quando l'IA omette la proposta
+di voto, struttura del file `.xlsx` (testo a capo, larghezze, prima riga fissa, filtro),
+risposta enorme troncata, schede feedback per studente (nomi file riservati di Windows e
+ripristino dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto
+di voto, estrazione TXT (anche con BOM), formato non supportato.
 
 ## Limiti
 

@@ -2,6 +2,16 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.9.0
+
+- Valutazione adattabile: nuovo campo facoltativo **"Istruzioni per l'IA"** (GUI) /
+  `--istruzioni` (terminale), inserito nel file per l'IA come "ISTRUZIONI AGGIUNTIVE DEL
+  DOCENTE"; se in contrasto con le regole universali prevalgono queste ultime.
+- Nuova cartella `modelli/` con fac-simile di consegna, griglia (con fasce di voto
+  facoltative) e istruzioni aggiuntive, pronti da copiare e adattare.
+- README: sezione "Adattare la valutazione" che distingue regole universali e parti
+  personalizzabili.
+
 ## 0.8.0
 
 - Nuovo file Excel leggibile `NON_CONDIVIDERE_valutazioni_da_confermare.xlsx` (generato senza

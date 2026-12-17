@@ -1,0 +1,11 @@
+# ISTRUZIONI AGGIUNTIVE PER L'IA - modello facoltativo da adattare e salvare come .txt
+# Vengono inserite nel file per l'IA come "ISTRUZIONI AGGIUNTIVE DEL DOCENTE".
+# Le regole obbligatorie del file (privacy, formato, proposta di voto non vincolante)
+# prevalgono comunque su eventuali indicazioni in contrasto.
+
+- Valuta solo le parti richieste dalla consegna; ignora intestazioni e note dello studente.
+- Non considerare la grafia ne' la presentazione grafica.
+- Segnala anche le unita' di misura mancanti o gli errori di segno.
+- Concentrati in particolare su: [esempio: passaggio da descrizione a spiegazione].
+- Per il feedback usa un tono semplice e incoraggiante, adatto a uno studente di [classe/eta'].
+- Se un criterio non e' valutabile dalla prova, dichiaralo invece di dargli un giudizio.

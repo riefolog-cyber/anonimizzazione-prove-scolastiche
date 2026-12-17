@@ -178,6 +178,7 @@ class App(tk.Tk):
         self.var_uscita = tk.StringVar(value=impostazioni.get("uscita") or _valore_iniziale(DEMO / "uscita", BASE / "uscita-classe"))
         self.var_consegna = tk.StringVar(value=impostazioni.get("consegna") or _valore_iniziale(DEMO / "consegna.txt", BASE / "consegna.txt"))
         self.var_griglia = tk.StringVar(value=impostazioni.get("griglia") or _valore_iniziale(DEMO / "griglia.txt", BASE / "griglia.txt"))
+        self.var_istruzioni = tk.StringVar(value=impostazioni.get("istruzioni") or "")
         self.var_elenco = tk.StringVar(value=impostazioni.get("elenco") or "")
         self.var_conferma = tk.BooleanVar(value=False)
         self.var_proponi_voto = tk.BooleanVar(value=bool(impostazioni.get("proponi_voto", True)))
@@ -212,7 +213,8 @@ class App(tk.Tk):
             return {}
         return {
             chiave: valore for chiave, valore in dati.items()
-            if chiave in ("prove", "classe", "uscita", "consegna", "griglia", "elenco", "proponi_voto")
+            if chiave in ("prove", "classe", "uscita", "consegna", "griglia", "elenco",
+                          "istruzioni", "proponi_voto")
             and isinstance(valore, (str, bool))
         }
 
@@ -221,6 +223,7 @@ class App(tk.Tk):
             "prove": self.var_prove.get(), "classe": self.var_classe.get(),
             "uscita": self.var_uscita.get(), "consegna": self.var_consegna.get(),
             "griglia": self.var_griglia.get(), "elenco": self.var_elenco.get(),
+            "istruzioni": self.var_istruzioni.get(),
             "proponi_voto": bool(self.var_proponi_voto.get()),
         }
         try:
@@ -523,6 +526,10 @@ class App(tk.Tk):
         self._riga_percorso(corpo, 4, "Griglia di valutazione (opzionale):", self.var_griglia, "file",
                             extra=("Modifica...", lambda: self._modifica_file_var(self.var_griglia, "Griglia")))
         self._riga_percorso(corpo, 5, "Termini extra (opzionale):", self.var_elenco, "file")
+        self._riga_percorso(corpo, 6, "Istruzioni per l'IA (opzionale):", self.var_istruzioni, "file",
+                            extra=("Modifica...",
+                                   lambda: self._modifica_file_var(self.var_istruzioni,
+                                                                   "Istruzioni per l'IA")))
 
     def _usa_demo(self):
         self.var_prove.set(_valore_iniziale(DEMO / "prove", BASE / "prove"))
@@ -530,6 +537,7 @@ class App(tk.Tk):
         self.var_uscita.set(_valore_iniziale(DEMO / "uscita", BASE / "uscita-classe"))
         self.var_consegna.set(_valore_iniziale(DEMO / "consegna.txt", BASE / "consegna.txt"))
         self.var_griglia.set(_valore_iniziale(DEMO / "griglia.txt", BASE / "griglia.txt"))
+        self.var_istruzioni.set("")
         self.var_elenco.set("")
         self._aggiorna_tabella()
         self._aggiorna_stato_bundle()
@@ -1050,13 +1058,15 @@ class App(tk.Tk):
         elenco = self.var_elenco.get().strip() or None
         consegna = self.var_consegna.get().strip() or None
         griglia = self.var_griglia.get().strip() or None
+        istruzioni = self.var_istruzioni.get().strip() or None
         proponi_voto = bool(self.var_proponi_voto.get())
 
         def azione():
             messaggi = []
             esito = lotto.elabora_lotto(prove, classe=classe, elenco=elenco, uscita=uscita,
                                         conferma_revisione=True, consegna=consegna, griglia=griglia,
-                                        proponi_voto=proponi_voto, log=messaggi.append)
+                                        proponi_voto=proponi_voto, istruzioni=istruzioni,
+                                        log=messaggi.append)
             return esito, messaggi
 
         self._log("Creazione del file per l'agente IA...")

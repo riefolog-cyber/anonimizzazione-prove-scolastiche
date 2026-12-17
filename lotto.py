@@ -220,11 +220,13 @@ def elenco_prove(percorso):
     return [p]
 
 
-def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False):
+def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False, istruzioni=None):
     """Crea il file unico da dare all'agente, leggendo i testi gia' revisionati.
 
     Con proponi_voto=True chiede anche voto_proposto (1-10 o 'nessuno') e motivazione_voto:
     resta una proposta NON vincolante, il voto finale lo decide sempre il docente.
+    istruzioni e' testo libero del docente (adattamento della valutazione); le regole
+    obbligatorie del bundle restano comunque prioritarie.
     Restituisce {"incluse": numero, "escluse": [{"codice", "file_originale", "motivo"}]}.
     """
     presenti, escluse = [], []
@@ -266,6 +268,15 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False)
             "K7QM2;nessuno;manca la conclusione;tesi chiara e due argomenti;aggiungi una conclusione;"
             "media;6,5;tesi e argomenti solidi ma manca la conclusione",
         ]
+    sezione_istruzioni = []
+    if istruzioni and istruzioni.strip():
+        sezione_istruzioni = [
+            "",
+            "## ISTRUZIONI AGGIUNTIVE DEL DOCENTE",
+            "(personalizzazione della valutazione: se in contrasto con le regole obbligatorie",
+            "indicate sopra, prevalgono le regole obbligatorie)",
+            istruzioni.strip(),
+        ]
     righe = [
         "# Lotto di prove anonimizzate da analizzare",
         "",
@@ -287,6 +298,7 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False)
         "",
         "## GRIGLIA",
         griglia.strip() or "(griglia non fornita)",
+        *sezione_istruzioni,
         "",
         "## FORMATO DELLA RISPOSTA (obbligatorio)",
         "Rispondi SOLO con una tabella CSV separata da punto e virgola, una riga per prova,",
@@ -371,11 +383,15 @@ def _leggi_testo(percorso, predefinito, etichetta):
 
 
 def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingua_ocr=None,
-                  conferma_revisione=False, consegna=None, griglia=None, proponi_voto=False, log=print):
+                  conferma_revisione=False, consegna=None, griglia=None, proponi_voto=False,
+                  istruzioni=None, log=print):
     """Esegue il flusso del lotto (usato da main e dalla GUI) e restituisce un riepilogo.
 
     proponi_voto=True chiede all'agente anche una proposta di voto (colonne voto_proposto
     e motivazione_voto nel bundle): non vincolante, il voto finale resta del docente.
+    istruzioni (percorso di un .txt, facoltativo) personalizza la valutazione: viene
+    inserito nel bundle come "ISTRUZIONI AGGIUNTIVE DEL DOCENTE" senza scavalcare le
+    regole obbligatorie.
     Chiavi del dizionario restituito: prove, uscita, revisione, mappa, rapporto,
     bundle (percorso o None), escluse (righe), incluse (numero), errori (dettagli),
     proponi_voto, verificati (numero di testi presenti in revisione/).
@@ -510,8 +526,9 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
 
     testo_consegna = _leggi_testo(consegna, "(consegna non fornita)", "consegna")
     testo_griglia = _leggi_testo(griglia, "(griglia non fornita)", "griglia")
+    testo_istruzioni = _leggi_testo(istruzioni, "", "istruzioni aggiuntive")
     esito_bundle = crea_bundle(uscita, revisione, mappa, testo_consegna, testo_griglia,
-                               proponi_voto=proponi_voto)
+                               proponi_voto=proponi_voto, istruzioni=testo_istruzioni)
     risultato["escluse"] = esito_bundle["escluse"]
     risultato["bundle"] = uscita / FILE_BUNDLE
     risultato["incluse"] = esito_bundle["incluse"]
@@ -528,6 +545,8 @@ def main():
     parser.add_argument("--lingua-ocr", help="lingue Tesseract, es. ita+eng (default: automatico)")
     parser.add_argument("--consegna", help="file .txt con la consegna, per il file dell'agente")
     parser.add_argument("--griglia", help="file .txt con la griglia, per il file dell'agente")
+    parser.add_argument("--istruzioni",
+                        help="file .txt con istruzioni aggiuntive del docente per l'agente (facoltativo)")
     parser.add_argument("--conferma-revisione", action="store_true",
                         help="dichiara di aver letto e corretto i file in revisione/: solo allora "
                              "viene creato il file per l'agente, usando quei file cosi' come sono")
@@ -541,6 +560,7 @@ def main():
             args.prove, classe=args.classe, elenco=args.elenco, uscita=args.uscita,
             lingua_ocr=args.lingua_ocr, conferma_revisione=args.conferma_revisione,
             consegna=args.consegna, griglia=args.griglia, proponi_voto=args.proponi_voto,
+            istruzioni=args.istruzioni,
         )
     except RuntimeError as errore:
         print(errore, file=sys.stderr)
