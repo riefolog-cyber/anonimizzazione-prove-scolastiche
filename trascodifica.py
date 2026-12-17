@@ -196,9 +196,27 @@ def scrivi_tabella_xlsx(percorso, mappa, esiti, precedenti=None):
     return mancanti
 
 
+MAX_FILE_BACKUP = 20  # quanti file conservare in backup/ (i piu' recenti)
+
+
+def _pota_backup(cartella, massimo=MAX_FILE_BACKUP):
+    """Mantiene solo i backup piu' recenti, per non far crescere la cartella all'infinito."""
+    cartella = Path(cartella)
+    if not cartella.is_dir():
+        return
+    file_backup = sorted((p for p in cartella.iterdir() if p.is_file()),
+                         key=lambda p: p.stat().st_mtime, reverse=True)
+    for vecchio in file_backup[massimo:]:
+        try:
+            vecchio.unlink()
+        except OSError:
+            pass
+
+
 def _backup_tabella(percorsi):
     """Prima di sovrascrivere, salva in backup/ una copia con data e ora dei file esistenti."""
     creati = []
+    cartelle = set()
     marca = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     for percorso in percorsi:
         percorso = Path(percorso)
@@ -208,6 +226,9 @@ def _backup_tabella(percorsi):
             destinazione = cartella / f"{percorso.stem}_{marca}{percorso.suffix}"
             shutil.copy2(percorso, destinazione)
             creati.append(destinazione)
+            cartelle.add(cartella)
+    for cartella in cartelle:
+        _pota_backup(cartella)
     return creati
 
 

@@ -2,6 +2,14 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.13.0
+
+- GUI: pulsante **Anteprima** in sezione 2 — apre il file per l'IA in una finestra di sola
+  lettura (centrata, Esc per chiudere) per controllarlo senza aprire editor esterni.
+- `backup/` con **rotazione**: restano i 20 file più recenti; i più vecchi vengono rimossi
+  automaticamente a ogni ricalcolo.
+- Registro operazioni con limite di righe (taglio delle più vecchie) per sessioni lunghe.
+
 ## 0.12.0
 
 - **Feedback personalizzato conservato**: se il docente aveva modificato `feedback_finale`

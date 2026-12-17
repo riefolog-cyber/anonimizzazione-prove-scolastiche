@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.12.0** (vedi `CHANGELOG.md`).
+Versione attuale: **0.13.0** (vedi `CHANGELOG.md`).
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -26,7 +26,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   **Modifica testo**, **Escludi dal lotto / Re includi** (esclusione reversibile, file `.escluso`).
 - **2 - Crea il file da dare all'agente IA**: si abilita solo dopo aver spuntato
   "Ho letto e corretto i testi in revisione/"; crea `DA_CONDIVIDERE_con_agente.md`
-  con "Apri file per l'IA" e "Copia per la chat" (negli appunti). Accanto c'è la casella
+  con "Apri file per l'IA", "Copia per la chat" (negli appunti) e **Anteprima** (finestra in
+  sola lettura per controllarlo prima dell'invio). Accanto c'è la casella
   **"Chiedi all'IA anche una proposta di voto"** (attiva di default, non vincolante).
   Sotto i pulsanti una riga dice se il file per l'IA esiste e se **include o no la proposta
   di voto**; cambiando la casella dopo aver creato il file, il programma ricorda di
@@ -224,7 +225,7 @@ eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
 `NON_CONDIVIDERE_rapporto_revisione.md`, `DA_CONDIVIDERE_con_agente.md`,
 `risposta_agente.txt` (salvata dalla GUI), `richiesta_voto.txt` (se serve richiedere di nuovo
 la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `.xlsx`,
-`backup/` (copie con data/ora delle tabelle precedenti, se ricalcolate),
+`backup/` (copie con data/ora delle tabelle precedenti, se ricalcolate; restano le 20 più recenti),
 `NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate), marcatore
 `.lotto-docente`.
 
@@ -234,7 +235,7 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 python -m unittest test_prototipo -v
 ```
 
-38 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+39 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
 bundle, esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate,
@@ -247,8 +248,8 @@ protezione da formule Excel, proposta di voto nel bundle (istruzione a 8 colonne
 assenza del divieto) e in tabella (normalizzazione e colonne docente vuote), avviso quando
 l'IA omette la proposta di voto, struttura del file `.xlsx` (testo a capo, larghezze, prima
 riga fissa, filtro), ricalcolo che conserva voti/decisione/note del docente e feedback
-personalizzati, crea il backup,
-risposta enorme troncata, schede feedback per studente (nomi file riservati di Windows e
+personalizzati, crea il backup e ruota i backup più vecchi, risposta enorme troncata,
+schede feedback per studente (nomi file riservati di Windows e
 ripristino dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto
 di voto, estrazione TXT (anche con BOM), formato non supportato.
 

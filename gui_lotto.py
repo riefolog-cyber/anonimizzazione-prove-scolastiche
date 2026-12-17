@@ -128,6 +128,54 @@ class EditorTesto(tk.Toplevel):
         self._posiziona(genitore)
         self.testo.focus_set()
 
+
+class AnteprimaTesto(tk.Toplevel):
+    """Finestra di sola lettura per controllare un file prima di usarlo (es. file per l'IA)."""
+
+    def __init__(self, genitore, percorso, titolo="Anteprima"):
+        super().__init__(genitore)
+        self.percorso = Path(percorso)
+        self.title(titolo)
+        self.minsize(560, 360)
+        self.configure(bg=COLORI["superficie"])
+        self.transient(genitore)
+
+        intestazione = ttk.Frame(self, style="Card.TFrame")
+        intestazione.pack(fill="x", padx=14, pady=(12, 6))
+        ttk.Label(intestazione, text=self.percorso.name, style="TitoloCard.TLabel").pack(anchor="w")
+        ttk.Label(intestazione, text="Sola lettura: per portarlo all'IA usa 'Copia per la chat' o 'Apri file per l'IA'.",
+                  style="Tenue.TLabel").pack(anchor="w")
+
+        corpo = ttk.Frame(self, style="Card.TFrame")
+        corpo.pack(fill="both", expand=True, padx=14, pady=4)
+        self.testo = tk.Text(
+            corpo, wrap="word", font=FONT_TESTO, relief="flat",
+            bg="#FFFFFF", fg=COLORI["testo"], padx=10, pady=8,
+            highlightthickness=1, highlightbackground=COLORI["bordo"])
+        scorri = ttk.Scrollbar(corpo, command=self.testo.yview)
+        self.testo.configure(yscrollcommand=scorri.set)
+        self.testo.pack(side="left", fill="both", expand=True)
+        scorri.pack(side="right", fill="y")
+        try:
+            contenuto = self.percorso.read_text(encoding="utf-8", errors="replace")
+        except OSError as errore:
+            contenuto = f"(lettura non riuscita: {errore})"
+        self.testo.insert("1.0", contenuto)
+        self.testo.configure(state="disabled")
+
+        barra = ttk.Frame(self, style="Card.TFrame")
+        barra.pack(fill="x", padx=14, pady=(6, 12))
+        ttk.Button(barra, text="Chiudi", style="Primario.TButton", command=self.destroy).pack(side="right")
+        self.bind("<Escape>", lambda _evento: self.destroy())
+        self._posiziona(genitore)
+
+    def _posiziona(self, genitore):
+        self.update_idletasks()
+        larghezza, altezza = 820, 620
+        x = genitore.winfo_rootx() + max(0, (genitore.winfo_width() - larghezza) // 2)
+        y = genitore.winfo_rooty() + max(0, (genitore.winfo_height() - altezza) // 2)
+        self.geometry(f"{larghezza}x{altezza}+{max(0, x)}+{max(0, y)}")
+
     def _posiziona(self, genitore):
         """Centra l'editor sopra la finestra principale."""
         self.update_idletasks()
@@ -697,6 +745,8 @@ class App(tk.Tk):
                    command=self._apri_bundle).pack(side="left", padx=(8, 0))
         ttk.Button(barra, text="Copia per la chat", style="Secondario.TButton",
                    command=self._copia_bundle).pack(side="left", padx=(6, 0))
+        ttk.Button(barra, text="Anteprima", style="Secondario.TButton",
+                   command=self._anteprima_bundle).pack(side="left", padx=(6, 0))
         ttk.Label(barra, text="Incolla il contenuto in una chat IA: la risposta torna in tabella al punto 3.",
                   style="Tenue.TLabel").pack(side="left", padx=(10, 0))
         self.lbl_bundle = ttk.Label(corpo, text="", style="Tenue.TLabel")
@@ -797,6 +847,13 @@ class App(tk.Tk):
         except OSError:
             return False
         return ("voto_proposto;motivazione_voto" in contenuto) == bool(self.var_proponi_voto.get())
+
+    def _anteprima_bundle(self):
+        bundle = self._bundle()
+        if not bundle.exists():
+            messagebox.showinfo("File mancante", "Premi prima '2) Crea il file per l'agente IA'.")
+            return
+        AnteprimaTesto(self, bundle, titolo="Anteprima file per l'IA")
 
     def _apri_bundle(self):
         if not self._bundle().exists():
@@ -1011,6 +1068,9 @@ class App(tk.Tk):
     def _log(self, testo, errore=False):
         self.txt_log.configure(state="normal")
         self.txt_log.insert("end", testo.rstrip() + "\n", ("errore",) if errore else ())
+        righe = int(self.txt_log.index("end-1c").split(".")[0])
+        if righe > 1500:
+            self.txt_log.delete("1.0", "500.0")
         self.txt_log.see("end")
         self.txt_log.configure(state="disabled")
 

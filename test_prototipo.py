@@ -8,6 +8,7 @@ Coprono: anonimizzazione, lotto (mappa, esclusione reversibile, azzeramento),
 trascodifica (formati di risposta, protezione CSV injection), estrazione testo.
 """
 
+import os
 import shutil
 import tempfile
 import unittest
@@ -565,6 +566,19 @@ class TestTrascodifica(unittest.TestCase):
         self.assertEqual(nuove[codice_giulia]["voto_docente"], "")
         self.assertEqual(nuove[codice_giulia]["feedback_finale"],
                          "Feedback personalizzato dal docente")
+
+    def test_backup_ruota_i_file_vecchi(self):
+        cartella = self.base / "bk"
+        cartella.mkdir()
+        for indice in range(25):
+            file = cartella / f"vecchio_{indice:02d}.csv"
+            file.write_text("x", encoding="utf-8")
+            os.utime(file, (1000 + indice, 1000 + indice))
+        trascodifica._pota_backup(cartella, 20)
+        rimasti = sorted(p.name for p in cartella.iterdir())
+        self.assertEqual(len(rimasti), 20)
+        self.assertNotIn("vecchio_00.csv", rimasti)
+        self.assertIn("vecchio_24.csv", rimasti)
 
 
 class TestEstrazione(unittest.TestCase):
