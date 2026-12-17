@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.11.0** (vedi `CHANGELOG.md`).
+Versione attuale: **0.12.0** (vedi `CHANGELOG.md`).
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -40,7 +40,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   bloccata, filtro); "Apri tabella (Excel)" apre l'`.xlsx`. Se rifai il punto 3 (per esempio
   con una nuova risposta dell'IA), la tabella precedente viene **salvata in `backup/`** con
   data e ora e i valori già inseriti dal docente (`voto_docente`, `decisione_docente`,
-  `note_docente`) vengono **conservati** per codice. La tabella riporta,
+  `note_docente`) vengono **conservati** per codice, insieme a un eventuale `feedback_finale`
+  modificato a mano (se diverso da `feedback_proposto`). La tabella riporta,
   oltre alle segnalazioni, `voto_proposto_ia` e `motivazione_voto` dell'IA e le tre colonne
   vuote del docente: `voto_docente`, `decisione_docente`, `note_docente`. Il pulsante
   **Crea schede feedback** genera una scheda `.txt` per studente (dal `feedback_finale`, più
@@ -245,7 +246,8 @@ dell'IA (CSV, tabella markdown, celle tra virgolette, codici sconosciuti/mancant
 protezione da formule Excel, proposta di voto nel bundle (istruzione a 8 colonne, esempio,
 assenza del divieto) e in tabella (normalizzazione e colonne docente vuote), avviso quando
 l'IA omette la proposta di voto, struttura del file `.xlsx` (testo a capo, larghezze, prima
-riga fissa, filtro), ricalcolo che conserva voti/decisione/note del docente e crea il backup,
+riga fissa, filtro), ricalcolo che conserva voti/decisione/note del docente e feedback
+personalizzati, crea il backup,
 risposta enorme troncata, schede feedback per studente (nomi file riservati di Windows e
 ripristino dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto
 di voto, estrazione TXT (anche con BOM), formato non supportato.

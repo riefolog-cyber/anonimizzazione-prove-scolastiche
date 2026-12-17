@@ -170,7 +170,7 @@ class EditorTesto(tk.Toplevel):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Prove anonimizzate - strumento per il docente")
+        self.title(f"Prove anonimizzate v{VERSIONE} - strumento per il docente")
         self.minsize(720, 480)
 
         impostazioni = self._carica_impostazioni()
@@ -852,7 +852,12 @@ class App(tk.Tk):
             filetypes=[("File di testo", "*.txt *.csv *.md"), ("Tutti i file", "*.*")])
         if not percorso:
             return
-        testo = Path(percorso).read_text(encoding="utf-8-sig", errors="replace")
+        try:
+            dati = Path(percorso).read_bytes()[:trascodifica.MAX_DIMENSIONE_RISPOSTA]
+        except OSError as errore:
+            messagebox.showerror("Lettura non riuscita", str(errore))
+            return
+        testo = dati.decode("utf-8-sig", errors="replace")
         self.txt_risposta.delete("1.0", "end")
         self.txt_risposta.insert("1.0", testo)
         self._log(f"Risposta dell'IA caricata da: {percorso}")
@@ -872,11 +877,16 @@ class App(tk.Tk):
 
         EditorTesto(self, percorso, titolo=titolo, al_salvataggio=dopo_salvataggio)
 
-    def _apri_da_tabella(self, _evento=None):
+    def _codice_selezionato(self):
         selezione = self.tree.selection()
         if not selezione:
+            return None
+        return self.tree.item(selezione[0], "values")[0]
+
+    def _apri_da_tabella(self, _evento=None):
+        codice = self._codice_selezionato()
+        if not codice:
             return
-        codice = self.tree.item(selezione[0], "values")[0]
         file_testo = self._revisione_file.get(codice)
         if file_testo and file_testo.exists():
             self._apri_editor(file_testo, titolo=f"Revisione prova {codice}")
@@ -887,10 +897,9 @@ class App(tk.Tk):
             messagebox.showinfo("Testo mancante", "Esegui prima il punto 1) 'Anonimizza le prove'.")
 
     def _modifica_selezionata(self):
-        selezione = self.tree.selection()
-        if not selezione:
+        codice = self._codice_selezionato()
+        if not codice:
             return
-        codice = self.tree.item(selezione[0], "values")[0]
         file_testo = self._revisione_file.get(codice)
         if file_testo and file_testo.exists():
             self._apri_editor(file_testo, titolo=f"Revisione prova {codice}")
@@ -898,10 +907,9 @@ class App(tk.Tk):
     # --- stato della finestra ------------------------------------------------
 
     def _cambia_esclusione(self):
-        selezione = self.tree.selection()
-        if not selezione:
+        codice = self._codice_selezionato()
+        if not codice:
             return
-        codice = self.tree.item(selezione[0], "values")[0]
         uscita = self._uscita()
         revisione = uscita / CARTELLA_REVISIONE
         if lotto.e_esclusa(revisione, codice):
@@ -1206,6 +1214,8 @@ class App(tk.Tk):
             testo_esito += " Proposta di voto mancante nella risposta."
         if risultato.get("conservati"):
             testo_esito += f" - {risultato['conservati']} valori docente conservati."
+        if risultato.get("feedback_conservati"):
+            testo_esito += f" - {risultato['feedback_conservati']} feedback personalizzati conservati."
         self.lbl_esito.configure(text=testo_esito)
         if avviso:
             self._log(f"Attenzione: {avviso}", errore=True)
@@ -1214,6 +1224,9 @@ class App(tk.Tk):
         if risultato.get("conservati"):
             self._log(f"Valori del docente conservati: {risultato['conservati']} righe "
                       "(voto, decisione, note).")
+        if risultato.get("feedback_conservati"):
+            self._log(f"Feedback personalizzati dal docente conservati: "
+                      f"{risultato['feedback_conservati']} righe.")
         if risultato.get("backup"):
             self._log(f"Copia di sicurezza della tabella precedente in "
                       f"{Path(risultato['backup'][0]).parent} ({len(risultato['backup'])} file).")

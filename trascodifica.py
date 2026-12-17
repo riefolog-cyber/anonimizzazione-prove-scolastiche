@@ -33,6 +33,7 @@ from comuni import (
     FILE_MAPPA,
     FILE_VALUTAZIONI,
     NOMI_RISERVATI_WINDOWS,
+    VERSIONE,
     codice_valido,
     leggi_righe_csv,
     scrivi_righe_csv,
@@ -173,6 +174,11 @@ def _righe_tabella(mappa, esiti, precedenti=None):
             vecchia = precedenti.get(riga["codice"], {})
             for campo in COLONNE_DOCENTE:
                 uscita[campo] = (vecchia.get(campo) or "").strip()
+            finale = (vecchia.get("feedback_finale") or "").strip()
+            proposto = (vecchia.get("feedback_proposto") or "").strip()
+            if finale and finale != proposto:
+                # il docente aveva personalizzato il feedback: lo conserviamo
+                uscita["feedback_finale"] = finale
         righe.append(uscita)
     return righe, mancanti
 
@@ -205,6 +211,22 @@ def _backup_tabella(percorsi):
     return creati
 
 
+def _conta_conservati(mappa, precedenti):
+    """Quante righe conservano valori del docente (voti/note) e feedback personalizzati."""
+    docenti = feedback = 0
+    for riga in mappa:
+        vecchia = precedenti.get(riga["codice"])
+        if not vecchia:
+            continue
+        if any((vecchia.get(campo) or "").strip() for campo in COLONNE_DOCENTE):
+            docenti += 1
+        finale = (vecchia.get("feedback_finale") or "").strip()
+        proposto = (vecchia.get("feedback_proposto") or "").strip()
+        if finale and finale != proposto:
+            feedback += 1
+    return docenti, feedback
+
+
 def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
     """Incrocia la risposta dell'agente con la mappa e scrive la tabella del docente."""
     lotto_dir = Path(lotto)
@@ -227,10 +249,7 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
             codice = (riga.get("codice") or "").strip().upper()
             if codice:
                 precedenti[codice] = riga
-    conservati = sum(
-        1 for riga in mappa
-        if any((precedenti.get(riga["codice"], {}).get(campo) or "").strip()
-               for campo in COLONNE_DOCENTE))
+    conservati, feedback_conservati = _conta_conservati(mappa, precedenti)
     backup = _backup_tabella([percorso_uscita, percorso_xlsx])
 
     mancanti = scrivi_tabella(percorso_uscita, mappa, esiti, precedenti)
@@ -256,6 +275,7 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
         "uscita_xlsx": percorso_xlsx,
         "avviso_voto": avviso_voto,
         "conservati": conservati,
+        "feedback_conservati": feedback_conservati,
         "backup": backup,
     }
 
@@ -315,6 +335,7 @@ def main():
     parser.add_argument("--uscita", help="file CSV di uscita (default: dentro la cartella del lotto)")
     parser.add_argument("--esporta-feedback", action="store_true",
                         help="crea anche una scheda .txt per studente con il feedback_finale compilato")
+    parser.add_argument("--versione", action="version", version=f"%(prog)s {VERSIONE}")
     args = parser.parse_args()
 
     try:
@@ -334,6 +355,8 @@ def main():
     print(f"Tabella Excel con testo a capo: {risultato['uscita_xlsx']}")
     if risultato.get("conservati"):
         print(f"Valori del docente conservati dal calcolo precedente: {risultato['conservati']} righe.")
+    if risultato.get("feedback_conservati"):
+        print(f"Feedback personalizzati dal docente conservati: {risultato['feedback_conservati']} righe.")
     if risultato.get("backup"):
         print(f"Copia di sicurezza della tabella precedente: {len(risultato['backup'])} file "
               f"in {Path(risultato['backup'][0]).parent}")

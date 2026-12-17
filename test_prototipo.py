@@ -545,11 +545,14 @@ class TestTrascodifica(unittest.TestCase):
                 riga["voto_docente"] = "7"
                 riga["decisione_docente"] = "MODIFICO"
                 riga["note_docente"] = "rivalutato"
+            if riga["codice"] == codice_giulia:
+                riga["feedback_finale"] = "Feedback personalizzato dal docente"
         comuni.scrivi_righe_csv(tabella, trascodifica.CAMPI_TABELLA, righe)
 
         contenuto2 = contenuto1.replace("primo feedback", "feedback rivisto")
         secondo = trascodifica.esegui_trascodifica(self._risposta(contenuto2), lotto=self.uscita)
         self.assertEqual(secondo["conservati"], 1)
+        self.assertEqual(secondo["feedback_conservati"], 1)
         self.assertTrue(secondo["backup"])
         self.assertTrue(all(Path(b).exists() for b in secondo["backup"]))
         self.assertEqual(Path(secondo["backup"][0]).parent.name, comuni.CARTELLA_BACKUP)
@@ -558,7 +561,10 @@ class TestTrascodifica(unittest.TestCase):
         self.assertEqual(nuove[codice_mario]["decisione_docente"], "MODIFICO")
         self.assertEqual(nuove[codice_mario]["note_docente"], "rivalutato")
         self.assertEqual(nuove[codice_mario]["feedback_proposto"], "feedback rivisto")
+        self.assertEqual(nuove[codice_mario]["feedback_finale"], "feedback rivisto")
         self.assertEqual(nuove[codice_giulia]["voto_docente"], "")
+        self.assertEqual(nuove[codice_giulia]["feedback_finale"],
+                         "Feedback personalizzato dal docente")
 
 
 class TestEstrazione(unittest.TestCase):

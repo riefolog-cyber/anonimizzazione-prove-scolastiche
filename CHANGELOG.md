@@ -2,6 +2,15 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.12.0
+
+- **Feedback personalizzato conservato**: se il docente aveva modificato `feedback_finale`
+  (diverso da `feedback_proposto`), ricalcolando la tabella quel testo resta al suo posto;
+  esito e registro indicano quanti feedback personalizzati sono stati conservati.
+- GUI: titolo della finestra con la versione; lettura della risposta IA nel riquadro con
+  limite a 2 MB (come da file); piccola pulizia: selezione riga gestita da un solo helper.
+- Da terminale: `lotto.py --versione` e `trascodifica.py --versione`.
+
 ## 0.11.0
 
 - **Protezione dei voti del docente**: rifacendo "3) Crea la tabella finale" la tabella

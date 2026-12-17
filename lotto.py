@@ -34,6 +34,7 @@ from comuni import (
     FILE_RISPOSTA,
     FILE_VALUTAZIONI,
     FILE_VALUTAZIONI_XLSX,
+    VERSIONE,
     codice_valido,
     leggi_righe_csv,
     scrivi_righe_csv,
@@ -551,6 +552,7 @@ def main():
     parser.add_argument("--conferma-revisione", action="store_true",
                         help="dichiara di aver letto e corretto i file in revisione/: solo allora "
                              "viene creato il file per l'agente, usando quei file cosi' come sono")
+    parser.add_argument("--versione", action="version", version=f"%(prog)s {VERSIONE}")
     parser.add_argument("--proponi-voto", action="store_true",
                         help="chiede all'agente anche una proposta di voto (1-10) non vincolante: "
                              "il voto finale resta del docente")
