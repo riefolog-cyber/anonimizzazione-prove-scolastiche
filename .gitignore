@@ -10,6 +10,10 @@ impostazioni_gui.json
 Thumbs.db
 desktop.ini
 
+# Blocchi e file temporanei di Office / LibreOffice
+.~lock.*#
+~$*
+
 # Editor / IDE
 .vscode/
 .idea/
