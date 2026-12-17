@@ -21,9 +21,11 @@ FILE_MAPPA = "NON_CONDIVIDERE_mappa_identita.csv"
 FILE_RAPPORTO = "NON_CONDIVIDERE_rapporto_revisione.md"
 FILE_BUNDLE = "DA_CONDIVIDERE_con_agente.md"
 FILE_VALUTAZIONI = "NON_CONDIVIDERE_valutazioni_da_confermare.csv"
+FILE_VALUTAZIONI_XLSX = "NON_CONDIVIDERE_valutazioni_da_confermare.xlsx"
 FILE_RISPOSTA = "risposta_agente.txt"
+FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
-VERSIONE = "0.7.2"
+VERSIONE = "0.8.0"
 
 _RE_CODICE = re.compile(r"^[A-Z0-9]{5}$")
 
@@ -41,15 +43,15 @@ def testo_sicuro_csv(valore):
     return testo
 
 
-def scrivi_testo_sicuro(percorso, testo, encoding="utf-8"):
-    """Scrittura atomica: file temporaneo nella stessa cartella, poi sostituzione."""
+def scrivi_bytes_sicuro(percorso, dati):
+    """Scrittura atomica di dati binari: file temporaneo nella stessa cartella, poi sostituzione."""
     percorso = Path(percorso)
     percorso.parent.mkdir(parents=True, exist_ok=True)
     descrittore, temporaneo = tempfile.mkstemp(
         dir=str(percorso.parent), prefix=".tmp-", suffix=percorso.suffix)
     try:
-        with os.fdopen(descrittore, "w", encoding=encoding, newline="") as file:
-            file.write(testo)
+        with os.fdopen(descrittore, "wb") as file:
+            file.write(dati)
         os.replace(temporaneo, percorso)
     except BaseException:
         try:
@@ -57,6 +59,11 @@ def scrivi_testo_sicuro(percorso, testo, encoding="utf-8"):
         except OSError:
             pass
         raise
+
+
+def scrivi_testo_sicuro(percorso, testo, encoding="utf-8"):
+    """Scrittura atomica di testo (nessun file troncato se il programma viene chiuso a meta')."""
+    scrivi_bytes_sicuro(percorso, testo.encode(encoding))
 
 
 def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):

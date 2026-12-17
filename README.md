@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.7.2** (vedi `CHANGELOG.md`).
+Versione attuale: **0.8.0** (vedi `CHANGELOG.md`).
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -33,13 +33,16 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   tabella DEVE avere 8 colonne") e include una riga di esempio.
 - **3 - Risposta dell'agente IA e tabella finale**: all'avvio la GUI ricarica l'ultima risposta
   da `risposta_agente.txt` se presente; incolla la risposta (o "Carica risposta
-  da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)". La tabella riporta,
+  da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)". Vengono creati un
+  `.csv` e un **`.xlsx` leggibile** (testo a capo automatico, colonne larghe, prima riga
+  bloccata, filtro); "Apri tabella (Excel)" apre l'`.xlsx`. La tabella riporta,
   oltre alle segnalazioni, `voto_proposto_ia` e `motivazione_voto` dell'IA e le tre colonne
   vuote del docente: `voto_docente`, `decisione_docente`, `note_docente`. Il pulsante
   **Crea schede feedback** genera una scheda `.txt` per studente (dal `feedback_finale`, più
   il voto se compilato) nella cartella `NON_CONDIVIDERE_schede_feedback/`. Se il file per
   l'IA chiedeva la proposta di voto e la risposta non la contiene, la GUI mostra un avviso
-  con la spiegazione.
+  e prepara `richiesta_voto.txt` (istruzioni + file per l'IA) da copiare negli appunti con
+  un clic per chiedere di nuovo le due colonne.
 - In alto due indicatori mostrano se OCR immagini e PDF sono disponibili e il pulsante **?**
   apre la guida rapida; in basso il **Registro operazioni** (con "Copia registro") e la barra
   di stato con **barra di avanzamento** durante le operazioni; la sezione 3 mostra un
@@ -171,6 +174,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
+| `excel.py` | scrittura del file `.xlsx` leggibile (testo a capo, larghezze, prima riga fissa) |
 | `anonimizza.py` | regole di rilevamento: pattern strutturati + termini dell'elenco locale |
 | `estrai_testo.py` | estrazione locale: TXT, PDF (Poppler), immagini e scansioni (Tesseract) |
 | `comuni.py` | nomi file condivisi, scritture atomiche, CSV sicuri, protezione formule |
@@ -182,8 +186,10 @@ file (con le correzioni del docente) invece di rigenerarlo.
 File prodotti in una cartella di uscita: `revisione/CODICE.txt` (testi anonimizzati, più
 eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
 `NON_CONDIVIDERE_rapporto_revisione.md`, `DA_CONDIVIDERE_con_agente.md`,
-`risposta_agente.txt` (salvata dalla GUI), `NON_CONDIVIDERE_valutazioni_da_confermare.csv`,
-`NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate), marcatore `.lotto-docente`.
+`risposta_agente.txt` (salvata dalla GUI), `richiesta_voto.txt` (se serve richiedere di nuovo
+la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `.xlsx`,
+`NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate), marcatore
+`.lotto-docente`.
 
 ## Test automatici
 
@@ -191,16 +197,17 @@ eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
 python -m unittest test_prototipo -v
 ```
 
-33 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+34 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, mappa e bundle,
 esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate, schede
-feedback rimosse), codici anomali ignorati, consegna mancante, schemi nomi precompilati, tre
-prove estratte in parallelo (ordine del rapporto preservato), difesa da istruzioni scritte
-nelle prove, formati di risposta dell'IA (CSV, tabella markdown, celle tra virgolette,
-codici sconosciuti/mancanti), protezione da formule Excel, proposta di voto nel bundle
-(istruzione a 8 colonne, esempio, assenza del divieto) e in tabella (normalizzazione e
-colonne docente vuote), avviso quando l'IA omette la proposta di voto, risposta enorme
-troncata, schede feedback per studente (nomi file riservati di Windows e ripristino
+feedback, xlsx e richiesta voto rimossi), codici anomali ignorati, consegna mancante, schemi
+nomi precompilati, tre prove estratte in parallelo (ordine del rapporto preservato), difesa
+da istruzioni scritte nelle prove, formati di risposta dell'IA (CSV, tabella markdown, celle
+tra virgolette, codici sconosciuti/mancanti), protezione da formule Excel, proposta di voto
+nel bundle (istruzione a 8 colonne, esempio, assenza del divieto) e in tabella
+(normalizzazione e colonne docente vuote), avviso quando l'IA omette la proposta di voto,
+struttura del file `.xlsx` (testo a capo, larghezze, prima riga fissa, filtro), risposta
+enorme troncata, schede feedback per studente (nomi file riservati di Windows e ripristino
 dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto di voto,
 estrazione TXT (anche con BOM), formato non supportato.
 

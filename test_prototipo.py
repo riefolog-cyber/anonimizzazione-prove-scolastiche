@@ -11,6 +11,7 @@ trascodifica (formati di risposta, protezione CSV injection), estrazione testo.
 import shutil
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import comuni
@@ -201,9 +202,13 @@ class TestLotto(unittest.TestCase):
         feedback = self.uscita / comuni.CARTELLA_FEEDBACK
         feedback.mkdir()
         (feedback / "Mario Rossi.txt").write_text("scheda", encoding="utf-8")
+        (self.uscita / comuni.FILE_VALUTAZIONI_XLSX).write_bytes(b"x")
+        (self.uscita / comuni.FILE_RICHIESTA_VOTO).write_text("testo", encoding="utf-8")
         eliminati = lotto.azzera_lotto(self.uscita)
         self.assertFalse(feedback.exists())
         self.assertIn(f"{comuni.CARTELLA_FEEDBACK}/Mario Rossi.txt", eliminati)
+        self.assertFalse((self.uscita / comuni.FILE_VALUTAZIONI_XLSX).exists())
+        self.assertFalse((self.uscita / comuni.FILE_RICHIESTA_VOTO).exists())
 
     def test_bundle_ignora_istruzioni_nelle_prove(self):
         self._elabora()
@@ -444,6 +449,34 @@ class TestTrascodifica(unittest.TestCase):
         risultato2 = trascodifica.esegui_trascodifica(self._risposta(contenuto_con_voto),
                                                       lotto=self.uscita)
         self.assertEqual(risultato2["avviso_voto"], "")
+
+    def test_xlsx_testo_a_capo_e_larghezze(self):
+        codice_mario = self.codici["Mario Rossi"]
+        contenuto = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza;"
+                     "voto_proposto;motivazione_voto\n"
+                     f"{codice_mario};nessuno;conclusione mancante;tesi chiara;aggiungi conclusione;"
+                     "bassa;6,5;manca la conclusione\n")
+        risultato = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        xlsx = Path(risultato["uscita_xlsx"])
+        self.assertTrue(xlsx.exists())
+        self.assertEqual(xlsx.name, comuni.FILE_VALUTAZIONI_XLSX)
+        with zipfile.ZipFile(xlsx) as pacchetto:
+            self.assertIsNone(pacchetto.testzip())
+            nomi = set(pacchetto.namelist())
+            for atteso in ("[Content_Types].xml", "_rels/.rels", "xl/workbook.xml",
+                           "xl/styles.xml", "xl/worksheets/sheet1.xml"):
+                self.assertIn(atteso, nomi)
+            stili = pacchetto.read("xl/styles.xml").decode("utf-8")
+            self.assertIn('wrapText="1"', stili)
+            self.assertIn("<b/>", stili)
+            foglio = pacchetto.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            self.assertIn('<pane ySplit="1" topLeftCell="A2"', foglio)
+            self.assertIn("<autoFilter", foglio)
+            self.assertIn('customWidth="1"', foglio)
+            self.assertIn("voto_proposto_ia", foglio)
+            self.assertIn("6,5", foglio)
+            self.assertIn("motivazione_voto", foglio)
+            self.assertIn('customHeight="1"', foglio)
 
 
 class TestEstrazione(unittest.TestCase):

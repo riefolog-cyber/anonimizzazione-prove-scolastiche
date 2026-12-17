@@ -2,6 +2,16 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.8.0
+
+- Nuovo file Excel leggibile `NON_CONDIVIDERE_valutazioni_da_confermare.xlsx` (generato senza
+  librerie esterne): intestazione in grassetto, prima riga bloccata, filtro, **colonne
+  larghe e testo a capo automatico** con altezza riga calcolata. Il CSV gemello resta.
+- "Apri tabella (Excel)" apre il file `.xlsx`.
+- Se l'IA omette la proposta di voto, oltre all'avviso viene preparato `richiesta_voto.txt`
+  (istruzioni + contenuto del file per l'IA), copiabile negli appunti con un clic.
+- Azzeramento lotto aggiornato (rimuove anche `.xlsx` e `richiesta_voto.txt`).
+
 ## 0.7.2
 
 - Eliminato il divieto "NON assegnare un voto" anche dal vecchio prompt (`anonimizza.py` e

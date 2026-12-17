@@ -29,8 +29,10 @@ from comuni import (
     FILE_BUNDLE,
     FILE_MAPPA,
     FILE_RAPPORTO,
+    FILE_RICHIESTA_VOTO,
     FILE_RISPOSTA,
     FILE_VALUTAZIONI,
+    FILE_VALUTAZIONI_XLSX,
     codice_valido,
     leggi_righe_csv,
     scrivi_righe_csv,
@@ -94,7 +96,8 @@ def cartella_lotto_gestita(uscita):
     if (uscita / FILE_MARCATORE).exists():
         return True
     nomi_ammessi = {FILE_MAPPA, FILE_RAPPORTO, FILE_BUNDLE, FILE_VALUTAZIONI,
-                    FILE_RISPOSTA, FILE_MARCATORE, CARTELLA_REVISIONE, CARTELLA_FEEDBACK}
+                    FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA, FILE_RICHIESTA_VOTO,
+                    FILE_MARCATORE, CARTELLA_REVISIONE, CARTELLA_FEEDBACK}
     voci = {voce.name for voce in uscita.iterdir()}
     return FILE_MAPPA in voci and voci <= nomi_ammessi
 
@@ -116,8 +119,8 @@ def azzera_lotto(uscita):
                 percorso_cartella.rmdir()
             except OSError:
                 pass
-    for nome in (FILE_MAPPA, FILE_RAPPORTO, FILE_BUNDLE, FILE_VALUTAZIONI,
-                 FILE_RISPOSTA, FILE_MARCATORE):
+    for nome in (FILE_MAPPA, FILE_RAPPORTO, FILE_BUNDLE, FILE_VALUTAZIONI, FILE_VALUTAZIONI_XLSX,
+                 FILE_RISPOSTA, FILE_RICHIESTA_VOTO, FILE_MARCATORE):
         percorso = uscita / nome
         if percorso.exists():
             percorso.unlink()

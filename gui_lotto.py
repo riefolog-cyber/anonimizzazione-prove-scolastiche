@@ -18,7 +18,13 @@ from tkinter import filedialog, messagebox, ttk
 import estrai_testo
 import lotto
 import trascodifica
-from comuni import CARTELLA_FEEDBACK, VERSIONE, scrivi_testo_sicuro
+from comuni import (
+    CARTELLA_FEEDBACK,
+    FILE_RICHIESTA_VOTO,
+    FILE_VALUTAZIONI_XLSX,
+    VERSIONE,
+    scrivi_testo_sicuro,
+)
 
 BASE = Path(__file__).resolve().parent
 DEMO = BASE / "demo"
@@ -716,7 +722,8 @@ class App(tk.Tk):
         if not self._tabella().exists():
             messagebox.showinfo("File mancante", "Premi prima '3) Crea la tabella finale'.")
             return
-        self._apri(self._tabella())
+        xlsx = self._uscita() / FILE_VALUTAZIONI_XLSX
+        self._apri(xlsx if xlsx.exists() else self._tabella())
 
     def _copia_bundle(self):
         if not self._bundle().exists():
@@ -1107,6 +1114,7 @@ class App(tk.Tk):
         if avviso:
             self._log(f"Attenzione: {avviso}", errore=True)
             messagebox.showwarning("Proposta di voto mancante", avviso)
+            self._prepara_richiesta_voto()
         self._log(f"Prove in mappa: {len(risultato['mappa'])}; righe lette dalla risposta: {risultato['esiti']}.")
         if risultato["sconosciute"]:
             self._log("Attenzione: codici sconosciuti ignorati: " + ", ".join(risultato["sconosciute"]))
@@ -1137,6 +1145,37 @@ class App(tk.Tk):
         self.lbl_esito.configure(
             text=f"Schede feedback: {esito['creati']} file in {esito['cartella'].name}.")
         self._log(f"Schede feedback create: {esito['creati']} in {esito['cartella']}")
+
+    def _prepara_richiesta_voto(self):
+        """Crea un messaggio pronto per chiedere di nuovo all'IA le due colonne del voto."""
+        bundle = self._bundle()
+        if not bundle.exists():
+            return
+        try:
+            contenuto = bundle.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return
+        richiesta = (
+            "La tua risposta non conteneva le due colonne richieste (voto_proposto e motivazione_voto).\n"
+            "Rileggi il contenuto qui sotto e restituisci SOLO la tabella CSV con questa intestazione, "
+            "una riga per prova, senza altro testo:\n"
+            "codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza;"
+            "voto_proposto;motivazione_voto\n\n" + contenuto)
+        percorso = self._uscita() / FILE_RICHIESTA_VOTO
+        try:
+            scrivi_testo_sicuro(percorso, richiesta)
+        except OSError:
+            return
+        self._log(f"Preparato il messaggio da reinviare all'IA: {percorso}")
+        if messagebox.askyesno(
+                "Chiedere di nuovo il voto all'IA?",
+                "Copiare negli appunti il messaggio da incollare nella chat IA per ottenere "
+                "voto_proposto e motivazione_voto?"):
+            self.clipboard_clear()
+            self.clipboard_append(richiesta)
+            self.update_idletasks()
+            self._log("Messaggio copiato negli appunti: incollalo nella chat IA, poi salva la nuova "
+                      "risposta e ripeti il punto 3.")
 
 
 def main():

@@ -34,6 +34,15 @@ from comuni import (
     scrivi_righe_csv,
     scrivi_testo_sicuro,
 )
+from excel import scrivi_xlsx
+
+LARGHEZZE_COLONNE = {
+    "codice": 9, "studente": 22,
+    "errori": 38, "omissioni": 38, "punti_di_forza": 38,
+    "feedback_proposto": 42, "feedback_finale": 42, "incertezza": 11,
+    "voto_proposto_ia": 10, "motivazione_voto": 38,
+    "voto_docente": 11, "decisione_docente": 17, "note_docente": 30,
+}
 
 CAMPI_RISPOSTA = ["errori", "omissioni", "punti_di_forza", "feedback_proposto", "incertezza"]
 CAMPI_TABELLA = [
@@ -125,7 +134,8 @@ def estrai_esiti(percorso, codici_validi):
     return esiti, sorted(set(sconosciute))
 
 
-def scrivi_tabella(percorso, mappa, esiti):
+def _righe_tabella(mappa, esiti):
+    """Righe della tabella (ordinate per studente) e prove senza esito."""
     mancanti, righe = [], []
     ordinate = sorted(mappa, key=lambda r: (r["studente"].upper(), r["codice"]))
     for riga in ordinate:
@@ -149,7 +159,19 @@ def scrivi_tabella(percorso, mappa, esiti):
             "decisione_docente": "",
             "note_docente": "",
         })
+    return righe, mancanti
+
+
+def scrivi_tabella(percorso, mappa, esiti):
+    righe, mancanti = _righe_tabella(mappa, esiti)
     scrivi_righe_csv(percorso, CAMPI_TABELLA, righe)
+    return mancanti
+
+
+def scrivi_tabella_xlsx(percorso, mappa, esiti):
+    """Versione Excel leggibile: larghezze colonne, testo a capo, prima riga fissa."""
+    righe, mancanti = _righe_tabella(mappa, esiti)
+    scrivi_xlsx(percorso, CAMPI_TABELLA, righe, LARGHEZZE_COLONNE, nome_foglio="Valutazioni")
     return mancanti
 
 
@@ -168,6 +190,8 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
     esiti, sconosciute = estrai_esiti(percorso_risposta, codici_validi)
     percorso_uscita = Path(uscita) if uscita else lotto_dir / FILE_VALUTAZIONI
     mancanti = scrivi_tabella(percorso_uscita, mappa, esiti)
+    percorso_xlsx = percorso_uscita.with_suffix(".xlsx")
+    scrivi_tabella_xlsx(percorso_xlsx, mappa, esiti)
     avviso_voto = ""
     percorso_bundle = lotto_dir / FILE_BUNDLE
     if percorso_bundle.exists():
@@ -186,6 +210,7 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
         "sconosciute": sconosciute,
         "mancanti": mancanti,
         "uscita": percorso_uscita,
+        "uscita_xlsx": percorso_xlsx,
         "avviso_voto": avviso_voto,
     }
 
@@ -268,6 +293,7 @@ def main():
         for riga in risultato["mancanti"]:
             print(f"- {riga['codice']} ({riga['studente']})")
     print(f"Tabella per il docente: {risultato['uscita']}")
+    print(f"Tabella Excel con testo a capo: {risultato['uscita_xlsx']}")
     print("Compila solo voto_docente, decisione_docente e note_docente: la valutazione resta tua.")
     print("Il file contiene i nomi degli studenti: non condividerlo.")
     if risultato.get("avviso_voto"):
