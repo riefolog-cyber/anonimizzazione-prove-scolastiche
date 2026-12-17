@@ -2,6 +2,16 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.10.0
+
+- **Profili di valutazione**: in cima a Percorsi menu a tendina + "Carica" + "Nuovo...".
+  Un profilo è una cartella in `profili/` con `consegna.txt`, `griglia.txt`, `istruzioni.txt`:
+  "Carica" collega i tre percorsi in un clic, "Modifica..." aggiorna direttamente il profilo.
+- Profilo d'esempio **"Tema argomentativo"** con fasce di voto nella griglia.
+- "Nuovo..." precompila dai testi attuali o dai fac-simile di `modelli/` se i campi sono vuoti.
+- Nomi dei profili sanificati (path traversal e nomi riservati di Windows); l'elenco dei nomi
+  riservati è stato spostato in `comuni.py` e riusato da trascodifica e profili.
+
 ## 0.9.0
 
 - Valutazione adattabile: nuovo campo facoltativo **"Istruzioni per l'IA"** (GUI) /

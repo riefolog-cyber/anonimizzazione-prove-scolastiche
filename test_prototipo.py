@@ -16,6 +16,7 @@ from pathlib import Path
 
 import comuni
 import lotto
+import profili
 import trascodifica
 from anonimizza import anonimizza
 from estrai_testo import estrai_testo
@@ -118,6 +119,30 @@ class TestComuni(unittest.TestCase):
         self.assertFalse(comuni.codice_valido("TOOLONG"))
         self.assertFalse(comuni.codice_valido(""))
         self.assertFalse(comuni.codice_valido(None))
+
+
+class TestProfili(unittest.TestCase):
+    def test_nome_profilo_sicuro(self):
+        self.assertEqual(profili.nome_profilo_sicuro("Tema italiano"), "Tema italiano")
+        self.assertEqual(profili.nome_profilo_sicuro("../CON"), "_CON")
+        self.assertEqual(profili.nome_profilo_sicuro("A/B:C"), "A_B_C")
+        self.assertEqual(profili.nome_profilo_sicuro("   "), "profilo")
+
+    def test_crea_elenca_e_percorsi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            esito = profili.crea_profilo(tmp, "Tema italiano",
+                                         consegna="Scrivi un tema",
+                                         griglia="Criteri della griglia",
+                                         istruzioni="Tono semplice")
+            self.assertEqual(esito["nome"], "Tema italiano")
+            self.assertEqual(profili.elenco_profili(tmp), ["Tema italiano"])
+            percorsi = profili.percorsi_profilo(tmp, "Tema italiano")
+            self.assertEqual(percorsi["consegna"].read_text(encoding="utf-8").strip(), "Scrivi un tema")
+            self.assertEqual(percorsi["griglia"].read_text(encoding="utf-8").strip(), "Criteri della griglia")
+            self.assertEqual(percorsi["istruzioni"].read_text(encoding="utf-8").strip(), "Tono semplice")
+            with self.assertRaises(FileExistsError):
+                profili.crea_profilo(tmp, "Tema italiano")
+            self.assertEqual(profili.elenco_profili(Path(tmp) / "vuota"), [])
 
 
 class TestLotto(unittest.TestCase):

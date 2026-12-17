@@ -25,7 +25,14 @@ FILE_VALUTAZIONI_XLSX = "NON_CONDIVIDERE_valutazioni_da_confermare.xlsx"
 FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
-VERSIONE = "0.9.0"
+VERSIONE = "0.10.0"
+
+# Nomi di file/cartelle non utilizzabili su Windows: prefisso "_" quando servono come nome.
+NOMI_RISERVATI_WINDOWS = {
+    "CON", "PRN", "AUX", "NUL",
+    "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+}
 
 _RE_CODICE = re.compile(r"^[A-Z0-9]{5}$")
 

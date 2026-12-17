@@ -29,6 +29,7 @@ from comuni import (
     FILE_BUNDLE,
     FILE_MAPPA,
     FILE_VALUTAZIONI,
+    NOMI_RISERVATI_WINDOWS,
     codice_valido,
     leggi_righe_csv,
     scrivi_righe_csv,
@@ -215,19 +216,12 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
     }
 
 
-_NOMI_RISERVATI_WINDOWS = {
-    "CON", "PRN", "AUX", "NUL",
-    "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-}
-
-
 def _nome_file_sicuro(testo, codice):
     """Nome file ricavato dallo studente, senza caratteri problematici."""
     pulito = re.sub(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ' _-]+", "_", testo or "").strip(" ._")
     if not pulito or pulito.upper() == "DA_ABBINARE":
         return f"DA_ABBINARE_{codice}"
-    if pulito.upper() in _NOMI_RISERVATI_WINDOWS:
+    if pulito.upper() in NOMI_RISERVATI_WINDOWS:
         return f"_{pulito}"
     return pulito
 

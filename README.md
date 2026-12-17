@@ -6,16 +6,18 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.9.0** (vedi `CHANGELOG.md`).
+Versione attuale: **0.10.0** (vedi `CHANGELOG.md`).
 
 ## Avvio facile con la finestra grafica (consigliato)
 
 Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la finestra
 "Prove anonimizzate", già impostata sulla cartella `demo/` per una prova immediata.
 
-- **Percorsi**: prove, `classe.txt`, cartella di uscita, consegna, griglia, **istruzioni per
-  l'IA** (opzionale), termini extra — con "Sfoglia…", pulsanti "Modifica…" (editor integrato)
-  e "Ripristina percorsi demo". I percorsi scelti vengono **ricordati** (`impostazioni_gui.json`).
+- **Percorsi**: in cima **Profilo di valutazione** (menu a tendina, **Carica**, **Nuovo…**):
+  un clic collega consegna, griglia e istruzioni di un profilo. Sotto: prove, `classe.txt`,
+  cartella di uscita, consegna, griglia, **istruzioni per l'IA** (opzionale), termini extra —
+  con "Sfoglia…", pulsanti "Modifica…" (editor integrato) e "Ripristina percorsi demo".
+  I percorsi scelti vengono **ricordati** (`impostazioni_gui.json`).
 - **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file e stato;
   filtro di ricerca con conteggio ("3 di 25 prove") e righe alternate; **clic sulle intestazioni
   ordina** (Codice, Studente, File, Stato; secondo clic: ordine inverso, freccia ▲▼); **doppio
@@ -85,6 +87,11 @@ Il file `DA_CONDIVIDERE_con_agente.md` è in parte **universale** e in parte **a
     DOCENTE"; in caso di contrasto **prevalgono le regole universali**.
 - In `modelli/` ci sono tre fac-simile da copiare e adattare: `consegna_modello.txt`,
   `griglia_modello.txt` (con fasce di voto), `istruzioni_aggiuntive_modello.txt`.
+- **Profili di valutazione** (`profili/`): ogni profilo è una cartella con `consegna.txt`,
+  `griglia.txt`, `istruzioni.txt`. Dalla GUI scegli il profilo nell'elenco in cima a Percorsi e
+  premi **Carica**: i tre percorsi puntano a quei file (quindi "Modifica…" li aggiorna
+  direttamente). **Nuovo…** crea un profilo partendo dai testi attuali (o dai fac-simile in
+  `modelli/` se i campi sono vuoti). È incluso il profilo d'esempio **Tema argomentativo**.
 - Dalla GUI modifichi consegna, griglia e istruzioni con il pulsante "Modifica…" accanto al
   percorso, senza uscire dal programma.
 
@@ -197,6 +204,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
 | `excel.py` | scrittura del file `.xlsx` leggibile (testo a capo, larghezze, prima riga fissa) |
+| `profili.py` | profili di valutazione (cartelle con consegna/griglia/istruzioni) |
 | `anonimizza.py` | regole di rilevamento: pattern strutturati + termini dell'elenco locale |
 | `estrai_testo.py` | estrazione locale: TXT, PDF (Poppler), immagini e scansioni (Tesseract) |
 | `comuni.py` | nomi file condivisi, scritture atomiche, CSV sicuri, protezione formule |
@@ -204,6 +212,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `demo/` | prova dimostrativa pronta: due studenti sintetici, uscita completa |
 | `esempio/` | esempi del flusso a file singolo (4 formati) |
 | `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
+| `profili/` | profili di valutazione pronti (es. `Tema argomentativo/`) |
 | `requirements.txt` | Pillow (opzionale, consigliato) |
 
 File prodotti in una cartella di uscita: `revisione/CODICE.txt` (testi anonimizzati, più
@@ -220,8 +229,9 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 python -m unittest test_prototipo -v
 ```
 
-35 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
-CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, mappa e bundle,
+37 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
+valutazione (nomi sicuri, creazione, elenco, percorsi), mappa e bundle,
 esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate, schede
 feedback, xlsx e richiesta voto rimossi), codici anomali ignorati, consegna mancante, schemi
 nomi precompilati, tre prove estratte in parallelo (ordine del rapporto preservato), difesa

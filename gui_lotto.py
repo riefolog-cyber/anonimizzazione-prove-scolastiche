@@ -13,10 +13,11 @@ import traceback
 from pathlib import Path
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 import estrai_testo
 import lotto
+import profili
 import trascodifica
 from comuni import (
     CARTELLA_FEEDBACK,
@@ -518,15 +519,24 @@ class App(tk.Tk):
         ttk.Button(testa, text="Svuota lotto...", style="Pericolo.TButton",
                    command=self._nuovo_lotto).grid(row=0, column=3, sticky="e", padx=(6, 0))
         corpo.columnconfigure(1, weight=1)
-        self._riga_percorso(corpo, 0, "Cartella prove:", self.var_prove, "dir")
-        self._riga_percorso(corpo, 1, "Elenco studenti (classe.txt):", self.var_classe, "file")
-        self._riga_percorso(corpo, 2, "Cartella di uscita:", self.var_uscita, "dir")
-        self._riga_percorso(corpo, 3, "Consegna (opzionale):", self.var_consegna, "file",
+        ttk.Label(corpo, text="Profilo di valutazione:").grid(row=0, column=0, sticky="w", padx=(2, 8), pady=3)
+        self.var_profilo = tk.StringVar(value="")
+        self.cmb_profilo = ttk.Combobox(corpo, textvariable=self.var_profilo, state="readonly", values=[])
+        self.cmb_profilo.grid(row=0, column=1, sticky="ew", pady=3)
+        ttk.Button(corpo, text="Carica", style="Secondario.TButton",
+                   command=self._carica_profilo).grid(row=0, column=2, padx=(8, 0), pady=3)
+        ttk.Button(corpo, text="Nuovo...", style="Secondario.TButton",
+                   command=self._nuovo_profilo).grid(row=0, column=3, padx=(6, 0), pady=3)
+        self._aggiorna_profili()
+        self._riga_percorso(corpo, 1, "Cartella prove:", self.var_prove, "dir")
+        self._riga_percorso(corpo, 2, "Elenco studenti (classe.txt):", self.var_classe, "file")
+        self._riga_percorso(corpo, 3, "Cartella di uscita:", self.var_uscita, "dir")
+        self._riga_percorso(corpo, 4, "Consegna (opzionale):", self.var_consegna, "file",
                             extra=("Modifica...", lambda: self._modifica_file_var(self.var_consegna, "Consegna")))
-        self._riga_percorso(corpo, 4, "Griglia di valutazione (opzionale):", self.var_griglia, "file",
+        self._riga_percorso(corpo, 5, "Griglia di valutazione (opzionale):", self.var_griglia, "file",
                             extra=("Modifica...", lambda: self._modifica_file_var(self.var_griglia, "Griglia")))
-        self._riga_percorso(corpo, 5, "Termini extra (opzionale):", self.var_elenco, "file")
-        self._riga_percorso(corpo, 6, "Istruzioni per l'IA (opzionale):", self.var_istruzioni, "file",
+        self._riga_percorso(corpo, 6, "Termini extra (opzionale):", self.var_elenco, "file")
+        self._riga_percorso(corpo, 7, "Istruzioni per l'IA (opzionale):", self.var_istruzioni, "file",
                             extra=("Modifica...",
                                    lambda: self._modifica_file_var(self.var_istruzioni,
                                                                    "Istruzioni per l'IA")))
@@ -542,6 +552,68 @@ class App(tk.Tk):
         self._aggiorna_tabella()
         self._aggiorna_stato_bundle()
         self._log("Percorsi della demo ripristinati.")
+
+    def _aggiorna_profili(self):
+        nomi = profili.elenco_profili(BASE)
+        self.cmb_profilo.configure(values=nomi)
+        if self.var_profilo.get() not in nomi:
+            self.var_profilo.set(nomi[0] if nomi else "")
+
+    def _carica_profilo(self):
+        nome = self.var_profilo.get().strip()
+        if not nome:
+            messagebox.showinfo("Profilo", "Nessun profilo disponibile: creane uno con 'Nuovo...'.")
+            return
+        percorsi = profili.percorsi_profilo(BASE, nome)
+        if not percorsi["consegna"].exists():
+            messagebox.showwarning("Profilo non trovato", f"Il profilo '{nome}' non ha i file attesi.")
+            self._aggiorna_profili()
+            return
+        self.var_consegna.set(str(percorsi["consegna"]))
+        self.var_griglia.set(str(percorsi["griglia"]))
+        self.var_istruzioni.set(str(percorsi["istruzioni"]))
+        self._salva_impostazioni()
+        self._log(f"Profilo '{nome}' caricato: consegna, griglia e istruzioni puntano a "
+                  f"{percorsi['consegna'].parent}. Le modifiche con 'Modifica...' aggiornano il profilo.")
+
+    def _nuovo_profilo(self):
+        nome = simpledialog.askstring("Nuovo profilo",
+                                      "Nome del profilo (es. Tema argomentativo):", parent=self)
+        if not nome or not nome.strip():
+            return
+        pulito = profili.nome_profilo_sicuro(nome)
+        if (BASE / profili.CARTELLA_PROFILI / pulito).exists():
+            messagebox.showinfo("Profilo esistente", f"Esiste gia' un profilo chiamato '{pulito}'.")
+            return
+        modelli = {"consegna": "consegna_modello.txt", "griglia": "griglia_modello.txt",
+                   "istruzioni": "istruzioni_aggiuntive_modello.txt"}
+        testi = {}
+        for chiave, variabile in (("consegna", self.var_consegna), ("griglia", self.var_griglia),
+                                  ("istruzioni", self.var_istruzioni)):
+            testo = ""
+            percorso = Path(variabile.get().strip()) if variabile.get().strip() else None
+            if percorso and percorso.exists():
+                try:
+                    testo = percorso.read_text(encoding="utf-8-sig", errors="replace")
+                except OSError:
+                    testo = ""
+            if not testo.strip():
+                modello = BASE / "modelli" / modelli[chiave]
+                if modello.exists():
+                    try:
+                        testo = modello.read_text(encoding="utf-8-sig", errors="replace")
+                    except OSError:
+                        testo = ""
+            testi[chiave] = testo
+        try:
+            esito = profili.crea_profilo(BASE, pulito, **testi)
+        except (OSError, FileExistsError) as errore:
+            messagebox.showerror("Profilo non creato", str(errore))
+            return
+        self._aggiorna_profili()
+        self.var_profilo.set(esito["nome"])
+        self._carica_profilo()
+        self._log(f"Creato il profilo '{esito['nome']}' in {esito['cartella']}")
 
     def _card_passo1(self, contenitore):
         testa, corpo = self._crea_card(contenitore, 1, "Anonimizza e rivedi", numero=1)

@@ -1,0 +1,4 @@
+- Valuta solo il testo argomentativo; ignora intestazioni e dati anagrafici.
+- Non considerare la grafia ne' la presentazione grafica.
+- Usa per il feedback un tono semplice e incoraggiante, adatto a uno studente di quarta superiore.
+- Se un criterio non e' valutabile dalla prova, dichiaralo invece di dargli un giudizio.
