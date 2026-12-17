@@ -248,11 +248,20 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False)
         "- niente virgolette o 'a capo' dentro le celle; scrivi 'nessuno' o 'nessuna' se non serve;",
         "- incertezza: bassa, media o alta;",
     ]
+    esempio = []
     if proponi_voto:
         intestazione += ";voto_proposto;motivazione_voto"
         regole_tabella += [
+            "- la tabella DEVE avere 8 colonne: voto_proposto e motivazione_voto non vanno mai omesse",
+            "  (se non proponi un voto scrivi 'nessuno' in voto_proposto e '-' in motivazione_voto);",
             "- voto_proposto: numero da 1 a 10 (al massimo un decimale, con la virgola) oppure 'nessuno';",
             "- motivazione_voto: una frase breve che collega il voto proposto ai criteri della griglia;",
+        ]
+        esempio = [
+            "",
+            "Esempio di riga (codice fittizio, 8 colonne separate da punto e virgola):",
+            "K7QM2;nessuno;manca la conclusione;tesi chiara e due argomenti;aggiungi una conclusione;"
+            "media;6,5;tesi e argomenti solidi ma manca la conclusione",
         ]
     righe = [
         "# Lotto di prove anonimizzate da analizzare",
@@ -284,6 +293,7 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False)
         "",
         "Regole per la tabella:",
         *regole_tabella,
+        *esempio,
         "",
         f"## PROVE ANONIMIZZATE ({len(presenti)})",
         "",

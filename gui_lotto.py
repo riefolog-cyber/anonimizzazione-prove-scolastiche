@@ -193,6 +193,7 @@ class App(tk.Tk):
         self._log("1) 'Anonimizza le prove'  2) correggi i testi in revisione/ e spunta la conferma  3) crea il file per l'IA")
         self._log("4) incolla la risposta dell'IA e premi 'Crea la tabella finale'.")
         self._carica_risposta_precedente()
+        self._aggiorna_stato_bundle()
 
     # --- impostazioni -----------------------------------------------------
 
@@ -324,6 +325,29 @@ class App(tk.Tk):
         """F5: rilegge gli strumenti e ricarica l'elenco delle prove."""
         self._aggiorna_chip()
         self._aggiorna_tabella()
+        self._aggiorna_stato_bundle()
+
+    def _aggiorna_stato_bundle(self):
+        """Mostra se il file per l'IA esiste e se contiene la richiesta di proposta di voto."""
+        bundle = self._bundle()
+        if not bundle.exists():
+            testo = "File per l'IA: non ancora creato (premi il pulsante 2)"
+        else:
+            try:
+                contenuto = bundle.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                contenuto = ""
+            if "voto_proposto;motivazione_voto" in contenuto:
+                testo = "File per l'IA pronto: include la proposta di voto"
+            else:
+                testo = "File per l'IA pronto: SENZA proposta di voto"
+        self.lbl_bundle.configure(text=testo)
+
+    def _proponi_voto_cambiato(self):
+        self._aggiorna_stato_bundle()
+        if self._bundle().exists():
+            self._log("Promemoria: premi '2) Crea il file per l'agente IA' per aggiornare il file "
+                      "con questa scelta.")
 
     def _mostra_informazioni(self):
         messagebox.showinfo(
@@ -453,6 +477,7 @@ class App(tk.Tk):
     def _uscita_modificata(self):
         """Percorso di uscita digitato a mano: aggiorna elenco e preferenze."""
         self._aggiorna_tabella()
+        self._aggiorna_stato_bundle()
         self._salva_impostazioni()
 
     def _scegli_percorso(self, etichetta, variabile, modo):
@@ -468,6 +493,7 @@ class App(tk.Tk):
             variabile.set(scelta)
             if variabile is self.var_uscita:
                 self._aggiorna_tabella()
+                self._aggiorna_stato_bundle()
             self._salva_impostazioni()
 
     def _card_percorsi(self, contenitore):
@@ -494,6 +520,7 @@ class App(tk.Tk):
         self.var_griglia.set(_valore_iniziale(DEMO / "griglia.txt", BASE / "griglia.txt"))
         self.var_elenco.set("")
         self._aggiorna_tabella()
+        self._aggiorna_stato_bundle()
         self._log("Percorsi della demo ripristinati.")
 
     def _card_passo1(self, contenitore):
@@ -554,7 +581,7 @@ class App(tk.Tk):
             text="Ho letto e corretto i testi in revisione/ (obbligatorio per continuare)")
         self.chk_conferma.pack(side="left")
         self.chk_voto = ttk.Checkbutton(
-            verifiche, variable=self.var_proponi_voto,
+            verifiche, variable=self.var_proponi_voto, command=self._proponi_voto_cambiato,
             text="Chiedi all'IA anche una proposta di voto (non vincolante: approvi o modifichi tu)")
         self.chk_voto.pack(side="left", padx=(14, 0))
         barra = ttk.Frame(corpo, style="Card.TFrame")
@@ -568,6 +595,8 @@ class App(tk.Tk):
                    command=self._copia_bundle).pack(side="left", padx=(6, 0))
         ttk.Label(barra, text="Incolla il contenuto in una chat IA: la risposta torna in tabella al punto 3.",
                   style="Tenue.TLabel").pack(side="left", padx=(10, 0))
+        self.lbl_bundle = ttk.Label(corpo, text="", style="Tenue.TLabel")
+        self.lbl_bundle.grid(row=2, column=0, sticky="w", pady=(6, 0))
 
     def _card_passo3(self, contenitore):
         _testa, corpo = self._crea_card(contenitore, 3, "Risposta dell'agente IA e tabella finale", numero=3)
@@ -878,6 +907,7 @@ class App(tk.Tk):
         self.txt_risposta.delete("1.0", "end")
         self._aggiorna_tabella()
         self._aggiorna_pulsanti()
+        self._aggiorna_stato_bundle()
         self._log(f"Lotto azzerato: rimossi {len(eliminati)} file.")
 
     def _in_background(self, azione, dopo, messaggio):
@@ -1010,6 +1040,7 @@ class App(tk.Tk):
         self._aggiorna_tabella()
         self._salva_impostazioni()
         self._log(f"File per l'agente pronto: {risultato['bundle']} ({risultato['incluse']} prove incluse).")
+        self._aggiorna_stato_bundle()
         if risultato.get("proponi_voto"):
             self._log("Il file chiede anche una proposta di voto NON vincolante: "
                       "la ritrovi nella colonna voto_proposto_ia della tabella.")
@@ -1038,9 +1069,15 @@ class App(tk.Tk):
 
     def _dopo_passo3(self, risultato):
         self._salva_impostazioni()
-        self.lbl_esito.configure(
-            text=f"Ultima tabella: {len(risultato['mappa'])} prove - {risultato['esiti']} esiti letti"
-                 f" - {len(risultato['mancanti'])} senza esito.")
+        testo_esito = (f"Ultima tabella: {len(risultato['mappa'])} prove - {risultato['esiti']} esiti letti"
+                       f" - {len(risultato['mancanti'])} senza esito.")
+        avviso = risultato.get("avviso_voto", "")
+        if avviso:
+            testo_esito += " Proposta di voto mancante nella risposta."
+        self.lbl_esito.configure(text=testo_esito)
+        if avviso:
+            self._log(f"Attenzione: {avviso}", errore=True)
+            messagebox.showwarning("Proposta di voto mancante", avviso)
         self._log(f"Prove in mappa: {len(risultato['mappa'])}; righe lette dalla risposta: {risultato['esiti']}.")
         if risultato["sconosciute"]:
             self._log("Attenzione: codici sconosciuti ignorati: " + ", ".join(risultato["sconosciute"]))

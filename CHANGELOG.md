@@ -2,6 +2,16 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.7.1
+
+- Richiesta della proposta di voto resa esplicita nel file per l'IA: "la tabella DEVE avere
+  8 colonne, voto_proposto e motivazione_voto non vanno mai omesse" più una riga di esempio.
+- Avviso automatico se il file per l'IA chiedeva la proposta di voto e la risposta dell'IA
+  non contiene `voto_proposto`/`motivazione_voto` (in GUI e da terminale).
+- GUI: riga di stato del file per l'IA ("pronto: include / SENZA proposta di voto") e
+  promemoria di rigenerarlo quando si cambia la casella "Chiedi all'IA anche una proposta
+  di voto".
+
 ## 0.7.0
 
 - Editor dei testi: avviso se si chiude con modifiche non salvate, titolo con `*` e stato

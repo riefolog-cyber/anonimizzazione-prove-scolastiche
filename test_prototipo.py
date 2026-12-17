@@ -218,6 +218,8 @@ class TestLotto(unittest.TestCase):
         testo_con = con["bundle"].read_text(encoding="utf-8")
         self.assertIn("voto_proposto;motivazione_voto", testo_con)
         self.assertIn("NON vincolante", testo_con)
+        self.assertIn("DEVE avere 8 colonne", testo_con)
+        self.assertIn("Esempio di riga", testo_con)
         self.assertTrue(con["proponi_voto"])
 
     def test_codici_anomali_ignorati(self):
@@ -416,6 +418,22 @@ class TestTrascodifica(unittest.TestCase):
         testo = (esito["cartella"] / "Mario Rossi.txt").read_text(encoding="utf-8")
         self.assertIn("=ATTENZIONE: manca la conclusione.", testo)
         self.assertNotIn("'=ATTENZIONE", testo)
+
+    def test_avviso_voto_mancante(self):
+        lotto.elabora_lotto(self.base / "prove", classe=self.base / "classe.txt",
+                            uscita=self.uscita, conferma_revisione=True,
+                            consegna=self.base / "consegna.txt",
+                            griglia=self.base / "griglia.txt", proponi_voto=True,
+                            log=lambda *_a: None)
+        codice_mario = self.codici["Mario Rossi"]
+        contenuto = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza\n"
+                     f"{codice_mario};nessuno;nessuna;punti;feedback;media\n")
+        risultato = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        self.assertIn("proposta di voto", risultato["avviso_voto"])
+        contenuto_con_voto = contenuto.rstrip("\n") + ";7,5;motivazione valida\n"
+        risultato2 = trascodifica.esegui_trascodifica(self._risposta(contenuto_con_voto),
+                                                      lotto=self.uscita)
+        self.assertEqual(risultato2["avviso_voto"], "")
 
 
 class TestEstrazione(unittest.TestCase):

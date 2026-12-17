@@ -26,6 +26,7 @@ from pathlib import Path
 
 from comuni import (
     CARTELLA_FEEDBACK,
+    FILE_BUNDLE,
     FILE_MAPPA,
     FILE_VALUTAZIONI,
     codice_valido,
@@ -167,12 +168,25 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
     esiti, sconosciute = estrai_esiti(percorso_risposta, codici_validi)
     percorso_uscita = Path(uscita) if uscita else lotto_dir / FILE_VALUTAZIONI
     mancanti = scrivi_tabella(percorso_uscita, mappa, esiti)
+    avviso_voto = ""
+    percorso_bundle = lotto_dir / FILE_BUNDLE
+    if percorso_bundle.exists():
+        try:
+            testo_bundle = percorso_bundle.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            testo_bundle = ""
+        if "voto_proposto;motivazione_voto" in testo_bundle and not any(
+                esito.get("voto_proposto") for esito in esiti.values()):
+            avviso_voto = ("Il file per l'IA chiedeva la proposta di voto, ma la risposta non contiene "
+                           "voto_proposto/motivazione_voto: chiedila di nuovo all'IA includendo le "
+                           "ultime due colonne, oppure compila direttamente voto_docente.")
     return {
         "mappa": mappa,
         "esiti": len(esiti),
         "sconosciute": sconosciute,
         "mancanti": mancanti,
         "uscita": percorso_uscita,
+        "avviso_voto": avviso_voto,
     }
 
 
@@ -256,6 +270,8 @@ def main():
     print(f"Tabella per il docente: {risultato['uscita']}")
     print("Compila solo voto_docente, decisione_docente e note_docente: la valutazione resta tua.")
     print("Il file contiene i nomi degli studenti: non condividerlo.")
+    if risultato.get("avviso_voto"):
+        print(f"Attenzione: {risultato['avviso_voto']}")
     if args.esporta_feedback:
         esito_feedback = esporta_feedback(risultato["uscita"])
         print(f"Schede feedback: {esito_feedback['creati']} file in {esito_feedback['cartella']}")
