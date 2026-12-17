@@ -1,0 +1,7 @@
+# Normalizzazione dei fine riga nel repository
+* text=auto
+*.bat text eol=crlf
+
+# File binari: nessuna conversione
+*.png binary
+*.pdf binary

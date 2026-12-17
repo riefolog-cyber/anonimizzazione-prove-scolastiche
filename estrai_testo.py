@@ -214,7 +214,7 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
     lingua = lingua_ocr or _lingua_ocr()
 
     if ext == ".txt":
-        return RisultatoEstrazione(percorso.read_text(encoding="utf-8", errors="replace"), "testo")
+        return RisultatoEstrazione(percorso.read_text(encoding="utf-8-sig", errors="replace"), "testo")
 
     if ext in ESTENSIONI_IMMAGINE:
         testo, conf = _ocr_immagine(percorso, lingua)

@@ -1,0 +1,50 @@
+# Changelog
+
+Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
+
+## 0.7.0
+
+- Editor dei testi: avviso se si chiude con modifiche non salvate, titolo con `*` e stato
+  "Modifiche non salvate", finestra centrata sopra quella principale.
+- Rotella del mouse: non scorre più la finestra principale quando il puntatore è sopra una
+  finestra di modifica.
+- Lettura dei file `.txt` con BOM UTF-8 tollerato.
+- Igiene del repository: `.gitattributes` per i fine riga, questo changelog, tag di versione.
+
+## 0.6.0
+
+- Estrazione (OCR/PDF) di più prove in parallelo (fino a 2 lavoratori), ordine dei file
+  preservato nel rapporto.
+- Menu File: "Aggiorna elenco (F5)", "Apri cartella feedback"; scorciatoia F5.
+- Rimossa una costante inutilizzata in `trascodifica.py`.
+
+## 0.5.0
+
+- "Svuota lotto" rimuove anche `NON_CONDIVIDERE_schede_feedback/`.
+- Difesa da prompt injection: il testo delle prove è trattato solo come contenuto.
+- Schede feedback: ripristinato l'apostrofo di protezione CSV (`'=`, `'+`, …).
+- Errori di Tesseract/Poppler tradotti in messaggi leggibili.
+- Barra dei menu File/Guida con "Informazioni" (versione e link al repository).
+
+## 0.4.0
+
+- Ordinamento dell'elenco al clic sulle intestazioni (freccia ▲▼).
+- Lavoro in background su coda thread-safe; ricarica dell'ultima risposta all'avvio.
+- Nomi file riservati di Windows gestiti; regex dei nomi compilate una volta per lotto.
+- Versione del progetto mostrata nell'intestazione.
+
+## 0.3.0
+
+- Interfaccia grafica a pulsanti con avvio da `avvia_gui.bat`: revisione con editor
+  integrato, esclusione reversibile, filtro con debounce, svuota lotto, preferenze salvate,
+  barra di stato e registro operazioni.
+
+## 0.2.0
+
+- Flusso a lotti per la classe: codici casuali, mappa identità locale, file unico per
+  l'agente IA, trascodifica della risposta nella tabella del docente, esclusione, test.
+
+## 0.1.0
+
+- Prototipo iniziale: anonimizzazione locale di testo/PDF/immagini con OCR, rapporto di
+  revisione, prompt per l'agente senza voto automatico.

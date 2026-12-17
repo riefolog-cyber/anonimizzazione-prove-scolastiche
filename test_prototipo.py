@@ -428,6 +428,14 @@ class TestEstrazione(unittest.TestCase):
             self.assertFalse(risultato.ocr_usato)
             self.assertEqual(risultato.testo, "Ciao mondo àèì")
 
+    def test_txt_con_bom(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "prova.txt"
+            percorso.write_bytes("Ciao prova".encode("utf-8-sig"))
+            risultato = estrai_testo(percorso)
+            self.assertTrue(risultato.testo.startswith("Ciao prova"))
+            self.assertNotIn("\ufeff", risultato.testo)
+
     def test_formato_non_supportato(self):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "prova.xyz"

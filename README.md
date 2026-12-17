@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.6.0**.
+Versione attuale: **0.7.0** (vedi `CHANGELOG.md`).
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -19,7 +19,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
 - **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file e stato;
   filtro di ricerca con conteggio ("3 di 25 prove") e righe alternate; **clic sulle intestazioni
   ordina** (Codice, Studente, File, Stato; secondo clic: ordine inverso, freccia ▲▼); **doppio
-  clic** apre il testo anonimizzato in un editor integrato (Ctrl+S per salvare); pulsanti
+  clic** apre il testo anonimizzato in un editor integrato (Ctrl+S per salvare; segnala con
+  `*` se si chiude senza salvare); pulsanti
   **Modifica testo**, **Escludi dal lotto / Re includi** (esclusione reversibile, file `.escluso`).
 - **2 - Crea il file da dare all'agente IA**: si abilita solo dopo aver spuntato
   "Ho letto e corretto i testi in revisione/"; crea `DA_CONDIVIDERE_con_agente.md`
@@ -183,7 +184,7 @@ eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
 python -m unittest test_prototipo -v
 ```
 
-30 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
+31 test (durata < 1 secondo): sostituzioni e segnaposto, email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, mappa e bundle,
 esclusione reversibile e rilancio, azzeramento sicuro (cartelle estranee rifiutate, schede
 feedback rimosse), codici anomali ignorati, consegna mancante, schemi nomi precompilati, tre
@@ -192,7 +193,7 @@ nelle prove, formati di risposta dell'IA (CSV, tabella markdown, celle tra virgo
 codici sconosciuti/mancanti), protezione da formule Excel, proposta di voto nel bundle e in
 tabella (normalizzazione e colonne docente vuote), risposta enorme troncata, schede feedback
 per studente (nomi file riservati di Windows e ripristino dell'apostrofo di protezione
-compresi), estrazione TXT, formato non supportato.
+compresi), estrazione TXT (anche con BOM), formato non supportato.
 
 ## Limiti
 

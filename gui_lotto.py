@@ -78,8 +78,8 @@ class EditorTesto(tk.Toplevel):
         super().__init__(genitore)
         self.percorso = Path(percorso)
         self.al_salvataggio = al_salvataggio
-        self.title(titolo or f"Modifica - {self.percorso.name}")
-        self.geometry("860x620")
+        self.titolo_base = titolo or f"Modifica - {self.percorso.name}"
+        self.title(self.titolo_base)
         self.minsize(560, 360)
         self.configure(bg=COLORI["superficie"])
         self.transient(genitore)
@@ -101,29 +101,60 @@ class EditorTesto(tk.Toplevel):
         self.testo.pack(side="left", fill="both", expand=True)
         scorri.pack(side="right", fill="y")
 
+        self._contenuto_iniziale = ""
         if self.percorso.exists():
-            self.testo.insert("1.0", self.percorso.read_text(encoding="utf-8", errors="replace"))
+            self._contenuto_iniziale = self.percorso.read_text(encoding="utf-8", errors="replace")
+            self.testo.insert("1.0", self._contenuto_iniziale)
+        self.testo.edit_modified(False)
+        self.testo.bind("<<Modified>>", self._testo_modificato)
 
         barra = ttk.Frame(self, style="Card.TFrame")
         barra.pack(fill="x", padx=14, pady=(6, 12))
         self.etichetta_stato = ttk.Label(barra, text="", style="Tenue.TLabel")
         self.etichetta_stato.pack(side="left")
-        ttk.Button(barra, text="Chiudi", style="Secondario.TButton", command=self.destroy).pack(side="right")
+        ttk.Button(barra, text="Chiudi", style="Secondario.TButton", command=self._chiudi).pack(side="right")
         ttk.Button(barra, text="Salva (Ctrl+S)", style="Primario.TButton", command=self.salva).pack(side="right", padx=6)
 
         self.bind("<Control-s>", lambda _evento: self.salva())
-        self.bind("<Escape>", lambda _evento: self.destroy())
+        self.bind("<Escape>", lambda _evento: self._chiudi())
+        self.protocol("WM_DELETE_WINDOW", self._chiudi)
+        self._posiziona(genitore)
         self.testo.focus_set()
+
+    def _posiziona(self, genitore):
+        """Centra l'editor sopra la finestra principale."""
+        self.update_idletasks()
+        larghezza, altezza = 860, 620
+        x = genitore.winfo_rootx() + max(0, (genitore.winfo_width() - larghezza) // 2)
+        y = genitore.winfo_rooty() + max(0, (genitore.winfo_height() - altezza) // 2)
+        self.geometry(f"{larghezza}x{altezza}+{max(0, x)}+{max(0, y)}")
+
+    def _testo_modificato(self, _evento=None):
+        if self.testo.edit_modified():
+            self.title("*" + self.titolo_base)
+            self.testo.edit_modified(False)
+            self.etichetta_stato.configure(text="Modifiche non salvate.")
+
+    def _modificato(self):
+        return self.testo.get("1.0", "end-1c") != self._contenuto_iniziale
+
+    def _chiudi(self):
+        if self._modificato() and not messagebox.askyesno(
+                "Modifiche non salvate", "Chiudere senza salvare le modifiche?", parent=self):
+            return
+        self.destroy()
 
     def salva(self):
         contenuto = self.testo.get("1.0", "end-1c")
-        if not contenuto.endswith("\n"):
-            contenuto += "\n"
+        da_scrivere = contenuto if contenuto.endswith("\n") else contenuto + "\n"
         try:
-            scrivi_testo_sicuro(self.percorso, contenuto)
+            scrivi_testo_sicuro(self.percorso, da_scrivere)
         except OSError as errore:
             messagebox.showerror("Salvataggio non riuscito", str(errore), parent=self)
             return
+        self._contenuto_iniziale = contenuto
+        self.testo.edit_modified(False)
+        self.title(self.titolo_base)
         self.etichetta_stato.configure(text="Salvato.")
         if self.al_salvataggio:
             self.al_salvataggio()
@@ -366,7 +397,12 @@ class App(tk.Tk):
 
     def _rotella_mouse(self, evento):
         """Rotella del mouse: scorre il contenuto solo se non entra tutto in finestra."""
-        if evento.widget.winfo_class() in ("Text", "Treeview", "Listbox", "TCombobox"):
+        try:
+            if evento.widget.winfo_class() in ("Text", "Treeview", "Listbox", "TCombobox"):
+                return
+            if evento.widget.winfo_toplevel() is not self:
+                return
+        except tk.TclError:
             return
         regione = self.tela.bbox("all")
         if not regione or regione[3] - regione[1] <= self.tela.winfo_height():
