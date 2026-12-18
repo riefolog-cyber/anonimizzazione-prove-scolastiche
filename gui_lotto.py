@@ -270,6 +270,7 @@ class App(tk.Tk):
         self._log("4) incolla la risposta dell'IA e premi 'Crea la tabella finale'.")
         self._carica_risposta_precedente()
         self._aggiorna_stato_bundle()
+        self._riepiloga_cartella_prove()
 
     # --- impostazioni -----------------------------------------------------
 
@@ -589,6 +590,9 @@ class App(tk.Tk):
         if variabile is self.var_uscita:
             voce.bind("<Return>", lambda _evento: self._uscita_modificata())
             voce.bind("<FocusOut>", lambda _evento: self._uscita_modificata())
+        if variabile is self.var_prove:
+            voce.bind("<Return>", lambda _evento: self._prove_modificata())
+            voce.bind("<FocusOut>", lambda _evento: self._prove_modificata())
         ttk.Button(card, text="Sfoglia...", style="Secondario.TButton",
                    command=lambda: self._scegli_percorso(etichetta, variabile, modo)).grid(
             row=riga, column=2, padx=(8, 0), pady=3)
@@ -604,6 +608,44 @@ class App(tk.Tk):
         self._aggiorna_stato_bundle()
         self._salva_impostazioni()
 
+    def _prove_modificata(self):
+        """Cartella prove digitata a mano: riepiloga i file trovati e salva le preferenze."""
+        self._riepiloga_cartella_prove()
+        self._salva_impostazioni()
+
+    def _riepiloga_cartella_prove(self, avvisa=False):
+        """Dice subito quanti file supportati ci sono nella cartella prove scelta."""
+        testo = self.var_prove.get().strip()
+        if not testo:
+            return
+        percorso = Path(testo)
+        if not percorso.exists():
+            self._log(f"Cartella prove non trovata: {percorso}", errore=True)
+            if avvisa:
+                messagebox.showwarning("Cartella prove", f"Non esiste:\n{percorso}")
+            return
+        prove = lotto.elenco_prove(percorso)
+        if not prove:
+            messaggio = ("Nessuna prova supportata in questa cartella (formati: .txt, .docx, .odt, "
+                         ".pdf, immagini .png/.jpg/.jpeg/.tif/.tiff/.webp/.bmp).")
+            if percorso.is_dir():
+                estensioni = sorted({f.suffix.lower() or "(senza estensione)" for f in percorso.iterdir()
+                                     if f.is_file()})
+                if estensioni:
+                    messaggio += f" File presenti non supportati: {', '.join(estensioni)}."
+                if any(f.is_dir() for f in percorso.iterdir()):
+                    messaggio += " Le sottocartelle non vengono lette."
+            self._log(messaggio, errore=True)
+            if avvisa:
+                messagebox.showwarning("Nessuna prova trovata", messaggio)
+            return
+        estensioni = {}
+        for file in prove:
+            estensioni[file.suffix.lower()] = estensioni.get(file.suffix.lower(), 0) + 1
+        dettaglio = ", ".join(f"{n} {ext}" for ext, n in sorted(estensioni.items()))
+        self._log(f"Cartella prove: {len(prove)} file trovati ({dettaglio}). "
+                  "Premere '1) Anonimizza le prove' per elaborarli.")
+
     def _scegli_percorso(self, etichetta, variabile, modo):
         attuale = Path(variabile.get()) if variabile.get().strip() else BASE
         partenza = attuale if attuale.is_dir() else attuale.parent
@@ -618,6 +660,8 @@ class App(tk.Tk):
             if variabile is self.var_uscita:
                 self._aggiorna_tabella()
                 self._aggiorna_stato_bundle()
+            if variabile is self.var_prove:
+                self._riepiloga_cartella_prove(avvisa=True)
             self._salva_impostazioni()
 
     def _card_percorsi(self, contenitore):

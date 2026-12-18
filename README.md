@@ -1,12 +1,12 @@
 # Prototipo locale di anonimizzazione delle prove — testo, PDF e immagini OCR
 
 Programma Python che gira **solo sul computer**, senza rete. Prende le prove di una classe
-(`.txt`, PDF con testo, PDF scansionati, immagini `.png/.jpg/.tif/.webp/.bmp` con OCR locale),
+(`.txt`, `.docx`, `.odt`, PDF con testo, PDF scansionati, immagini `.png/.jpg/.tif/.webp/.bmp` con OCR locale),
 le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'agente IA**
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.18.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.19.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -17,6 +17,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   un clic collega consegna, griglia e istruzioni di un profilo. Sotto: prove, `classe.txt`,
   cartella di uscita, consegna, griglia, **istruzioni per l'IA** (opzionale), termini extra —
   con "Sfoglia…", pulsanti "Modifica…" (editor integrato) e "Ripristina percorsi demo".
+  Scegliendo la cartella prove il registro dice subito **quanti file supportati** contiene
+  (`.txt`, `.docx`, `.odt`, `.pdf`, immagini) o perché non ne trova.
   I percorsi scelti (e il profilo selezionato) vengono **ricordati** (`impostazioni_gui.json`).
 - **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file e stato;
   filtro di ricerca con conteggio ("3 di 25 prove") e righe alternate; **clic sulle intestazioni
@@ -241,13 +243,13 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 46 test di logica
-python -m unittest test_gui -v          # 3 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 50 test di logica
+python -m unittest test_gui -v          # 4 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-46 test di logica (durata < 1 secondo) + 3 test GUI (saltati se non c'è un desktop):
+50 test di logica (durata < 1 secondo) + 4 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -265,11 +267,13 @@ riga fissa, filtro, escape XML, tabella vuota), ricalcolo che conserva voti/deci
 personalizzati, crea il backup e ruota i backup più vecchi, risposta enorme troncata,
 schede feedback per studente (nomi file riservati di Windows e
 ripristino dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto
-di voto, estrazione TXT (anche con BOM), versioni degli strumenti per la diagnostica,
+di voto, estrazione TXT (anche con BOM), DOCX e ODT (anche file non valido), docx nel lotto,
+versioni degli strumenti per la diagnostica,
 formato non supportato.
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
-bundle → tabella CSV/XLSX → schede feedback → svuota lotto), profilo/preferenze e diagnostica.
+bundle → tabella CSV/XLSX → schede feedback → svuota lotto), profilo/preferenze, diagnostica
+e riepilogo della cartella prove.
 
 ## Limiti
 

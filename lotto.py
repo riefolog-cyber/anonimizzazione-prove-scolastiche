@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Uso a lotti per una classe: anonimizza piu' prove e prepara un unico file per l'agente IA.
 
-- Accetta un file singolo o una cartella di prove (.txt, .pdf, immagini con OCR locale).
+- Accetta un file singolo o una cartella di prove (.txt, .docx, .odt, .pdf, immagini con OCR locale).
 - Per ogni prova genera un codice casuale (es. K7QM2) e scrive il testo anonimizzato
   in revisione/<codice>.txt: e' il file che il docente legge e puo' correggere a mano.
 - La corrispondenza codice -> studente resta solo in locale, in
@@ -41,9 +41,9 @@ from comuni import (
     scrivi_testo_sicuro,
     senza_accenti,
 )
-from estrai_testo import ESTENSIONI_IMMAGINE, estrai_testo
+from estrai_testo import ESTENSIONI_DOCUMENTO, ESTENSIONI_IMMAGINE, estrai_testo
 
-ESTENSIONI_SUPPORTATE = {".txt", ".pdf"} | ESTENSIONI_IMMAGINE
+ESTENSIONI_SUPPORTATE = {".txt", ".pdf"} | ESTENSIONI_IMMAGINE | ESTENSIONI_DOCUMENTO
 
 # Senza I, O, 0, 1: il codice si legge e si ricopia senza errori.
 ALFABETO_CODICE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -419,7 +419,10 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
     """
     prove = elenco_prove(prova)
     if not prove:
-        raise RuntimeError("Nessuna prova trovata: controlla la cartella indicata.")
+        raise RuntimeError(
+            "Nessuna prova trovata: controlla la cartella indicata "
+            "(formati: .txt, .docx, .odt, .pdf, immagini .png/.jpg/.jpeg/.tif/.tiff/.webp/.bmp; "
+            "le sottocartelle non vengono lette).")
 
     nomi = carica_classe(classe)
     if not nomi:

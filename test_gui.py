@@ -155,6 +155,26 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_riepilogo_cartella_prove(self):
+        solo_altri = self.tmp / "solo_non_supportati"
+        solo_altri.mkdir()
+        (solo_altri / "tabella.xlsx").write_text("x", encoding="utf-8")
+        (solo_altri / "sottocartella").mkdir()
+        app = self._nuova_app()
+        try:
+            app.var_prove.set(str(solo_altri))
+            app._riepiloga_cartella_prove(avvisa=False)
+            registro = app.txt_log.get("1.0", "end-1c")
+            self.assertIn("Nessuna prova supportata", registro)
+            self.assertIn(".xlsx", registro)
+            self.assertIn("sottocartelle", registro)
+            app.var_prove.set(str(self.tmp / "prove"))
+            app._riepiloga_cartella_prove(avvisa=False)
+            registro = app.txt_log.get("1.0", "end-1c")
+            self.assertIn("2 file trovati (2 .txt)", registro)
+        finally:
+            app.destroy()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

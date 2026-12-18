@@ -2,6 +2,18 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.19.0
+
+- **Supporto `.docx` e `.odt`**: i documenti Word/OpenDocument entrano nel lotto come i `.txt`
+  (estrazione solo con zip + XML, nessuna libreria esterna; file rotti segnalati nel rapporto
+  come errore di estrazione).
+- **Riepilogo immediato della cartella prove**: appena scegli (o digiti) la cartella, il
+  registro dice quanti file supportati ci sono e di quali tipi; se non ne trova, elenca le
+  estensioni presenti e ricorda che le sottocartelle non vengono lette. Riepilogo anche
+  all'avvio; messaggi d'errore con l'elenco completo dei formati.
+- Test: +4 di logica (docx, odt, docx non valido, docx nel lotto) e +1 GUI (riepilogo
+  cartella). Totale 50 logica + 4 GUI (54).
+
 ## 0.18.0
 
 - Excel: il filtro automatico viene scritto solo se c'è almeno una riga dato (un file con il

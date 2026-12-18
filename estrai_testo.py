@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Estrazione locale del testo da TXT, PDF e immagini.
+"""Estrazione locale del testo da TXT, DOCX, ODT, PDF e immagini.
 
+- DOCX/ODT: solo zip + XML interno (nessuna libreria esterna).
 - PDF con testo incorporato: usa `pdftotext` (Poppler), se disponibile.
 - PDF scansionati e immagini: renderizza/prepara le pagine in locale e usa
   Tesseract OCR. Nessuna chiamata di rete.
@@ -20,12 +21,15 @@ import os
 import shutil
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
 
 ESTENSIONI_IMMAGINE = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"}
+ESTENSIONI_DOCUMENTO = {".docx", ".odt"}
 SOGLIA_CONFIDENZA_BASSA = 70
 MAX_OCR_PARALLELI = 4
 TIMEOUT_COMANDO = 300  # secondi per pagina/comando: evita blocchi se un tool si impianta
@@ -204,6 +208,38 @@ def _ocr_immagine(percorso: Path, lingua: str) -> tuple[str, float | None]:
     return testo, media
 
 
+def _testo_docx(percorso: Path) -> str:
+    """Testo di un documento Word .docx (solo zip + XML, senza librerie esterne)."""
+    try:
+        with zipfile.ZipFile(percorso) as archivio:
+            contenuto = archivio.read("word/document.xml")
+        radice = ET.fromstring(contenuto)
+    except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError) as errore:
+        raise RuntimeError(f"DOCX non leggibile ({percorso.name}): {errore}") from errore
+    spazio = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    righe = []
+    for paragrafo in radice.iter(f"{spazio}p"):
+        pezzi = [nodo.text or "" for nodo in paragrafo.iter(f"{spazio}t")]
+        righe.append("".join(pezzi))
+    return "\n".join(righe).strip()
+
+
+def _testo_odt(percorso: Path) -> str:
+    """Testo di un documento OpenDocument .odt (solo zip + XML)."""
+    try:
+        with zipfile.ZipFile(percorso) as archivio:
+            contenuto = archivio.read("content.xml")
+        radice = ET.fromstring(contenuto)
+    except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError) as errore:
+        raise RuntimeError(f"ODT non leggibile ({percorso.name}): {errore}") from errore
+    righe = []
+    for nodo in radice.iter():
+        locale = nodo.tag.rsplit("}", 1)[-1]
+        if locale in ("p", "h"):
+            righe.append("".join(nodo.itertext()))
+    return "\n".join(righe).strip()
+
+
 def _testo_pdf_incorporato(percorso: Path) -> str:
     if not _ha("pdftotext"):
         return ""
@@ -235,6 +271,12 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
     if ext == ".txt":
         return RisultatoEstrazione(percorso.read_text(encoding="utf-8-sig", errors="replace"), "testo")
 
+    if ext == ".docx":
+        return RisultatoEstrazione(_testo_docx(percorso), "DOCX")
+
+    if ext == ".odt":
+        return RisultatoEstrazione(_testo_odt(percorso), "ODT")
+
     if ext in ESTENSIONI_IMMAGINE:
         testo, conf = _ocr_immagine(percorso, lingua)
         return RisultatoEstrazione(testo, "immagine OCR", 1, True, conf, _avviso_confidenza(conf))
@@ -265,4 +307,4 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
             return RisultatoEstrazione("\n".join(testi).strip(), "PDF scansionato OCR",
                                        len(immagini), True, media, avvisi)
 
-    raise ValueError(f"Formato non supportato: {ext}. Usa .txt, .pdf, .png, .jpg, .jpeg, .tif, .tiff, .webp o .bmp.")
+    raise ValueError(f"Formato non supportato: {ext}. Usa .txt, .docx, .odt, .pdf, .png, .jpg, .jpeg, .tif, .tiff, .webp o .bmp.")

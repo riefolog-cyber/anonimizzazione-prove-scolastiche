@@ -374,6 +374,24 @@ class TestLotto(unittest.TestCase):
         self.assertNotIn("Niccolo", revisione)
         self.assertNotIn("Verdi", revisione)
 
+    def test_prova_docx_nel_lotto(self):
+        percorso = self.base / "prove" / "d.docx"
+        xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+               '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+               '<w:body><w:p><w:r><w:t>Nome: Mario Rossi</w:t></w:r></w:p>'
+               '<w:p><w:r><w:t>Tema: prova in Word</w:t></w:r></w:p></w:body></w:document>')
+        with zipfile.ZipFile(percorso, "w") as pacchetto:
+            pacchetto.writestr("word/document.xml", xml)
+        risultato = self._elabora()
+        self.assertEqual(risultato["verificati"], 3)
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        self.assertEqual(mappa["d.docx"]["studente"], "Mario Rossi")
+        revisione = (self.uscita / "revisione" / f"{mappa['d.docx']['codice']}.txt").read_text(
+            encoding="utf-8")
+        self.assertNotIn("Mario", revisione)
+        self.assertNotIn("Rossi", revisione)
+        self.assertIn("prova in Word", revisione)
+
     def test_schemi_nomi_precompilati(self):
         schemi = lotto.compila_schemi_nomi(["Mario Rossi"])
         studente, nota = lotto.abbina_studente("Ciao MARIO   Rossi!", ["Mario Rossi"], schemi)
@@ -663,6 +681,43 @@ class TestEstrazione(unittest.TestCase):
             risultato = estrai_testo(percorso)
             self.assertTrue(risultato.testo.startswith("Ciao prova"))
             self.assertNotIn("\ufeff", risultato.testo)
+
+    def test_docx(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "prova.docx"
+            xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+                   '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                   '<w:body><w:p><w:r><w:t>Nome: Mario Rossi</w:t></w:r></w:p>'
+                   '<w:p><w:r><w:t>Tema di prova</w:t></w:r></w:p></w:body></w:document>')
+            with zipfile.ZipFile(percorso, "w") as pacchetto:
+                pacchetto.writestr("word/document.xml", xml)
+            risultato = estrai_testo(percorso)
+            self.assertEqual(risultato.tipo, "DOCX")
+            self.assertIn("Mario Rossi", risultato.testo)
+            self.assertIn("Tema di prova", risultato.testo)
+
+    def test_odt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "prova.odt"
+            xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+                   '<office:document-content '
+                   'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+                   'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+                   '<office:body><office:text><text:p>Nome: Giulia Bianchi</text:p>'
+                   '<text:p>Testo di prova</text:p></office:text></office:body>'
+                   '</office:document-content>')
+            with zipfile.ZipFile(percorso, "w") as pacchetto:
+                pacchetto.writestr("content.xml", xml)
+            risultato = estrai_testo(percorso)
+            self.assertEqual(risultato.tipo, "ODT")
+            self.assertIn("Giulia Bianchi", risultato.testo)
+
+    def test_docx_non_valido(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "rotto.docx"
+            percorso.write_text("non e' uno zip", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                estrai_testo(percorso)
 
     def test_versioni_strumenti(self):
         from estrai_testo import strumenti_disponibili, versioni_strumenti
