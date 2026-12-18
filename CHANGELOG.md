@@ -2,6 +2,14 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.18.0
+
+- Excel: il filtro automatico viene scritto solo se c'è almeno una riga dato (un file con il
+  solo header resta valido per Excel/LibreOffice).
+- Test di robustezza: escape XML nel foglio (`& < >`), tutti gli XML interni del `.xlsx`
+  verificati come ben formati, tabella vuota senza filtro, test diretto di `senza_accenti`.
+  Totale: 46 test di logica + 3 GUI (49).
+
 ## 0.17.0
 
 - **Tolleranza agli accenti persi dall'OCR**:

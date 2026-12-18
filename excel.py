@@ -111,6 +111,7 @@ def scrivi_xlsx(percorso, campi, righe, larghezze=None, nome_foglio="Valutazioni
                                    altezza=_altezza_riga(valori, elenco_larghezze)))
     ultima_riga = len(righe) + 1
     area = f"A1:{_lettera_colonna(len(campi))}{ultima_riga}"
+    filtro = f'<autoFilter ref="{area}"/>' if righe else ""
     foglio = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -121,7 +122,7 @@ def scrivi_xlsx(percorso, campi, righe, larghezze=None, nome_foglio="Valutazioni
         '<sheetFormatPr defaultRowHeight="15"/>'
         f'<cols>{colonne_xml}</cols>'
         f'<sheetData>{"".join(righe_xml)}</sheetData>'
-        f'<autoFilter ref="{area}"/>'
+        f'{filtro}'
         '</worksheet>'
     )
     foglio_nome = escape(nome_foglio)

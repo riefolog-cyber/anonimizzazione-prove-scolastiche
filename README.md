@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.17.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.18.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -241,13 +241,13 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 43 test di logica
+python -m unittest test_prototipo -v    # 46 test di logica
 python -m unittest test_gui -v          # 3 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-43 test di logica (durata < 1 secondo) + 3 test GUI (saltati se non c'è un desktop):
+46 test di logica (durata < 1 secondo) + 3 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -261,7 +261,7 @@ dell'IA (CSV, tabella markdown, celle tra virgolette, codici sconosciuti/mancant
 protezione da formule Excel, proposta di voto nel bundle (istruzione a 8 colonne, esempio,
 assenza del divieto) e in tabella (normalizzazione e colonne docente vuote), avviso quando
 l'IA omette la proposta di voto, struttura del file `.xlsx` (testo a capo, larghezze, prima
-riga fissa, filtro), ricalcolo che conserva voti/decisione/note del docente e feedback
+riga fissa, filtro, escape XML, tabella vuota), ricalcolo che conserva voti/decisione/note del docente e feedback
 personalizzati, crea il backup e ruota i backup più vecchi, risposta enorme troncata,
 schede feedback per studente (nomi file riservati di Windows e
 ripristino dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto

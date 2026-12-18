@@ -12,10 +12,12 @@ import os
 import shutil
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
 import comuni
+import excel
 import lotto
 import profili
 import trascodifica
@@ -127,6 +129,11 @@ class TestComuni(unittest.TestCase):
         self.assertFalse(comuni.codice_valido(""))
         self.assertFalse(comuni.codice_valido(None))
 
+    def test_senza_accenti(self):
+        self.assertEqual(comuni.senza_accenti("Niccolò Verdi"), "Niccolo Verdi")
+        self.assertEqual(comuni.senza_accenti("perché è così"), "perche e cosi")
+        self.assertEqual(comuni.senza_accenti(None), "")
+
 
 class TestProfili(unittest.TestCase):
     def test_nome_profilo_sicuro(self):
@@ -152,6 +159,33 @@ class TestProfili(unittest.TestCase):
             with self.assertRaises(ValueError):
                 profili.percorsi_profilo(tmp, "../x")
             self.assertEqual(profili.elenco_profili(Path(tmp) / "vuota"), [])
+
+
+class TestExcel(unittest.TestCase):
+    def test_xlsx_escape_e_struttura(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "tabella.xlsx"
+            excel.scrivi_xlsx(percorso, ["nome", "nota"],
+                              [{"nome": "A & B < C > D", "nota": '"virgolette" è'}])
+            with zipfile.ZipFile(percorso) as pacchetto:
+                self.assertIsNone(pacchetto.testzip())
+                foglio = pacchetto.read("xl/worksheets/sheet1.xml").decode("utf-8")
+                self.assertIn("A &amp; B &lt; C &gt; D", foglio)
+                self.assertIn('"virgolette" è', foglio)
+                self.assertIn("<autoFilter", foglio)
+                for nome in pacchetto.namelist():
+                    if nome.endswith((".xml", ".rels")):
+                        ET.fromstring(pacchetto.read(nome))
+
+    def test_xlsx_vuoto_senza_filtro(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "vuota.xlsx"
+            excel.scrivi_xlsx(percorso, ["a", "b"], [])
+            with zipfile.ZipFile(percorso) as pacchetto:
+                self.assertIsNone(pacchetto.testzip())
+                foglio = pacchetto.read("xl/worksheets/sheet1.xml").decode("utf-8")
+                self.assertNotIn("<autoFilter", foglio)
+                self.assertIn('dimension ref="A1:B1"', foglio)
 
 
 class TestLotto(unittest.TestCase):
