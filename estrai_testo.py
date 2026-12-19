@@ -33,6 +33,8 @@ ESTENSIONI_DOCUMENTO = {".docx", ".odt"}
 SOGLIA_CONFIDENZA_BASSA = 70
 MAX_OCR_PARALLELI = 4
 TIMEOUT_COMANDO = 300  # secondi per pagina/comando: evita blocchi se un tool si impianta
+MAX_TESTO_FILE = 20_000_000  # 20 MB per i .txt: limite di sicurezza su file enormi
+MAX_PIXEL_IMMAGINE = 80_000_000  # limite di sicurezza contro immagini enormi (bomba di decompressione)
 _percorsi_aggiunti = False
 
 
@@ -121,7 +123,7 @@ def _esegui(comando: list[str]) -> subprocess.CompletedProcess:
     """
     try:
         risultato = subprocess.run(comando, check=True, capture_output=True,
-                                   timeout=TIMEOUT_COMANDO)
+                                   stdin=subprocess.DEVNULL, timeout=TIMEOUT_COMANDO)
     except subprocess.TimeoutExpired as errore:
         raise RuntimeError(
             f"{comando[0]} non ha risposto entro {TIMEOUT_COMANDO} secondi: "
@@ -164,6 +166,10 @@ def _prepara_immagine(sorgente: Path, destinazione: Path) -> None:
         shutil.copyfile(sorgente, destinazione)
         return
     with Image.open(sorgente) as img:
+        if img.width * img.height > MAX_PIXEL_IMMAGINE:
+            raise RuntimeError(
+                f"Immagine troppo grande ({img.width}x{img.height} pixel, "
+                f"limite {MAX_PIXEL_IMMAGINE}): ridimensionala e riprova.")
         img = ImageOps.exif_transpose(img).convert("L")
         # Tesseract lavora meglio intorno ai 300 dpi: ingrandisci le immagini piccole.
         if max(img.size) < 2000:
@@ -208,13 +214,35 @@ def _ocr_immagine(percorso: Path, lingua: str) -> tuple[str, float | None]:
     return testo, media
 
 
+MAX_XML_DOCUMENTO = 20_000_000  # 20 MB: limite di sicurezza per gli XML interni di docx/odt
+
+
+def _leggi_xml(archivio: zipfile.ZipFile, nome: str, etichetta: str) -> bytes:
+    """Legge un XML interno dello zip con un limite di dimensione (difesa da archivi anomali)."""
+    try:
+        info = archivio.getinfo(nome)
+    except KeyError as errore:
+        raise RuntimeError(f"{etichetta}: manca {nome} nell'archivio") from errore
+    if info.file_size > MAX_XML_DOCUMENTO:
+        raise RuntimeError(
+            f"{etichetta}: {nome} troppo grande ({info.file_size} byte, limite {MAX_XML_DOCUMENTO})")
+    # Lettura limitata: anche se l'intestazione zip mente sulla dimensione, non si
+    # decomprime oltre il limite (difesa da archivi bomba).
+    with archivio.open(nome) as file:
+        contenuto = file.read(MAX_XML_DOCUMENTO + 1)
+    if len(contenuto) > MAX_XML_DOCUMENTO:
+        raise RuntimeError(
+            f"{etichetta}: {nome} troppo grande (limite {MAX_XML_DOCUMENTO})")
+    return contenuto
+
+
 def _testo_docx(percorso: Path) -> str:
     """Testo di un documento Word .docx (solo zip + XML, senza librerie esterne)."""
     try:
         with zipfile.ZipFile(percorso) as archivio:
-            contenuto = archivio.read("word/document.xml")
+            contenuto = _leggi_xml(archivio, "word/document.xml", f"DOCX {percorso.name}")
         radice = ET.fromstring(contenuto)
-    except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError) as errore:
+    except (zipfile.BadZipFile, ET.ParseError, OSError) as errore:
         raise RuntimeError(f"DOCX non leggibile ({percorso.name}): {errore}") from errore
     spazio = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     righe = []
@@ -228,9 +256,9 @@ def _testo_odt(percorso: Path) -> str:
     """Testo di un documento OpenDocument .odt (solo zip + XML)."""
     try:
         with zipfile.ZipFile(percorso) as archivio:
-            contenuto = archivio.read("content.xml")
+            contenuto = _leggi_xml(archivio, "content.xml", f"ODT {percorso.name}")
         radice = ET.fromstring(contenuto)
-    except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError) as errore:
+    except (zipfile.BadZipFile, ET.ParseError, OSError) as errore:
         raise RuntimeError(f"ODT non leggibile ({percorso.name}): {errore}") from errore
     righe = []
     for nodo in radice.iter():
@@ -269,6 +297,14 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
     lingua = lingua_ocr or _lingua_ocr()
 
     if ext == ".txt":
+        try:
+            dimensione = percorso.stat().st_size
+        except OSError as errore:
+            raise RuntimeError(f"File non leggibile ({percorso}): {errore}") from errore
+        if dimensione > MAX_TESTO_FILE:
+            raise RuntimeError(
+                f"File di testo troppo grande ({dimensione} byte, limite {MAX_TESTO_FILE}): "
+                f"{percorso.name}")
         return RisultatoEstrazione(percorso.read_text(encoding="utf-8-sig", errors="replace"), "testo")
 
     if ext == ".docx":

@@ -3,13 +3,16 @@
 1. **Avvia**: doppio clic su `avvia_gui.bat`.
 2. **Prepara** (una volta): metti le prove in una cartella (`.txt`, `.docx`, `.odt`, `.pdf`,
    immagini; le sottocartelle non vengono lette) e crea `classe.txt` (un nome e cognome per
-   riga). Per criteri già pronti scegli un **Profilo di valutazione** in alto e premi
-   **Carica** (es. "Tema argomentativo").
-3. **1) Anonimizza le prove** → controlla i testi in `revisione/` (doppio clic sulla riga) e
-   correggi ciò che serve; per escludere una prova premi **Escludi dal lotto**. Se compare
+   riga; puoi aprirlo con **Modifica…** accanto al percorso). Per criteri già pronti scegli un
+   **Profilo di valutazione** in alto e premi **Carica** (es. "Tema argomentativo").
+3. **1) Anonimizza le prove** → controlla i testi in `revisione/` (doppio clic sulla riga:
+   **Ctrl+F** cerca, **Ctrl+S** salva; in basso vedi parole e caratteri e i pulsanti
+   Salva/Chiudi, sempre visibili) e correggi ciò che serve. Se riapri lo stesso file, torna
+   la finestra già aperta. Per escludere una prova premi **Escludi dal lotto**. Se compare
    `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
 4. **2) Crea il file per l'agente IA** (spunta la conferma; la casella "proposta di voto" è
-   facoltativa) → usa **Anteprima** / **Copia per la chat** e incollalo in una chat IA.
+   facoltativa) → usa **Anteprima** (barra in basso con Copia testo/Chiudi sempre visibile)
+   / **Copia per la chat** e incollalo in una chat IA.
    Se mancano consegna o griglia il programma chiede conferma (feedback generico).
 5. **3) Crea la tabella finale**: incolla la risposta dell'IA, premi il pulsante e apri
    l'`.xlsx`. Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è

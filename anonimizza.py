@@ -9,7 +9,8 @@ Prototipo locale di anonimizzazione di una prova (testo, PDF e immagini con OCR 
   ricontrollare a mano: l'anonimizzazione automatica puo' sbagliare.
 - Genera il prompt per l'agente IA solo se il docente conferma
   esplicitamente di aver revisionato il testo anonimizzato
-  (opzione --conferma-revisione). Il prompt chiede feedback, non il voto.
+  (opzione --conferma-revisione). Il prompt chiede feedback e, al piu', una
+  proposta di voto NON vincolante: il voto finale resta del docente.
 
 Uso:
   python3 anonimizza.py prova.txt --elenco elenco_locale.txt --uscita uscita/
@@ -22,7 +23,7 @@ import re
 import sys
 from pathlib import Path
 
-from comuni import scrivi_testo_sicuro, senza_accenti
+from comuni import controlla_dimensione_file, scrivi_testo_sicuro, senza_accenti
 from estrai_testo import estrai_testo
 
 PATTERN = [
@@ -47,8 +48,13 @@ SPIE_PERSONALI = [
 def carica_elenco(percorso):
     if not percorso:
         return []
+    controlla_dimensione_file(percorso, "elenco termini")
+    try:
+        contenuto = Path(percorso).read_text(encoding="utf-8-sig")
+    except OSError as errore:
+        raise RuntimeError(f"File elenco termini non leggibile ({percorso}): {errore}") from errore
     termini = []
-    for riga in Path(percorso).read_text(encoding="utf-8-sig").splitlines():
+    for riga in contenuto.splitlines():
         riga = riga.strip()
         if riga and not riga.startswith("#"):
             termini.append(riga)
@@ -56,15 +62,33 @@ def carica_elenco(percorso):
     return sorted(termini, key=len, reverse=True)
 
 
-def anonimizza(testo, termini):
+def compila_termini(termini):
+    """Compila una sola volta l'espressione regolare dei termini (con varianti senza accenti).
+
+    I termini piu' lunghi vengono prima: "Mario Rossi" prima di "Mario". Si aggiungono
+    anche le varianti senza accenti: se l'OCR legge "Niccolo", "Niccolò" viene tolto.
+    """
+    if not termini:
+        return None
+    tutte = set(termini)
+    for termine in termini:
+        variante = senza_accenti(termine)
+        if variante:
+            tutte.add(variante)
+    uniti = "|".join(re.escape(t) for t in sorted(tutte, key=len, reverse=True))
+    return re.compile(r"\b(?:" + uniti + r")\b", re.I)
+
+
+def anonimizza(testo, termini, schema=None):
     conteggi = {}
-    mappa = {}  # termine originale -> segnaposto; resta solo in locale
+    mappa = {}  # (categoria, originale) -> segnaposto; resta solo in locale
+    contatori = {}  # quanti segnaposto gia' assegnati per categoria
 
     def segnaposto(categoria, originale):
         chiave = (categoria, originale.lower())
         if chiave not in mappa:
-            n = sum(1 for c, _ in mappa if c == categoria) + 1
-            mappa[chiave] = f"[{categoria}_{n}]"
+            contatori[categoria] = contatori.get(categoria, 0) + 1
+            mappa[chiave] = f"[{categoria}_{contatori[categoria]}]"
         conteggi[categoria] = conteggi.get(categoria, 0) + 1
         return mappa[chiave]
 
@@ -75,19 +99,13 @@ def anonimizza(testo, termini):
 
     if termini:
         # Un'unica espressione regolare con i termini piu' lunghi prima: una sola
-        # scansione del testo invece di una per ogni termine. Vengono aggiunte anche le
-        # varianti senza accenti: se l'OCR legge "Niccolo", "Niccolò" viene comunque tolto.
-        tutte = set(termini)
-        for termine in termini:
-            variante = senza_accenti(termine)
-            if variante:
-                tutte.add(variante)
-        uniti = "|".join(re.escape(t) for t in sorted(tutte, key=len, reverse=True))
-        testo = re.sub(
-            r"\b(?:" + uniti + r")\b",
+        # scansione del testo invece di una per ogni termine. Lo schema puo' essere
+        # precompilato una volta e riusato su tutte le prove del lotto.
+        if schema is None:
+            schema = compila_termini(termini)
+        testo = schema.sub(
             lambda m: segnaposto("TERMINE_ELENCO", m.group(0)),
             testo,
-            flags=re.I,
         )
 
     return testo, conteggi, mappa
@@ -103,12 +121,21 @@ def righe_da_ricontrollare(testo_anonimizzato):
     return trovate
 
 
+def _leggi_contesto(percorso, predefinito, etichetta):
+    """Legge un file di contesto opzionale (consegna, griglia) con errore chiaro."""
+    if not percorso:
+        return predefinito
+    controlla_dimensione_file(percorso, etichetta)
+    try:
+        return Path(percorso).read_text(encoding="utf-8-sig", errors="replace").strip() or predefinito
+    except OSError as errore:
+        raise RuntimeError(f"File {etichetta} non leggibile ({percorso}): {errore}") from errore
+
+
 def genera_prompt(uscita, anonimizzato, percorso_consegna, percorso_griglia):
     """Scrive prompt_agente.txt a partire dal testo anonimizzato (idealmente gia' revisionato)."""
-    consegna = (Path(percorso_consegna).read_text(encoding="utf-8-sig", errors="replace").strip()
-                if percorso_consegna else "(consegna non fornita)")
-    griglia = (Path(percorso_griglia).read_text(encoding="utf-8-sig", errors="replace").strip()
-               if percorso_griglia else "(griglia non fornita)")
+    consegna = _leggi_contesto(percorso_consegna, "(consegna non fornita)", "consegna")
+    griglia = _leggi_contesto(percorso_griglia, "(griglia non fornita)", "griglia")
     prompt = f"""Sei un assistente del docente. Analizza la prova anonimizzata qui sotto
 rispetto alla consegna e alla griglia.
 
@@ -131,19 +158,7 @@ PROVA ANONIMIZZATA
     print(f"Prompt agente: {uscita / 'prompt_agente.txt'}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Anonimizzazione locale di una prova: testo, PDF o immagine con OCR locale.")
-    parser.add_argument("prova", help="prova .txt, .pdf o immagine (.png/.jpg/.tif/.webp)")
-    parser.add_argument("--lingua-ocr", help="lingue Tesseract, es. ita+eng (default: automatico)")
-    parser.add_argument("--elenco", help="file con un termine da rimuovere per riga (nomi, scuola, ...)")
-    parser.add_argument("--uscita", default="uscita", help="cartella di uscita (default: uscita)")
-    parser.add_argument("--consegna", help="file .txt con la consegna, per il prompt agente")
-    parser.add_argument("--griglia", help="file .txt con la griglia, per il prompt agente")
-    parser.add_argument("--conferma-revisione", action="store_true",
-                        help="dichiara di aver letto e revisionato il testo anonimizzato; "
-                             "solo con questa opzione viene generato il prompt per l'agente")
-    args = parser.parse_args()
-
+def _esegui(args):
     uscita = Path(args.uscita)
     file_anonimizzato = uscita / "prova_anonimizzata.txt"
 
@@ -151,7 +166,8 @@ def main():
     # --conferma-revisione si usa quel file: rigenerarlo cancellerebbe le correzioni.
     if args.conferma_revisione and file_anonimizzato.exists():
         print(f"Uso il testo anonimizzato gia' revisionato: {file_anonimizzato}")
-        genera_prompt(uscita, file_anonimizzato.read_text(encoding="utf-8"), args.consegna, args.griglia)
+        genera_prompt(uscita, file_anonimizzato.read_text(encoding="utf-8-sig", errors="replace"),
+                      args.consegna, args.griglia)
         return 0
 
     estrazione = estrai_testo(args.prova, lingua_ocr=args.lingua_ocr)
@@ -215,6 +231,25 @@ def main():
 
     genera_prompt(uscita, anonimizzato, args.consegna, args.griglia)
     return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Anonimizzazione locale di una prova: testo, PDF o immagine con OCR locale.")
+    parser.add_argument("prova", help="prova .txt, .pdf o immagine (.png/.jpg/.tif/.webp)")
+    parser.add_argument("--lingua-ocr", help="lingue Tesseract, es. ita+eng (default: automatico)")
+    parser.add_argument("--elenco", help="file con un termine da rimuovere per riga (nomi, scuola, ...)")
+    parser.add_argument("--uscita", default="uscita", help="cartella di uscita (default: uscita)")
+    parser.add_argument("--consegna", help="file .txt con la consegna, per il prompt agente")
+    parser.add_argument("--griglia", help="file .txt con la griglia, per il prompt agente")
+    parser.add_argument("--conferma-revisione", action="store_true",
+                        help="dichiara di aver letto e revisionato il testo anonimizzato; "
+                             "solo con questa opzione viene generato il prompt per l'agente")
+    args = parser.parse_args()
+    try:
+        return _esegui(args)
+    except (RuntimeError, OSError, ValueError) as errore:
+        print(f"Errore: {errore}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

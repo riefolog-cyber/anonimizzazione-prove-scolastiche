@@ -121,7 +121,9 @@ def _celle(riga):
 def estrai_esiti(percorso, codici_validi):
     """Righe della risposta dell'agente, indicizzate per codice."""
     esiti, sconosciute = {}, []
-    dati = percorso.read_bytes()[:MAX_DIMENSIONE_RISPOSTA]
+    # Lettura limitata: un file enorme non viene caricato per intero in memoria.
+    with percorso.open("rb") as file:
+        dati = file.read(MAX_DIMENSIONE_RISPOSTA)
     testo_risposta = dati.decode("utf-8-sig", errors="replace")
     for riga in testo_risposta.splitlines():
         celle = _celle(riga)
@@ -183,16 +185,11 @@ def _righe_tabella(mappa, esiti, precedenti=None):
     return righe, mancanti
 
 
-def scrivi_tabella(percorso, mappa, esiti, precedenti=None):
+def _scrivi_tabelle(percorso_csv, percorso_xlsx, mappa, esiti, precedenti=None):
+    """Scrive CSV e XLSX dalle stesse righe (un solo calcolo della tabella)."""
     righe, mancanti = _righe_tabella(mappa, esiti, precedenti)
-    scrivi_righe_csv(percorso, CAMPI_TABELLA, righe)
-    return mancanti
-
-
-def scrivi_tabella_xlsx(percorso, mappa, esiti, precedenti=None):
-    """Versione Excel leggibile: larghezze colonne, testo a capo, prima riga fissa."""
-    righe, mancanti = _righe_tabella(mappa, esiti, precedenti)
-    scrivi_xlsx(percorso, CAMPI_TABELLA, righe, LARGHEZZE_COLONNE, nome_foglio="Valutazioni")
+    scrivi_righe_csv(percorso_csv, CAMPI_TABELLA, righe)
+    scrivi_xlsx(percorso_xlsx, CAMPI_TABELLA, righe, LARGHEZZE_COLONNE, nome_foglio="Valutazioni")
     return mancanti
 
 
@@ -204,8 +201,15 @@ def _pota_backup(cartella, massimo=MAX_FILE_BACKUP):
     cartella = Path(cartella)
     if not cartella.is_dir():
         return
+
+    def _data_file(percorso):
+        try:
+            return percorso.stat().st_mtime
+        except OSError:
+            return 0.0
+
     file_backup = sorted((p for p in cartella.iterdir() if p.is_file()),
-                         key=lambda p: p.stat().st_mtime, reverse=True)
+                         key=_data_file, reverse=True)
     for vecchio in file_backup[massimo:]:
         try:
             vecchio.unlink()
@@ -275,8 +279,7 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
     conservati, feedback_conservati = _conta_conservati(mappa, precedenti)
     backup = _backup_tabella([percorso_uscita, percorso_xlsx])
 
-    mancanti = scrivi_tabella(percorso_uscita, mappa, esiti, precedenti)
-    scrivi_tabella_xlsx(percorso_xlsx, mappa, esiti, precedenti)
+    mancanti = _scrivi_tabelle(percorso_uscita, percorso_xlsx, mappa, esiti, precedenti)
     avviso_voto = ""
     percorso_bundle = lotto_dir / FILE_BUNDLE
     if percorso_bundle.exists():
@@ -316,7 +319,7 @@ def _nome_file_sicuro(testo, codice):
 def _ripristina_cella(valore):
     """Toglie l'apostrofo di protezione CSV, per l'uso in testo semplice."""
     valore = (valore or "").strip()
-    if valore[:2] in ("'=", "'+", "'-", "'@"):
+    if valore.startswith("'") and valore[1:].lstrip(" \t\r\n\ufeff")[:1] in ("=", "+", "-", "@"):
         return valore[1:]
     return valore
 

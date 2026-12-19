@@ -91,6 +91,14 @@ class TestAnonimizza(unittest.TestCase):
             self.assertNotIn("NON assegnare un voto", prompt)
             self.assertIn("voto finale lo decide il docente", prompt)
 
+    def test_prompt_con_consegna_mancante(self):
+        import anonimizza as modulo_anonimizza
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(RuntimeError):
+                modulo_anonimizza.genera_prompt(Path(tmp), "prova anonima",
+                                                Path(tmp) / "consegna_sparita.txt", None)
+            self.assertFalse((Path(tmp) / "prompt_agente.txt").exists())
+
 
 class TestComuni(unittest.TestCase):
     def test_testo_sicuro_csv(self):
@@ -106,12 +114,29 @@ class TestComuni(unittest.TestCase):
             righe = comuni.leggi_righe_csv(percorso)
             self.assertEqual(righe, [{"a": "'=1+1", "b": "ok"}])
 
+    def test_lettura_csv_in_ansi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "ansi.csv"
+            percorso.write_bytes("codice;studente\nABCDE;Niccolò Verdi\n".encode("cp1252"))
+            righe = comuni.leggi_righe_csv(percorso)
+            self.assertEqual(righe[0]["studente"], "Niccolò Verdi")
+
     def test_nomi_file_condivisi(self):
         self.assertEqual(lotto.FILE_MAPPA, comuni.FILE_MAPPA)
         self.assertEqual(lotto.FILE_BUNDLE, comuni.FILE_BUNDLE)
         self.assertEqual(lotto.FILE_RAPPORTO, comuni.FILE_RAPPORTO)
         self.assertEqual(trascodifica.FILE_MAPPA, comuni.FILE_MAPPA)
         self.assertEqual(trascodifica.FILE_VALUTAZIONI, comuni.FILE_VALUTAZIONI)
+
+    def test_limite_dimensione_file_configurazione(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "grande.txt"
+            percorso.write_text("x" * 100, encoding="utf-8")
+            comuni.controlla_dimensione_file(percorso, "prova", massimo=200)
+            with self.assertRaises(RuntimeError):
+                comuni.controlla_dimensione_file(percorso, "prova", massimo=50)
+            # file assente: nessun errore qui, lo segnala la lettura successiva
+            comuni.controlla_dimensione_file(Path(tmp) / "assente.txt", "prova")
 
     def test_scrittura_atomica(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -348,6 +373,15 @@ class TestLotto(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self._elabora(conferma_revisione=True, consegna=self.base / "non-esiste.txt",
                           griglia=self.base / "griglia.txt")
+
+    def test_classe_ed_elenco_mancanti(self):
+        with self.assertRaises(RuntimeError):
+            lotto.carica_classe(self.base / "classe_sparita.txt")
+        with self.assertRaises(RuntimeError):
+            lotto.elabora_lotto(self.base / "prove", classe=self.base / "classe_sparita.txt",
+                                uscita=self.uscita, log=lambda *_a: None)
+        with self.assertRaises(RuntimeError):
+            self._elabora(elenco=self.base / "elenco_sparito.txt")
 
     def test_correzione_studente_a_mano(self):
         (self.base / "prove" / "c.txt").write_text(

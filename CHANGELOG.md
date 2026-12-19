@@ -2,6 +2,139 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.26.0
+
+- **Restyling completo della grafica** (tkinter): nuova palette e tipografia coerenti,
+  testata con marchio, indicatori OCR/PDF con pallino di stato e barra di accento;
+  card con barra colorata laterale, badge numerati e spaziature riviste; pulsanti con
+  stati hover/pressed/disabilitato più chiari; elenco prove con righe più alte e colori
+  di stato (verde "pronta", grigio "esclusa", ambra "da controllare"); barra di stato
+  ridisegnata con indicatore "Solo locale"; finestre di modifica e anteprima con testata,
+  barra di ricerca, conteggio parole/caratteri e piè di pagina coerente.
+- **Correzione importante**: la finestra `EditorTesto` (doppio clic su una prova, "Modifica…")
+  chiamava metodi definiti per errore in `AnteprimaTesto` e non si apriva. Ora editor e
+  anteprima condividono una base comune (`_FinestraTesto`) con ricerca (Ctrl+F, Invio
+  successiva, Maiusc+Invio precedente, Esc pulisci), conteggio parole e salvataggio (Ctrl+S).
+- **Nuova funzione**: ricerca nel testo con evidenziazione di tutte le occorrenze e
+  conteggio ("3 di 12") in editor e anteprima; pulsante "Modifica…" anche per
+  `classe.txt` e per i termini extra.
+- **Robustezza GUI**: dopo il passo 1 l'etichetta del file per l'IA si aggiorna subito
+  (prima restava quella della cartella precedente); chiusura con conferma se un'operazione
+  è ancora in corso; controllo del file per l'IA unificato; traccia degli errori in console
+  per la diagnostica; lettura della risposta e del file precedente limitata a 2 MB senza
+  caricare file enormi in memoria.
+- **Sicurezza**: protezione da formule Excel estesa anche a celle con spazi iniziali prima
+  di `= + - @` (e ripristino coerente nelle schede feedback); lettura limitata degli XML
+  interni di DOCX/ODT anche se l'intestazione zip dichiara una dimensione falsa; limite di
+  80 megapixel per le immagini prima dell'OCR; file di configurazione (classe, elenchi,
+  consegna, griglia, istruzioni) rifiutati oltre 5 MB; nome del foglio Excel ripulito da
+  caratteri vietati e limitato a 31 caratteri; `stdin` chiuso per i comandi esterni.
+- **Prestazioni**: espressione regolare dei termini compilata una sola volta per lotto
+  (riusata su tutte le prove); tabella CSV e XLSX calcolate da un'unica passata; letture
+  limitate con `read(n)` invece di caricare il file intero; singola scansione della cartella
+  prove nel riepilogo; niente liste inutili per verificare la presenza di testi in revisione.
+- **Pulizia**: rimossi i metodi duplicati/fuori posto tra editor e anteprima, le funzioni
+  `scrivi_tabella`/`scrivi_tabella_xlsx` (sostituite da `_scrivi_tabelle`) e i controlli
+  `hasattr` non più necessari; gestione errori più chiara da riga di comando (`anonimizza.py`,
+  `lotto.py`).
+- **Revisione del restyling**: rimossi colore e stile non usati (`primario_chiaro`,
+  `TitoloCard.TLabel`, `Sfondo.TFrame`), tolto l'aggiornamento doppio del conteggio parole,
+  semplificata la centratura delle finestre e la gestione dei tag dell'elenco: le righe
+  `DA_ABBINARE` restano sempre in ambra e non vengono più sovrascritte dal colore di stato;
+  un errore di lettura nell'editor viene mostrato nella barra in basso.
+- **Correzioni dopo il controllo a schermo**: nell'editor e nell'anteprima la barra
+  inferiore (conteggio parole/caratteri e pulsanti Salva/Chiudi o Copia testo/Chiudi)
+  era tagliata fuori dalla finestra. Ora la barra viene disposta prima dell'area testo e
+  resta visibile anche ridimensionando la finestra.
+- **Editor unico per file**: con doppio clic, clic ravvicinati sulla stessa riga o
+  riapertura dello stesso file non si creano più due finestre di revisione. La finestra
+  già aperta viene riportata in primo piano e conserva le modifiche non salvate; il
+  registro viene ripulito alla chiusura dell'editor.
+- **Test**: +1 test di logica (`test_limite_dimensione_file_configurazione`) e +2 test GUI
+  (`test_editor_modifica_e_cerca`, `test_editor_unico_per_file`). Totale: 54 test di logica
+  + 9 GUI (63).
+
+## 0.25.0
+
+- **CSV leggibili anche se salvati in ANSI**: se un file (mappa, tabella, elenco) viene
+  modificato a mano e salvato in ANSI (Blocco note di Windows), la lettura ripiega su cp1252
+  invece di bloccarsi con un errore di decodifica. In scrittura resta UTF-8 con BOM.
+- **Robustezza GUI**: il riepilogo voti (F5) non può più far fallire l'aggiornamento se la
+  tabella è illeggibile (qualsiasi errore di lettura viene ignorato).
+- **Restyling**: nella barra di stato la nota sulla riservatezza ("Nessun dato esce dal
+  computer tranne…") è in grassetto, così resta distinguibile dal messaggio di stato.
+- **Test**: +2 di logica (`test_lettura_csv_in_ansi`, `test_prompt_con_consegna_mancante`).
+  Totale: 53 test di logica + 7 GUI (60).
+
+## 0.24.0
+
+- **Revisione completa** dei moduli dopo le ultime modifiche; nessun difetto bloccante
+  trovato, nessun codice morto residuo (elenchi di import e costanti verificati).
+- **Test mancante aggiunto**: `test_controllo_nomi_nel_bundle` (test GUI) verifica che il
+  file per l'IA non contenga nomi della classe e che, se un nome viene aggiunto, il controllo
+  di fuga lo segnali e chieda conferma (risposta negativa blocca l'operazione).
+- **Restyling**: barra di stato con testo più leggibile (10 pt) e suggerimento sotto
+  l'elenco ("Doppio clic … Ctrl+F … Esc …") spostato su una riga propria, così non viene
+  troncato nelle finestre strette.
+
+## 0.23.0
+
+- **Controllo di fuga prima dell'invio**: "Apri file per l'IA" e "Copia per la chat" cercano
+  nel file i nomi dell'elenco studenti (`classe.txt`); se ne trovano uno o più, avvisano con
+  l'elenco e chiedono conferma (risposta predefinita: **no**) ricordando di controllare
+  `revisione/` e rigenerare il file al punto 2.
+- **Guida → Guida rapida (file)**: apre `GUIDA_RAPIDA.md` dall'applicazione.
+- **Indicazioni in finestra**: sotto i percorsi compare "I percorsi scelti e il profilo
+  vengono ricordati per il prossimo avvio."; accanto all'elenco è indicato anche
+  "Ctrl+F cerca nell'elenco; Esc svuota il filtro".
+- **Robustezza e prestazioni**: contro dei segnaposto per categoria (niente più conteggio
+  lineare per ogni nuovo termine); il vecchio flusso a file singolo legge i testi con
+  `utf-8-sig` (BOM tollerato) e segnala con messaggio chiaro consegna/griglia illeggibili;
+  i `.txt` oltre **20 MB** vengono rifiutati con messaggio esplicito.
+- Test: nessuna modifica alle suite esistenti (51 logica + 6 GUI).
+
+## 0.22.0
+
+- **Rimosso il pannello "Registro operazioni"** (e il pulsante "Copia registro"): la finestra
+  è più corta e leggibile. L'esito di ogni operazione compare nella **barra di stato** in
+  basso (es. "Cartella prove: 2 file trovati (2 .txt)...", "File per l'IA pronto: 2 prove
+  incluse...", "Salvato: ...", "Lotto azzerato: rimossi N file."). Gli avvisi importanti sono
+  ora finestrelle esplicite: impostazioni non più valide all'avvio, prove senza testo dopo il
+  punto 1, proposta di voto mancante, codici sconosciuti nella risposta dell'IA.
+- Pulizia del codice collegato: rimossi `txt_log`, `_log`, `_copia_registro`, la card del
+  registro, i colori/font usati solo lì e il parametro `espandi` di `_crea_card`.
+- Test GUI aggiornati per leggere la barra di stato / gli avvisi invece del registro.
+
+## 0.21.0
+
+- **GUI più comoda**: **Ctrl+F** porta il cursore nel campo di ricerca dell'elenco ed **Esc**
+  lo svuota; **F5** ("Aggiorna elenco") riporta nel registro quante righe della tabella hanno
+  già il voto del docente compilato; nuovo menu **File → Apri cartella backup**.
+- **Elenco più leggibile**: intestazioni con spaziatura, righe leggermente più alte.
+- **Prestazioni**: la mappa locale non viene più riletta a ogni tasto del filtro (cache per
+  data/dimensione del file, invalidata automaticamente quando la mappa cambia).
+- **Robustezza**: la scrittura CSV ignora chiavi in eccesso (file modificati a mano),
+  la rotazione dei backup salta i file non leggibili, `_leggi_xml` con **limite di 20 MB**
+  sugli XML interni di `.docx`/`.odt` (difesa da archivi anomali), rotella del mouse
+  utilizzabile anche con rotelle ad alta precisione.
+- **Pulizia**: rimossa logica ridondante in `_dimensiona_finestra` e la duplicazione tra
+  "Modifica testo" e il doppio clic sull'elenco.
+- Test: nessuna modifica alle suite esistenti (51 test di logica + 6 GUI).
+
+## 0.20.0
+
+- **Impostazioni salvate non più "avvelenate" da percorsi spariti**: all'avvio i percorsi
+  salvati che non esistono più (cartelle spostate/rimosse) vengono scartati con un avviso nel
+  registro e si torna al valore predefinito (prima la GUI restava bloccata su una cartella
+  inesistente e il passo 1 non caricava nulla). Anche il profilo salvato viene verificato.
+- **Controllo percorsi prima di partire**: i passi 1 e 2 avvisano con l'elenco esatto dei file
+  indicati che non esistono ("Elenco studenti: …", "Consegna: …") invece di fallire a metà.
+- Errori leggibili se `classe.txt` o l'elenco termini non sono leggibili (`RuntimeError` con
+  il percorso del file), sia nel flusso a lotti sia in quello a file singolo.
+- Pulizia: rimossa una definizione duplicata di `_posiziona` in `AnteprimaTesto`.
+- Test: +1 di logica (classe/elenco mancanti) e +2 GUI (impostazioni vecchie scartate,
+  percorsi inesistenti che bloccano i passi). Totale 51 logica + 6 GUI (57).
+
 ## 0.19.0
 
 - **Supporto `.docx` e `.odt`**: i documenti Word/OpenDocument entrano nel lotto come i `.txt`

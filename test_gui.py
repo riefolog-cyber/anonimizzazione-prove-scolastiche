@@ -5,6 +5,7 @@ Esecuzione:  python -m unittest test_gui -v
 Senza desktop/interfaccia i test vengono saltati automaticamente.
 """
 
+import json
 import shutil
 import tempfile
 import unittest
@@ -124,6 +125,76 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_editor_modifica_e_cerca(self):
+        app = self._nuova_app()
+        try:
+            percorso = self.tmp / "editor_test.txt"
+            percorso.write_text("Prima riga di prova. Seconda prova.\n", encoding="utf-8")
+            salvati = []
+            editor = self.gui.EditorTesto(app, percorso, titolo="Revisione test",
+                                         al_salvataggio=lambda: salvati.append(True))
+            editor.withdraw()
+            editor.update()
+            self.assertEqual(editor.title(), "Revisione test")
+            self.assertIn("parole", editor.lbl_conteggio.cget("text"))
+            editor.var_cerca.set("prova")
+            editor.update()
+            self.assertEqual(editor.lbl_cerca.cget("text"), "1 di 2")
+            editor._cerca(True)
+            self.assertEqual(editor.lbl_cerca.cget("text"), "2 di 2")
+            editor._cerca(True)
+            self.assertEqual(editor.lbl_cerca.cget("text"), "1 di 2")
+            editor._cerca(False)
+            self.assertEqual(editor.lbl_cerca.cget("text"), "2 di 2")
+            editor._cerca(False)
+            self.assertEqual(editor.lbl_cerca.cget("text"), "1 di 2")
+            editor.testo.insert("end", "Seconda riga.\n")
+            editor.update()
+            self.assertTrue(editor._modificato())
+            self.assertEqual(editor.title(), "*Revisione test")
+            editor.salva()
+            editor.update()
+            self.assertEqual(salvati, [True])
+            self.assertIn("Seconda riga.", percorso.read_text(encoding="utf-8"))
+            self.assertEqual(editor.title(), "Revisione test")
+            editor.destroy()
+        finally:
+            app.destroy()
+
+    def test_editor_unico_per_file(self):
+        app = self._nuova_app()
+        try:
+            percorso = self.tmp / "unico.txt"
+            percorso.write_text("Testo di prova.\n", encoding="utf-8")
+            app._apri_editor(percorso, titolo="Revisione test")
+            app.update()
+            finestre = [w for w in app.winfo_children()
+                        if isinstance(w, self.gui.EditorTesto)]
+            self.assertEqual(len(finestre), 1)
+            primo = finestre[0]
+            alias = percorso.parent / "." / percorso.name
+            app._apri_editor(alias, titolo="Revisione test")
+            app.update()
+            finestre = [w for w in app.winfo_children()
+                        if isinstance(w, self.gui.EditorTesto)]
+            self.assertEqual(finestre, [primo])
+            self.assertEqual(len(app._editori), 1)
+            primo.destroy()
+            app.update()
+            self.assertEqual(app._editori, {})
+            app._apri_editor(percorso, titolo="Revisione test")
+            app.update()
+            finestre = [w for w in app.winfo_children()
+                        if isinstance(w, self.gui.EditorTesto)]
+            self.assertEqual(len(finestre), 1)
+            self.assertIsNot(finestre[0], primo)
+            self.assertTrue(finestre[0].winfo_exists())
+            finestre[0].destroy()
+            app.update()
+            self.assertEqual(app._editori, {})
+        finally:
+            app.destroy()
+
     def test_profilo_e_preferenze(self):
         profili.crea_profilo(self.tmp, "Profilo Test", consegna="Scrivi X",
                              griglia="Criteri", istruzioni="Tono")
@@ -155,24 +226,109 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_impostazioni_vecchie_scartate(self):
+        sparita = self.tmp / "cartella_sparita"
+        self.assertFalse(sparita.exists())
+        dati = {
+            "prove": str(self.tmp / "prove"),
+            "classe": str(sparita / "classe.txt"),
+            "uscita": str(sparita / "uscita"),
+            "consegna": str(sparita / "consegna.txt"),
+            "profilo": "Profilo Che Non Esiste",
+        }
+        (self.gui.BASE / self.gui.FILE_IMPOSTAZIONI).write_text(json.dumps(dati), encoding="utf-8")
+        avvisi = []
+        originale = messagebox.showwarning
+        messagebox.showwarning = lambda *argomenti, **opzioni: avvisi.append(
+            " ".join(str(argomento) for argomento in argomenti))
+        try:
+            app = self._nuova_app()
+            try:
+                testo = " ".join(avvisi)
+                self.assertIn("Impostazioni non piu' valide", testo)
+                self.assertIn("Percorso salvato non trovato", testo)
+                self.assertEqual(app.var_prove.get(), str(self.tmp / "prove"))
+                self.assertNotIn("cartella_sparita", app.var_classe.get())
+                self.assertNotIn("cartella_sparita", app.var_uscita.get())
+                self.assertNotIn("cartella_sparita", app.var_consegna.get())
+                self.assertEqual(app.var_profilo.get(), "")
+            finally:
+                app.destroy()
+        finally:
+            messagebox.showwarning = originale
+            (self.gui.BASE / self.gui.FILE_IMPOSTAZIONI).unlink(missing_ok=True)
+
+    def test_percorsi_inesistenti_bloccano_i_passi(self):
+        app = self._nuova_app()
+        avvisi = []
+        originale = messagebox.showwarning
+        messagebox.showwarning = lambda *a, **k: avvisi.append(a)
+        try:
+            app.var_prove.set(str(self.tmp / "prove"))
+            app.var_uscita.set(str(self.tmp / "uscita"))
+            app.var_classe.set(str(self.tmp / "classe_sparita.txt"))
+            app._passo1()
+            app._passo2()
+            self.assertTrue(avvisi)
+            self.assertIn("non esistono", " ".join(str(a) for a in avvisi))
+            self.assertFalse((self.tmp / "uscita" / lotto.FILE_MAPPA).exists())
+        finally:
+            messagebox.showwarning = originale
+            app.destroy()
+
+    def test_controllo_nomi_nel_bundle(self):
+        """Controllo di fuga: il file per l'IA non deve contenere nomi della classe."""
+        app = self._nuova_app()
+        try:
+            app.var_prove.set(str(self.tmp / "prove"))
+            app.var_classe.set(str(self.tmp / "classe.txt"))
+            app.var_uscita.set(str(self.tmp / "uscita-nomi"))
+            app.var_consegna.set(str(self.tmp / "consegna.txt"))
+            app.var_griglia.set(str(self.tmp / "griglia.txt"))
+            app.var_istruzioni.set("")
+            app._passo1()
+            app.var_conferma.set(True)
+            app._aggiorna_pulsanti()
+            app._passo2()
+            self.assertEqual(app._nomi_nel_bundle(), [])
+            bundle = self.tmp / "uscita-nomi" / lotto.FILE_BUNDLE
+            bundle.write_text(bundle.read_text(encoding="utf-8") + "\nMario Rossi\n",
+                              encoding="utf-8")
+            self.assertEqual(app._nomi_nel_bundle(), ["Mario Rossi"])
+            domande = []
+            originale = messagebox.askyesno
+            messagebox.askyesno = lambda *argomenti, **opzioni: (domande.append(argomenti), False)[1]
+            try:
+                self.assertFalse(app._conferma_nomi_nel_bundle("Aprire comunque?"))
+            finally:
+                messagebox.askyesno = originale
+            self.assertTrue(domande)
+            self.assertIn("Mario Rossi", " ".join(str(argomento) for argomento in domande[0]))
+        finally:
+            app.destroy()
+
     def test_riepilogo_cartella_prove(self):
         solo_altri = self.tmp / "solo_non_supportati"
         solo_altri.mkdir()
         (solo_altri / "tabella.xlsx").write_text("x", encoding="utf-8")
         (solo_altri / "sottocartella").mkdir()
+        avvisi = []
+        originale = messagebox.showwarning
+        messagebox.showwarning = lambda *argomenti, **opzioni: avvisi.append(
+            " ".join(str(argomento) for argomento in argomenti))
         app = self._nuova_app()
         try:
             app.var_prove.set(str(solo_altri))
-            app._riepiloga_cartella_prove(avvisa=False)
-            registro = app.txt_log.get("1.0", "end-1c")
-            self.assertIn("Nessuna prova supportata", registro)
-            self.assertIn(".xlsx", registro)
-            self.assertIn("sottocartelle", registro)
+            app._riepiloga_cartella_prove(avvisa=True)
+            self.assertIn("Nessuna prova supportata", app.lbl_stato.cget("text"))
+            dettaglio = " ".join(avvisi)
+            self.assertIn(".xlsx", dettaglio)
+            self.assertIn("sottocartelle", dettaglio)
             app.var_prove.set(str(self.tmp / "prove"))
             app._riepiloga_cartella_prove(avvisa=False)
-            registro = app.txt_log.get("1.0", "end-1c")
-            self.assertIn("2 file trovati (2 .txt)", registro)
+            self.assertIn("2 file trovati (2 .txt)", app.lbl_stato.cget("text"))
         finally:
+            messagebox.showwarning = originale
             app.destroy()
 
 

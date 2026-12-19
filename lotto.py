@@ -23,7 +23,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from anonimizza import anonimizza, carica_elenco, righe_da_ricontrollare
+from anonimizza import anonimizza, carica_elenco, compila_termini, righe_da_ricontrollare
 from comuni import (
     CARTELLA_BACKUP,
     CARTELLA_FEEDBACK,
@@ -36,6 +36,7 @@ from comuni import (
     FILE_VALUTAZIONI_XLSX,
     VERSIONE,
     codice_valido,
+    controlla_dimensione_file,
     leggi_righe_csv,
     scrivi_righe_csv,
     scrivi_testo_sicuro,
@@ -135,8 +136,13 @@ def carica_classe(percorso):
     """Un nome e cognome per riga; righe vuote e commenti '#' ignorati."""
     if not percorso:
         return []
+    controlla_dimensione_file(percorso, "elenco studenti")
+    try:
+        contenuto = Path(percorso).read_text(encoding="utf-8-sig")
+    except OSError as errore:
+        raise RuntimeError(f"File elenco studenti non leggibile ({percorso}): {errore}") from errore
     nomi = []
-    for riga in Path(percorso).read_text(encoding="utf-8-sig").splitlines():
+    for riga in contenuto.splitlines():
         riga = riga.strip()
         if riga and not riga.startswith("#"):
             nomi.append(re.sub(r"\s+", " ", riga))
@@ -162,10 +168,12 @@ def compila_schemi_nomi(nomi):
     ]
 
 
-def trova_studenti(testo, nomi):
+def trova_studenti(testo, nomi, schemi=None):
     """Nomi della classe presenti nel testo grezzo (maiuscole e accenti tollerati)."""
     testo_norm = senza_accenti(testo)
-    return [nome for nome, schema in compila_schemi_nomi(nomi) if schema.search(testo_norm)]
+    if schemi is None:
+        schemi = compila_schemi_nomi(nomi)
+    return [nome for nome, schema in schemi if schema.search(testo_norm)]
 
 
 def abbina_studente(testo, nomi, schemi=None):
@@ -397,6 +405,7 @@ def _leggi_testo(percorso, predefinito, etichetta):
     """Legge un file di testo opzionale con messaggio d'errore chiaro."""
     if not percorso:
         return predefinito
+    controlla_dimensione_file(percorso, etichetta)
     try:
         return Path(percorso).read_text(encoding="utf-8-sig", errors="replace").strip() or predefinito
     except OSError as errore:
@@ -431,6 +440,7 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
     termini = set(termini_da_classe(nomi))
     termini.update(carica_elenco(elenco))
     termini = sorted(termini, key=len, reverse=True)
+    schema_termini = compila_termini(termini)
 
     uscita = Path(uscita)
     revisione = uscita / CARTELLA_REVISIONE
@@ -501,7 +511,7 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
                     "file_originale": prova.name, "nota_abbinamento": nota}
             mappa[prova.name] = riga
 
-        anonimizzato, conteggi, corrispondenze = anonimizza(testo, termini)
+        anonimizzato, conteggi, corrispondenze = anonimizza(testo, termini, schema_termini)
         da_ricontrollare = righe_da_ricontrollare(anonimizzato)
         scrivi_testo_sicuro(_file_revisione(revisione, codice), anonimizzato)
 
@@ -587,7 +597,7 @@ def main():
             consegna=args.consegna, griglia=args.griglia, proponi_voto=args.proponi_voto,
             istruzioni=args.istruzioni,
         )
-    except RuntimeError as errore:
+    except (RuntimeError, OSError) as errore:
         print(errore, file=sys.stderr)
         return 2
 
@@ -614,9 +624,3 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-
-
-
-
-
-
