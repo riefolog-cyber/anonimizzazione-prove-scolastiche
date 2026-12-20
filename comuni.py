@@ -27,7 +27,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.26.0"
+VERSIONE = "0.30.0"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 
 # Nomi di file/cartelle non utilizzabili su Windows: prefisso "_" quando servono come nome.

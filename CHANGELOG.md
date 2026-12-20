@@ -2,6 +2,52 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.30.0
+
+- **`pubblica.bat`**: doppio clic → esegue i test, poi `git add`, `commit`, tag `v0.30.0`,
+  `push` e `push --tags`; se un test non passa la pubblicazione si ferma.
+- **Test aggiunti per la GUI** (funzioni finora scoperte):
+  - `test_bundle_contiene_voto`: `_bundle_contiene_voto` restituisce `None` se il file manca,
+    `True` se l'intestazione chiede la proposta di voto, `False` altrimenti;
+  - `test_riepilogo_tabella`: il riepilogo di F5 riporta righe e voti del docente compilati
+    ("Tabella: 2 righe, 1 con voto del docente compilato.").
+- Totale test: 57 di logica + 12 GUI (69).
+
+## 0.29.0
+
+- **Test per le correzioni della 0.28.0**: `test_fine_lavoro_senza_console` (GUI: con
+  `sys.stdout`/`sys.stderr` assenti, come in `pythonw`, la gestione dell'errore non solleva
+  eccezioni e lo stato torna disponibile) e `test_nome_foglio_excel` (apostrofi ai bordi
+  rimossi, caratteri vietati sostituiti, nome vuoto → "Foglio").
+- **Documentazione**: corretta una frase residua nel README ("il registro dice" → "la barra
+  di stato dice") dopo la rimozione del registro operazioni.
+- Totale test: 57 di logica + 10 GUI (67).
+
+## 0.28.0
+
+- **Correzione GUI**: se il programma viene avviato senza console (es. `pythonw`),
+  `sys.stderr` è `None` e la traccia d'errore scritta in console faceva fallire la gestione
+  dell'errore stesso. Ora la traccia si stampa solo se esiste una console; il messaggio in
+  finestra resta sempre.
+- **Excel**: il nome del foglio viene ripulito anche da apostrofi/spazi ai bordi (Excel non li
+  accetta) oltre ai caratteri vietati e al limite di 31 caratteri.
+- Revisione completa dello stato 0.26/0.27 (`gui_lotto.py`, `excel.py`, `estrai_testo.py`,
+  `anonimizza.py`, `lotto.py`, `trascodifica.py`, `comuni.py`, test): nessun altro difetto
+  bloccante trovato.
+- Totale test invariato: 56 di logica + 9 GUI (65).
+
+## 0.27.0
+
+- Revisione del restyling 0.26.0 (GUI, `anonimizza.py`, `lotto.py`, `trascodifica.py`,
+  `estrai_testo.py`, `comuni.py`, test): nessun difetto bloccante trovato.
+- **Test aggiunti** per comportamenti della 0.26.0 rimasti scoperti:
+  - `test_testo_sicuro_csv` esteso alle celle con spazi iniziali prima di `= + - @`
+    (e verifica che un testo normale non venga toccato);
+  - `test_ripristina_cella_con_spazi` (ripristino dell'apostrofo con spazi, cella vuota);
+  - `test_schema_termini_riusato` (espressione regolare di `compila_termini` riusata su più
+    prove; elenco vuoto → `None`).
+- Totale test: 56 di logica + 9 GUI (65).
+
 ## 0.26.0
 
 - **Restyling completo della grafica** (tkinter): nuova palette e tipografia coerenti,

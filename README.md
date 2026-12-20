@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.26.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.30.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -18,7 +18,7 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   cartella di uscita, consegna, griglia, **istruzioni per l'IA** (opzionale), termini extra —
   con "Sfoglia…", pulsanti "Modifica…" (editor integrato con ricerca e conteggio parole),
   anche per `classe.txt` e per i termini extra, e "Ripristina percorsi demo".
-  Scegliendo la cartella prove il registro dice subito **quanti file supportati** contiene
+  Scegliendo la cartella prove la barra di stato dice subito **quanti file supportati** contiene
   (`.txt`, `.docx`, `.odt`, `.pdf`, immagini) o perché non ne trova.
   I percorsi scelti (e il profilo selezionato) vengono **ricordati** (`impostazioni_gui.json`).
 - **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file e stato;
@@ -243,6 +243,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 |---|---|
 | `avvia_gui.bat` | avvio con doppio clic della finestra grafica |
 | `avvia_test.bat` | doppio clic: esegue tutte le suite di test |
+| `pubblica.bat` | doppio clic: esegue i test e pubblica su GitHub (commit, tag, push) |
 | `GUIDA_RAPIDA.md` | foglio di una pagina per il docente (6 passi) |
 | `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
@@ -272,13 +273,13 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 54 test di logica
-python -m unittest test_gui -v          # 9 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 57 test di logica
+python -m unittest test_gui -v          # 12 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-54 test di logica (durata < 1 secondo) + 9 test GUI (saltati se non c'è un desktop):
+57 test di logica (durata < 1 secondo) + 12 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -289,16 +290,16 @@ studente a mano, tre prove estratte in parallelo (ordine del rapporto
 preservato), difesa da istruzioni scritte nelle prove, istruzioni aggiuntive del docente nel
 bundle (sezione, precedenza alle regole obbligatorie, file mancante), formati di risposta
 dell'IA (CSV, tabella markdown, celle tra virgolette, codici sconosciuti/mancanti),
-protezione da formule Excel, proposta di voto nel bundle (istruzione a 8 colonne, esempio,
+protezione da formule Excel (anche con spazi iniziali), proposta di voto nel bundle (istruzione a 8 colonne, esempio,
 assenza del divieto) e in tabella (normalizzazione e colonne docente vuote), avviso quando
 l'IA omette la proposta di voto, struttura del file `.xlsx` (testo a capo, larghezze, prima
-riga fissa, filtro, escape XML, tabella vuota), ricalcolo che conserva voti/decisione/note del docente e feedback
+riga fissa, filtro, escape XML, tabella vuota, nome del foglio ripulito), ricalcolo che conserva voti/decisione/note del docente e feedback
 personalizzati, crea il backup e ruota i backup più vecchi, risposta enorme troncata,
 schede feedback per studente (nomi file riservati di Windows e
 ripristino dell'apostrofo di protezione compresi), prompt del vecchio flusso senza divieto
 di voto, estrazione TXT (anche con BOM), DOCX e ODT (anche file non valido), docx nel lotto,
 versioni degli strumenti per la diagnostica, lettura CSV in ANSI, limite di dimensione dei
-file di configurazione, prompt con consegna
+file di configurazione, espressione regolare dei termini precompilata e riusata, prompt con consegna
 mancante (errore chiaro, nessun file scritto),
 formato non supportato.
 
@@ -306,7 +307,9 @@ I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anon
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
 ricerca, modifica, salvataggio), editor unico per file (un secondo clic riusa la finestra
 già aperta, che si può riaprire dopo la chiusura), profilo/preferenze, diagnostica,
-controllo di fuga dei nomi nel file per l'IA, riepilogo della cartella prove, impostazioni
+controllo di fuga dei nomi nel file per l'IA, gestione dell'errore senza console (pythonw),
+controllo della proposta di voto nel file per l'IA, riepilogo voti della tabella (F5),
+riepilogo della cartella prove, impostazioni
 vecchie con percorsi spariti (scartate con avviso) e percorsi inesistenti che bloccano i passi.
 
 ## Limiti

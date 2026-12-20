@@ -307,6 +307,49 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_fine_lavoro_senza_console(self):
+        """Senza console (pythonw) la gestione dell'errore non deve andare in errore."""
+        import sys
+        app = self._nuova_app()
+        stdout, stderr = sys.stdout, sys.stderr
+        try:
+            sys.stdout = sys.stderr = None
+            app._fine_lavoro(lambda _esito: None, None, RuntimeError("guasto di prova"),
+                             "Traceback di prova")
+            self.assertEqual(app.lbl_stato.cget("text"), "Operazione non riuscita")
+            self.assertFalse(app._occupato)
+        finally:
+            sys.stdout, sys.stderr = stdout, stderr
+            app.destroy()
+
+    def test_bundle_contiene_voto(self):
+        """_bundle_contiene_voto: None se il file manca, True/False in base all'intestazione."""
+        cartella = self.tmp / "bundle-voce"
+        cartella.mkdir(exist_ok=True)
+        percorso = cartella / "b.md"
+        self.assertIsNone(self.gui.App._bundle_contiene_voto(percorso))
+        percorso.write_text("codice;incertezza;voto_proposto;motivazione_voto\n", encoding="utf-8")
+        self.assertTrue(self.gui.App._bundle_contiene_voto(percorso))
+        percorso.write_text("codice;errori;omissioni\n", encoding="utf-8")
+        self.assertFalse(self.gui.App._bundle_contiene_voto(percorso))
+
+    def test_riepilogo_tabella(self):
+        """F5: il riepilogo conta le righe e quante hanno il voto del docente compilato."""
+        uscita = self.tmp / "uscita-riepilogo"
+        uscita.mkdir(exist_ok=True)
+        comuni.scrivi_righe_csv(
+            uscita / lotto.FILE_VALUTAZIONI, ["codice", "studente", "voto_docente"],
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "voto_docente": "7"},
+             {"codice": "FGHIJ", "studente": "Giulia Bianchi", "voto_docente": ""}])
+        app = self._nuova_app()
+        try:
+            app.var_uscita.set(str(uscita))
+            app._riepiloga_tabella()
+            self.assertEqual(app.lbl_stato.cget("text"),
+                             "Tabella: 2 righe, 1 con voto del docente compilato.")
+        finally:
+            app.destroy()
+
     def test_riepilogo_cartella_prove(self):
         solo_altri = self.tmp / "solo_non_supportati"
         solo_altri.mkdir()

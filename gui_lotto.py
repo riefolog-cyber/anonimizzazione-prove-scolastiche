@@ -1479,7 +1479,8 @@ class App(tk.Tk):
         self.configure(cursor="")
         self._aggiorna_pulsanti()
         if errore is not None:
-            if traccia:
+            if traccia and sys.stderr is not None:
+                # console assente (es. avvio con pythonw): resta solo il messaggio in finestra
                 print(traccia, file=sys.stderr)
             self._stato("Operazione non riuscita")
             messagebox.showerror("Operazione non riuscita", str(errore))

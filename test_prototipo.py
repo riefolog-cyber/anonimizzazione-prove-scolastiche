@@ -83,6 +83,15 @@ class TestAnonimizza(unittest.TestCase):
         self.assertNotIn("Verdi", testo)
         self.assertIn("TERMINE_ELENCO", conteggi)
 
+    def test_schema_termini_riusato(self):
+        import anonimizza as modulo_anonimizza
+        termini = ["Mario Rossi", "Mario"]
+        schema = modulo_anonimizza.compila_termini(termini)
+        testo, conteggi, _ = anonimizza("Mario Rossi scrive la prova", termini, schema)
+        self.assertNotIn("Mario", testo)
+        self.assertIn("TERMINE_ELENCO", conteggi)
+        self.assertIsNone(modulo_anonimizza.compila_termini([]))
+
     def test_prompt_legacy_senza_divieto_voto(self):
         import anonimizza as modulo_anonimizza
         with tempfile.TemporaryDirectory() as tmp:
@@ -106,6 +115,10 @@ class TestComuni(unittest.TestCase):
         self.assertTrue(comuni.testo_sicuro_csv("=SOMMA(A1)").startswith("'="))
         self.assertTrue(comuni.testo_sicuro_csv("+1").startswith("'+"))
         self.assertEqual(comuni.testo_sicuro_csv(None), "")
+        # celle con spazi iniziali prima di = + - @ (Excel/LibreOffice li ignorano)
+        self.assertTrue(comuni.testo_sicuro_csv(" =SOMMA(A1)").startswith("'"))
+        self.assertTrue(comuni.testo_sicuro_csv("  - nota").startswith("'"))
+        self.assertEqual(comuni.testo_sicuro_csv("nota -1"), "nota -1")
 
     def test_scrittura_e_lettura_csv(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -211,6 +224,18 @@ class TestExcel(unittest.TestCase):
                 foglio = pacchetto.read("xl/worksheets/sheet1.xml").decode("utf-8")
                 self.assertNotIn("<autoFilter", foglio)
                 self.assertIn('dimension ref="A1:B1"', foglio)
+
+    def test_nome_foglio_excel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "foglio.xlsx"
+            excel.scrivi_xlsx(percorso, ["a"], [{"a": "x"}], nome_foglio="'Foglio[1]'")
+            with zipfile.ZipFile(percorso) as pacchetto:
+                workbook = pacchetto.read("xl/workbook.xml").decode("utf-8")
+            self.assertIn('name="Foglio_1_"', workbook)
+            excel.scrivi_xlsx(percorso, ["a"], [{"a": "x"}], nome_foglio="   ")
+            with zipfile.ZipFile(percorso) as pacchetto:
+                workbook = pacchetto.read("xl/workbook.xml").decode("utf-8")
+            self.assertIn('name="Foglio"', workbook)
 
 
 class TestLotto(unittest.TestCase):
@@ -601,6 +626,12 @@ class TestTrascodifica(unittest.TestCase):
         testo = (esito["cartella"] / "Mario Rossi.txt").read_text(encoding="utf-8")
         self.assertIn("=ATTENZIONE: manca la conclusione.", testo)
         self.assertNotIn("'=ATTENZIONE", testo)
+
+    def test_ripristina_cella_con_spazi(self):
+        self.assertEqual(trascodifica._ripristina_cella("' - nota"), " - nota")
+        self.assertEqual(trascodifica._ripristina_cella("'=x"), "=x")
+        self.assertEqual(trascodifica._ripristina_cella("normale"), "normale")
+        self.assertEqual(trascodifica._ripristina_cella(""), "")
 
     def test_avviso_voto_mancante(self):
         lotto.elabora_lotto(self.base / "prove", classe=self.base / "classe.txt",
