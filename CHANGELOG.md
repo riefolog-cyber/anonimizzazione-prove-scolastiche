@@ -2,6 +2,17 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.36.0
+
+- **Grafica**: nuovo tema moderno (slate + blu + verde smeraldo), palette più contrastata,
+  stepper e barra di stato aggiornati, pulsanti e card più puliti.
+- **Usabilità**: scorciatoie Ctrl+1/2/3/0 per saltare ai passi, menu tasto destro sulla riga
+  dell'elenco prove (apri, copia codice, escludi/reinclude, correggi studente), messaggio
+  quando l'elenco è vuoto.
+- **Prestazioni**: conteggio parole/caratteri dell'editor aggiornato anche dopo l'ultima
+  battuta, con timer annullato alla chiusura.
+- **Codice**: ruff pulito, nessun file utente toccato.
+
 ## 0.35.0
 
 - **Sicurezza del flusso**: la conferma "Ho letto e corretto i testi" si azzera quando
