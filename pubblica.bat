@@ -15,8 +15,8 @@ if errorlevel 1 goto test_falliti
 echo.
 echo Salvataggio e pubblicazione...
 git add -A
-git commit -m "Versione 0.30.0: test stderr/console, nome foglio Excel, bundle/voto e riepilogo tabella; fix README"
-git tag v0.30.0
+git commit -m "Versione 0.31.0: restyling GUI, riepilogo stati, avviso modifiche esterne, guida OCR/PDF e correzioni sicurezza/prestazioni"
+git tag v0.31.0
 git push
 git push --tags
 echo.

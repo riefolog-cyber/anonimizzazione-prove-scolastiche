@@ -8,8 +8,9 @@
 3. **1) Anonimizza le prove** → controlla i testi in `revisione/` (doppio clic sulla riga:
    **Ctrl+F** cerca, **Ctrl+S** salva; in basso vedi parole e caratteri e i pulsanti
    Salva/Chiudi, sempre visibili) e correggi ciò che serve. Se riapri lo stesso file, torna
-   la finestra già aperta. Per escludere una prova premi **Escludi dal lotto**. Se compare
-   `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
+   la finestra già aperta. Se il file è stato cambiato da un altro programma, l'editor chiede
+   conferma prima di sovrascriverlo. Per escludere una prova premi **Escludi dal lotto**.
+   Se compare `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
 4. **2) Crea il file per l'agente IA** (spunta la conferma; la casella "proposta di voto" è
    facoltativa) → usa **Anteprima** (barra in basso con Copia testo/Chiudi sempre visibile)
    / **Copia per la chat** e incollalo in una chat IA.
@@ -23,6 +24,7 @@
 Promemoria:
 
 - Solo `DA_CONDIVIDERE_con_agente.md` va all'IA; tutto il resto resta in locale.
+- Clic sugli indicatori **OCR/PDF** in alto per sapere cosa serve; **F1** apre la guida.
 - Se qualcosa non funziona: menu **Guida → Diagnostica** (copia il testo per assistenza).
 - Test automatici: `avvia_test.bat`.
 - Guida completa: `README.md` — novità per versione: `CHANGELOG.md`.

@@ -26,6 +26,7 @@ def _cartella_profili(base):
 def nome_profilo_sicuro(nome):
     """Nome cartella valido: solo caratteri sicuri, mai nomi riservati di Windows."""
     pulito = re.sub(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ' _-]+", "_", nome or "").strip(" ._")
+    pulito = pulito[:60].strip(" ._")
     if not pulito:
         pulito = "profilo"
     if pulito.upper() in NOMI_RISERVATI_WINDOWS:
@@ -39,7 +40,8 @@ def elenco_profili(base):
     if not cartella.is_dir():
         return []
     nomi = [voce.name for voce in cartella.iterdir()
-            if voce.is_dir() and (voce / NOMI_FILE["consegna"]).exists()]
+            if voce.is_dir() and nome_profilo_sicuro(voce.name) == voce.name
+            and (voce / NOMI_FILE["consegna"]).exists()]
     return sorted(nomi, key=str.lower)
 
 

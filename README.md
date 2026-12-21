@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.30.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.31.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -27,9 +27,11 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   ordina** (Codice, Studente, File, Stato; secondo clic: ordine inverso, freccia ▲▼); **doppio
   clic** apre il testo anonimizzato in un editor integrato (Ctrl+S per salvare, Ctrl+F per
   cercare con evidenziazione e contatore, conteggio parole/caratteri; segnala con `*` se si
-  chiude senza salvare). Se riapri lo stesso file (anche con doppio clic ravvicinato), torna
-  la finestra già aperta invece di crearne una seconda; la barra in basso con conteggio e
-  pulsanti Salva/Chiudi resta visibile anche ridimensionando la finestra. I pulsanti
+  chiude senza salvare; se il file viene modificato da un altro programma dopo l'apertura,
+  il salvataggio chiede conferma, con risposta predefinita no, prima di sovrascriverlo).
+  Se riapri lo stesso file (anche con doppio clic ravvicinato), torna la finestra già aperta
+  invece di crearne una seconda; la barra in basso con conteggio e pulsanti Salva/Chiudi
+  resta visibile anche ridimensionando la finestra. I pulsanti
   **Modifica testo**, **Escludi dal lotto / Re includi** (esclusione reversibile, file `.escluso`)
   e **Studente…** per correggere l'abbinamento del codice selezionato (le righe `DA_ABBINARE`
   sono evidenziate e contate nel riquadro "da abbinare").
@@ -64,12 +66,14 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   l'IA chiedeva la proposta di voto e la risposta non la contiene, la GUI mostra un avviso
   e prepara `richiesta_voto.txt` (istruzioni + file per l'IA) da copiare negli appunti con
   un clic per chiedere di nuovo le due colonne.
-- **Grafica rinnovata**: testata blu notte con marchio, indicatori OCR/PDF con pallino di
-  stato e barra di accento colorata; card con barra laterale, badge numerati e spaziature
-  più ariose; pulsanti con stati hover/pressed leggibili; elenco prove con righe più alte e
-  colori di stato (verde "pronta", grigio "esclusa", ambra "da controllare"); barra di
-  stato con indicatore "Solo locale". In alto due indicatori mostrano se OCR immagini e PDF
-  sono disponibili e il pulsante **?** apre la guida rapida; in basso la **barra di stato**
+- **Grafica rinnovata**: palette blu notte/teal più chiara, testata con marchio, badge
+  versione e sottotitolo; card con badge circolari numerati, sottotitolo e barra di accento;
+  campi con bordo di focus e pulsanti con stati hover/pressed leggibili; elenco prove con
+  righe più alte, colori di stato (verde "pronta", grigio "esclusa", ambra "da controllare")
+  e tre indicatori di riepilogo (Pronte, Da controllare, Escluse) aggiornati con filtro e
+  ordinamento; barra di stato con indicatore "Solo locale". In alto due indicatori cliccabili
+  mostrano se OCR immagini e PDF sono disponibili e aprono una guida con lo stato e i comandi
+  di installazione; il pulsante **?** e **F1** aprono la guida rapida; in basso la **barra di stato**
   riporta l'esito di ogni operazione (con **barra di avanzamento** durante i lavori); la
   sezione 3 mostra un riepilogo dell'ultima tabella creata. Le card dei passi hanno badge
   numerati 1 · 2 · 3. Gli avvisi importanti compaiono in una finestrella (es. impostazioni
@@ -204,6 +208,8 @@ file (con le correzioni del docente) invece di rigenerarlo.
 - **Controllo di fuga prima dell'invio**: aprendo o copiando il file per l'IA, il programma
   cerca i nomi di `classe.txt` nel contenuto e, se ne trova, chiede conferma (risposta
   predefinita: no) ricordando di controllare i testi in `revisione/` e rigenerare il file.
+- **Modifiche esterne**: se un file aperto nell'editor cambia sul disco, il salvataggio chiede
+  conferma (risposta predefinita: no) prima di sovrascriverlo.
 - **Esclusione reversibile**: "Escludi dal lotto" rinomina il testo in `.escluso`; i rilanci
   mantengono l'esclusione e la prova resta fuori dal file per l'IA.
 - **Protezione da formule Excel (CSV injection)**: la risposta dell'IA è testo esterno; tutte
@@ -224,18 +230,25 @@ file (con le correzioni del docente) invece di rigenerarlo.
 - **Limiti difensivi**: la risposta dell'IA e i file di risposta letti dalla GUI vengono
   letti al massimo per 2 MB (oltre: troncati) senza caricare file enormi in memoria; ogni
   comando esterno (Tesseract/Poppler) ha un timeout di 300 secondi e `stdin` chiuso;
-  i `.txt` oltre 20 MB e gli XML interni di `.docx`/`.odt` oltre 20 MB vengono rifiutati con
-  un messaggio chiaro e la lettura XML è limitata anche se l'intestazione zip dichiara una
-  dimensione falsa; le immagini oltre 80 megapixel vengono rifiutate prima dell'OCR; i file
-  di configurazione (classe, elenchi, consegna, griglia, istruzioni) oltre 5 MB vengono
-  rifiutati.
+  i `.txt`, i CSV e il testo estratto dai PDF oltre 20 MB vengono rifiutati con un messaggio
+  chiaro; gli XML interni di `.docx`/`.odt` oltre 20 MB vengono rifiutati e la lettura XML è
+  limitata anche se l'intestazione zip dichiara una dimensione falsa; gli XML con DTD o
+  entità vengono rifiutati; le immagini oltre 80 megapixel o non leggibili producono un
+  errore chiaro; i file di configurazione (classe, elenchi, consegna, griglia, istruzioni)
+  oltre 5 MB vengono rifiutati. I file di testo sono letti anche se salvati in ANSI/cp1252;
+  il nome del profilo è limitato a 60 caratteri, i nomi delle schede feedback a 80.
+- **Scritture atomiche con `fsync`**: i file vengono scritti in un temporaneo nella stessa
+  cartella, sincronizzati su disco e poi sostituiti, per ridurre il rischio di file troncati.
 - **Prestazioni**: i termini dell'elenco sono sostituiti con un'unica espressione regolare
   compilata una sola volta per lotto e riusata su tutte le prove (una scansione invece di una
   per termine), i termini più lunghi prima ("Mario Rossi" prima di "Mario"); CSV e XLSX
   della tabella vengono calcolati da un'unica passata; il filtro dell'elenco è ritardato
   (debounce 150 ms) per non ricostruire la tabella a ogni tasto premuto e la mappa locale
   viene riletta solo se il file cambia; l'estrazione (OCR/PDF) di più prove procede in
-  parallelo (fino a 2 lavoratori) mantenendo l'ordine dei file nel rapporto.
+  parallelo (fino a 2 lavoratori) mantenendo l'ordine dei file nel rapporto e le pagine PDF
+  vengono ordinate numericamente; lo stato di ogni prova viene letto una sola volta e la
+  tabella viene ricostruita con una cancellazione in blocco; il controllo dei duplicati in
+  mappa è lineare; l'intestazione del file per l'IA viene letta solo per i primi 256 KB.
 
 ## Struttura del progetto
 
@@ -273,13 +286,13 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 57 test di logica
-python -m unittest test_gui -v          # 12 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 63 test di logica
+python -m unittest test_gui -v          # 14 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-57 test di logica (durata < 1 secondo) + 12 test GUI (saltati se non c'è un desktop):
+63 test di logica (durata < 1 secondo) + 14 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -300,8 +313,10 @@ ripristino dell'apostrofo di protezione compresi), prompt del vecchio flusso sen
 di voto, estrazione TXT (anche con BOM), DOCX e ODT (anche file non valido), docx nel lotto,
 versioni degli strumenti per la diagnostica, lettura CSV in ANSI, limite di dimensione dei
 file di configurazione, espressione regolare dei termini precompilata e riusata, prompt con consegna
-mancante (errore chiaro, nessun file scritto),
-formato non supportato.
+mancante (errore chiaro, nessun file scritto), lettura di classe ed elenchi in ANSI,
+limite di dimensione dei CSV, profili con nomi lunghi o cartelle non valide ignorate,
+stato delle prove in revisione, DTD/entità rifiutati nei DOCX, ordine numerico delle pagine
+PDF, formato non supportato.
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
@@ -309,8 +324,9 @@ ricerca, modifica, salvataggio), editor unico per file (un secondo clic riusa la
 già aperta, che si può riaprire dopo la chiusura), profilo/preferenze, diagnostica,
 controllo di fuga dei nomi nel file per l'IA, gestione dell'errore senza console (pythonw),
 controllo della proposta di voto nel file per l'IA, riepilogo voti della tabella (F5),
-riepilogo della cartella prove, impostazioni
-vecchie con percorsi spariti (scartate con avviso) e percorsi inesistenti che bloccano i passi.
+riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scartate con
+avviso), percorsi inesistenti che bloccano i passi, avviso di modifica esterna prima del
+salvataggio nell'editor e guida agli strumenti OCR/PDF.
 
 ## Limiti
 

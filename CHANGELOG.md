@@ -2,6 +2,42 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.31.0
+
+- **Restyling completo della grafica**: palette blu notte/teal più chiara, testata con badge
+  versione e sottotitolo, card con badge circolari numerati, sottotitolo e barra di accento;
+  campi con bordo di focus, pulsanti e intestazioni dell'elenco più leggibili; barra di stato
+  più compatta. Editor e anteprima hanno testata, barra di ricerca, area testo e piè di pagina
+  coerenti.
+- **Riepilogo visivo degli stati** nell'elenco prove: tre indicatori colorati (Pronte, Da
+  controllare, Escluse) aggiornati con filtro e ordinamento; le righe `DA_ABBINARE` restano
+  in ambra.
+- **Indicatori OCR/PDF cliccabili**: mostrano una guida con lo stato degli strumenti, cosa
+  funziona senza e i comandi di installazione (anche menu Guida → Strumenti OCR e PDF).
+  **F1** apre "Come si usa".
+- **Editor più sicuro**: se il file viene modificato da un altro programma dopo l'apertura,
+  il salvataggio chiede conferma (risposta predefinita: no) prima di sovrascrivere;
+  annullando, il testo esterno resta intatto.
+- **Sicurezza**: lettura dei file di testo (classe, elenchi, consegna, griglia, istruzioni)
+  tollerante anche ai file ANSI/cp1252; CSV limitati a 20 MB; testo dei PDF limitato a 20 MB;
+  XML interni di DOCX/ODT rifiutati se contengono DTD o entità; immagine non leggibile o
+  troppo grande segnalata con un messaggio chiaro; nome profilo limitato a 60 caratteri e
+  cartelle profilo non valide ignorate; nomi schede feedback limitati a 80 caratteri e resi
+  univoci; caratteri di controllo rimossi dal nome del foglio Excel; lettura
+  dell'intestazione del file per l'IA limitata a 256 KB; scrittura atomica con `fsync`.
+- **Prestazioni e robustezza**: pagine PDF ordinate numericamente (1, 2, ..., 10) invece che
+  alfabeticamente; un solo controllo dello stato di ogni prova nell'elenco; elenco aggiornato
+  con cancellazione in blocco; controllo dei duplicati in una sola passata; lettura di classe
+  ed elenchi con un unico helper; errori di lettura del file per l'IA gestiti nella copia
+  negli appunti; apostrofo di protezione rimosso anche per celle che iniziano con tabulazione.
+- **Pulizia**: rimosse le chiavi colore non usate; stato delle prove centralizzato in
+  `stato_prova`; testi di aiuto aggiornati.
+- **Test**: +6 di logica (`test_lettura_testo_in_ansi`, `test_limite_dimensione_csv`,
+  `test_elenco_profili_ignora_cartelle_non_valide`, `test_stato_prova`,
+  `test_xml_con_dtd_rifiutato`, `test_ordine_pagine_naturale`) e +2 GUI
+  (`test_editor_avviso_modifica_esterna`, `test_guida_strumenti`).
+  Totale: 63 test di logica + 14 GUI (77).
+
 ## 0.30.0
 
 - **`pubblica.bat`**: doppio clic → esegue i test, poi `git add`, `commit`, tag `v0.30.0`,

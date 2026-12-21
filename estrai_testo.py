@@ -18,6 +18,7 @@ import csv
 import functools
 import io
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -165,20 +166,27 @@ def _prepara_immagine(sorgente: Path, destinazione: Path) -> None:
     except ImportError:
         shutil.copyfile(sorgente, destinazione)
         return
-    with Image.open(sorgente) as img:
-        if img.width * img.height > MAX_PIXEL_IMMAGINE:
-            raise RuntimeError(
-                f"Immagine troppo grande ({img.width}x{img.height} pixel, "
-                f"limite {MAX_PIXEL_IMMAGINE}): ridimensionala e riprova.")
-        img = ImageOps.exif_transpose(img).convert("L")
-        # Tesseract lavora meglio intorno ai 300 dpi: ingrandisci le immagini piccole.
-        if max(img.size) < 2000:
-            fattore = 2000 / max(img.size)
-            img = img.resize((round(img.width * fattore), round(img.height * fattore)))
-        img = ImageOps.autocontrast(img)
-        img = ImageEnhance.Sharpness(img).enhance(1.5)
-        # Salva senza EXIF/metadati dell'originale.
-        img.save(destinazione, format="PNG")
+    try:
+        with Image.open(sorgente) as img:
+            if img.width * img.height > MAX_PIXEL_IMMAGINE:
+                raise RuntimeError(
+                    f"Immagine troppo grande ({img.width}x{img.height} pixel, "
+                    f"limite {MAX_PIXEL_IMMAGINE}): ridimensionala e riprova.")
+            img = ImageOps.exif_transpose(img).convert("L")
+            # Tesseract lavora meglio intorno ai 300 dpi: ingrandisci le immagini piccole.
+            if max(img.size) < 2000:
+                fattore = 2000 / max(img.size)
+                img = img.resize((round(img.width * fattore), round(img.height * fattore)))
+            img = ImageOps.autocontrast(img)
+            img = ImageEnhance.Sharpness(img).enhance(1.5)
+            # Salva senza EXIF/metadati dell'originale.
+            img.save(destinazione, format="PNG")
+    except RuntimeError:
+        raise
+    except Image.DecompressionBombError as errore:
+        raise RuntimeError(f"Immagine troppo grande ({sorgente.name}): {errore}") from errore
+    except (OSError, ValueError) as errore:
+        raise RuntimeError(f"Immagine non leggibile ({sorgente.name}): {errore}") from errore
 
 
 def _ocr_immagine(percorso: Path, lingua: str) -> tuple[str, float | None]:
@@ -233,6 +241,14 @@ def _leggi_xml(archivio: zipfile.ZipFile, nome: str, etichetta: str) -> bytes:
     if len(contenuto) > MAX_XML_DOCUMENTO:
         raise RuntimeError(
             f"{etichetta}: {nome} troppo grande (limite {MAX_XML_DOCUMENTO})")
+    testa = contenuto[:65_536]
+    if testa.startswith((b"\xff\xfe", b"\xfe\xff")):
+        testo_testa = testa.decode("utf-16", errors="ignore")
+    else:
+        testo_testa = testa.decode("utf-8", errors="ignore")
+    testo_testa = testo_testa.lower()
+    if "<!doctype" in testo_testa or "<!entity" in testo_testa:
+        raise RuntimeError(f"{etichetta}: {nome} contiene DTD o entita' non ammessi")
     return contenuto
 
 
@@ -274,7 +290,21 @@ def _testo_pdf_incorporato(percorso: Path) -> str:
     with tempfile.TemporaryDirectory(prefix="pdf-prova-") as tmp:
         uscita = Path(tmp) / "testo.txt"
         _esegui(["pdftotext", "-layout", str(percorso), str(uscita)])
-        return uscita.read_text(encoding="utf-8", errors="replace")
+        try:
+            with uscita.open("rb") as file:
+                dati = file.read(MAX_TESTO_FILE + 1)
+        except OSError as errore:
+            raise RuntimeError(f"Testo del PDF non leggibile ({percorso.name}): {errore}") from errore
+        if len(dati) > MAX_TESTO_FILE:
+            raise RuntimeError(
+                f"Testo del PDF troppo grande (limite {MAX_TESTO_FILE} byte): {percorso.name}")
+        return dati.decode("utf-8", errors="replace")
+
+
+def _chiave_pagina(percorso: Path) -> tuple[int, str]:
+    """Ordina pagina-1, pagina-2, ..., pagina-10 in ordine numerico."""
+    numeri = re.findall(r"\d+", percorso.stem)
+    return (int(numeri[-1]) if numeri else 0, percorso.name)
 
 
 def _pagine_pdf_come_immagini(percorso: Path, cartella: Path, dpi: int = 300) -> list[Path]:
@@ -285,7 +315,7 @@ def _pagine_pdf_come_immagini(percorso: Path, cartella: Path, dpi: int = 300) ->
         )
     prefisso = cartella / "pagina"
     _esegui(["pdftoppm", "-png", "-r", str(dpi), str(percorso), str(prefisso)])
-    return sorted(cartella.glob("pagina-*.png"))
+    return sorted(cartella.glob("pagina-*.png"), key=_chiave_pagina)
 
 
 def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> RisultatoEstrazione:

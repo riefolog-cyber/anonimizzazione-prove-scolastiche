@@ -38,6 +38,7 @@ from comuni import (
     codice_valido,
     controlla_dimensione_file,
     leggi_righe_csv,
+    leggi_testo,
     scrivi_righe_csv,
     scrivi_testo_sicuro,
     senza_accenti,
@@ -62,10 +63,20 @@ def _file_revisione(revisione, codice):
     return Path(revisione) / f"{codice}.txt"
 
 
+def stato_prova(revisione, codice):
+    """Stato di una prova in revisione/: 'pronta', 'esclusa' o 'mancante'."""
+    if not codice_valido(codice):
+        return "mancante"
+    if _file_revisione(revisione, codice).exists():
+        return "pronta"
+    if (Path(revisione) / f"{codice}.txt{SUFFISSO_ESCLUSO}").exists():
+        return "esclusa"
+    return "mancante"
+
+
 def e_esclusa(revisione, codice):
     """True se il docente ha escluso la prova (testo rinominato in .escluso)."""
-    return (_file_revisione(revisione, codice).with_suffix(".txt" + SUFFISSO_ESCLUSO).exists()
-            and not _file_revisione(revisione, codice).exists())
+    return stato_prova(revisione, codice) == "esclusa"
 
 
 def escludi_prova(uscita, codice):
@@ -138,7 +149,7 @@ def carica_classe(percorso):
         return []
     controlla_dimensione_file(percorso, "elenco studenti")
     try:
-        contenuto = Path(percorso).read_text(encoding="utf-8-sig")
+        contenuto = leggi_testo(percorso)
     except OSError as errore:
         raise RuntimeError(f"File elenco studenti non leggibile ({percorso}): {errore}") from errore
     nomi = []
@@ -383,12 +394,13 @@ def _correggi_duplicati(mappa):
     per_studente = {}
     for riga in mappa.values():
         if riga["studente"] and riga["studente"] != "DA_ABBINARE":
-            per_studente.setdefault(riga["studente"], []).append(riga["file_originale"])
-    for studente, files in per_studente.items():
-        if len(files) > 1:
-            avviso = f"stesso studente in piu' file ({', '.join(files)}): controlla"
-            for riga in mappa.values():
-                if riga["studente"] == studente and avviso not in riga["nota_abbinamento"]:
+            per_studente.setdefault(riga["studente"], []).append(riga)
+    for studente, righe in per_studente.items():
+        if len(righe) > 1:
+            files = ", ".join(riga["file_originale"] for riga in righe)
+            avviso = f"stesso studente in piu' file ({files}): controlla"
+            for riga in righe:
+                if avviso not in riga["nota_abbinamento"]:
                     nota = riga["nota_abbinamento"]
                     riga["nota_abbinamento"] = f"{nota}; {avviso}" if nota else avviso
 
@@ -407,7 +419,7 @@ def _leggi_testo(percorso, predefinito, etichetta):
         return predefinito
     controlla_dimensione_file(percorso, etichetta)
     try:
-        return Path(percorso).read_text(encoding="utf-8-sig", errors="replace").strip() or predefinito
+        return leggi_testo(percorso).strip() or predefinito
     except OSError as errore:
         raise RuntimeError(f"File {etichetta} non leggibile ({percorso}): {errore}") from errore
 

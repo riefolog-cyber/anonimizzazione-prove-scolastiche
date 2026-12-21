@@ -34,6 +34,7 @@ from comuni import (
     FILE_VALUTAZIONI,
     NOMI_RISERVATI_WINDOWS,
     VERSIONE,
+    bundle_chiede_voto,
     codice_valido,
     leggi_righe_csv,
     scrivi_righe_csv,
@@ -281,17 +282,11 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
 
     mancanti = _scrivi_tabelle(percorso_uscita, percorso_xlsx, mappa, esiti, precedenti)
     avviso_voto = ""
-    percorso_bundle = lotto_dir / FILE_BUNDLE
-    if percorso_bundle.exists():
-        try:
-            testo_bundle = percorso_bundle.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            testo_bundle = ""
-        if "voto_proposto;motivazione_voto" in testo_bundle and not any(
-                esito.get("voto_proposto") for esito in esiti.values()):
-            avviso_voto = ("Il file per l'IA chiedeva la proposta di voto, ma la risposta non contiene "
-                           "voto_proposto/motivazione_voto: chiedila di nuovo all'IA includendo le "
-                           "ultime due colonne, oppure compila direttamente voto_docente.")
+    if bundle_chiede_voto(lotto_dir / FILE_BUNDLE) and not any(
+            esito.get("voto_proposto") for esito in esiti.values()):
+        avviso_voto = ("Il file per l'IA chiedeva la proposta di voto, ma la risposta non contiene "
+                       "voto_proposto/motivazione_voto: chiedila di nuovo all'IA includendo le "
+                       "ultime due colonne, oppure compila direttamente voto_docente.")
     return {
         "mappa": mappa,
         "esiti": len(esiti),
@@ -307,8 +302,9 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
 
 
 def _nome_file_sicuro(testo, codice):
-    """Nome file ricavato dallo studente, senza caratteri problematici."""
+    """Nome file ricavato dallo studente, senza caratteri problematici e non troppo lungo."""
     pulito = re.sub(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ' _-]+", "_", testo or "").strip(" ._")
+    pulito = pulito[:80].rstrip(" ._")
     if not pulito or pulito.upper() == "DA_ABBINARE":
         return f"DA_ABBINARE_{codice}"
     if pulito.upper() in NOMI_RISERVATI_WINDOWS:
@@ -319,8 +315,10 @@ def _nome_file_sicuro(testo, codice):
 def _ripristina_cella(valore):
     """Toglie l'apostrofo di protezione CSV, per l'uso in testo semplice."""
     valore = (valore or "").strip()
-    if valore.startswith("'") and valore[1:].lstrip(" \t\r\n\ufeff")[:1] in ("=", "+", "-", "@"):
-        return valore[1:]
+    if valore.startswith("'"):
+        resto = valore[1:]
+        if resto[:1] in ("\t", "\r") or resto.lstrip(" \t\r\n\ufeff")[:1] in ("=", "+", "-", "@"):
+            return resto
     return valore
 
 
@@ -338,9 +336,12 @@ def esporta_feedback(tabella, cartella=None):
             continue
         codice = (riga.get("codice") or "").strip() or "PROVA"
         studente = (riga.get("studente") or "").strip()
-        nome = _nome_file_sicuro(studente, codice)
-        if nome.lower() in usati:
-            nome = f"{nome}_{codice}"
+        base_nome = _nome_file_sicuro(studente, codice)
+        nome = base_nome
+        contatore = 1
+        while nome.lower() in usati:
+            nome = f"{base_nome}_{codice}" if contatore == 1 else f"{base_nome}_{codice}_{contatore}"
+            contatore += 1
         usati.add(nome.lower())
         percorso = destinazione / f"{nome}.txt"
         righe = [f"Scheda di feedback - {studente or 'studente'}", "", feedback]
@@ -366,8 +367,8 @@ def main():
 
     try:
         risultato = esegui_trascodifica(args.risposta, lotto=args.lotto, uscita=args.uscita)
-    except FileNotFoundError as errore:
-        print(errore, file=sys.stderr)
+    except (OSError, RuntimeError, ValueError) as errore:
+        print(f"Errore: {errore}", file=sys.stderr)
         return 2
 
     print(f"Prove in mappa: {len(risultato['mappa'])}; righe lette dalla risposta: {risultato['esiti']}")

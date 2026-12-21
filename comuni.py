@@ -27,8 +27,9 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.30.0"
+VERSIONE = "0.31.0"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
+MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 
 # Nomi di file/cartelle non utilizzabili su Windows: prefisso "_" quando servono come nome.
 NOMI_RISERVATI_WINDOWS = {
@@ -84,6 +85,8 @@ def scrivi_bytes_sicuro(percorso, dati):
     try:
         with os.fdopen(descrittore, "wb") as file:
             file.write(dati)
+            file.flush()
+            os.fsync(file.fileno())
         os.replace(temporaneo, percorso)
     except BaseException:
         try:
@@ -98,12 +101,25 @@ def scrivi_testo_sicuro(percorso, testo, encoding="utf-8"):
     scrivi_bytes_sicuro(percorso, testo.encode(encoding))
 
 
+def leggi_testo(percorso, encoding="utf-8-sig"):
+    """Legge un file di testo; se non e' UTF-8 ripiega su cp1252 (file ANSI)."""
+    dati = Path(percorso).read_bytes()
+    try:
+        return dati.decode(encoding)
+    except UnicodeDecodeError:
+        return dati.decode("cp1252", errors="replace")
+
+
 def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):
     """Righe di un CSV come dizionari; accetta file con o senza BOM e salvati in ANSI."""
     percorso = Path(percorso)
     if not percorso.exists():
         return []
-    dati = percorso.read_bytes()
+    with percorso.open("rb") as file:
+        dati = file.read(MAX_FILE_CSV + 1)
+    if len(dati) > MAX_FILE_CSV:
+        raise RuntimeError(
+            f"File CSV troppo grande (limite {MAX_FILE_CSV} byte): {percorso}")
     try:
         testo = dati.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -111,6 +127,22 @@ def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):
         testo = dati.decode("cp1252", errors="replace")
     return [dict(riga) for riga in csv.DictReader(io.StringIO(testo, newline=""),
                                                   delimiter=delimiter)]
+
+
+def bundle_chiede_voto(percorso, limite=262_144):
+    """True/False se il file per l'IA chiede la proposta di voto; None se il file manca.
+
+    Legge solo l'inizio del file: l'intestazione della tabella sta prima delle prove.
+    """
+    percorso = Path(percorso)
+    if not percorso.exists():
+        return None
+    try:
+        with percorso.open("rb") as file:
+            contenuto = file.read(limite).decode("utf-8", errors="replace")
+    except OSError:
+        return False
+    return "voto_proposto;motivazione_voto" in contenuto
 
 
 def scrivi_righe_csv(percorso, campi, righe, delimiter=DELIMITATORE_CSV,

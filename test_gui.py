@@ -87,6 +87,9 @@ class TestGui(unittest.TestCase):
             app._passo1()
             self.assertEqual(len(app.tree.get_children()), 2)
             self.assertEqual(app.lbl_conteggio.cget("text"), "2 prove")
+            self.assertEqual(app.lbl_stato_pronte.cget("text"), "● Pronte: 2")
+            self.assertEqual(app.lbl_stato_attenzione.cget("text"), "● Da controllare: 0")
+            self.assertEqual(app.lbl_stato_escluse.cget("text"), "● Escluse: 0")
             self.assertIn("non ancora creato", app.lbl_bundle.cget("text"))
             # correzione manuale dello studente dalla GUI
             app.tree.selection_set(app.tree.get_children()[0])
@@ -158,6 +161,56 @@ class TestGui(unittest.TestCase):
             self.assertIn("Seconda riga.", percorso.read_text(encoding="utf-8"))
             self.assertEqual(editor.title(), "Revisione test")
             editor.destroy()
+        finally:
+            app.destroy()
+
+    def test_editor_avviso_modifica_esterna(self):
+        app = self._nuova_app()
+        try:
+            percorso = self.tmp / "esterno.txt"
+            percorso.write_text("originale\n", encoding="utf-8")
+            editor = self.gui.EditorTesto(app, percorso, titolo="Revisione esterna")
+            editor.withdraw()
+            editor.update()
+            percorso.write_text("modificato da altro programma\n", encoding="utf-8")
+            editor.testo.insert("end", "aggiunta locale\n")
+            originale_ask = messagebox.askyesno
+            domande = []
+            messagebox.askyesno = lambda *a, **k: (domande.append(a), False)[1]
+            try:
+                editor.salva()
+            finally:
+                messagebox.askyesno = originale_ask
+            self.assertTrue(domande)
+            self.assertEqual(percorso.read_text(encoding="utf-8"),
+                             "modificato da altro programma\n")
+            self.assertIn("cambiato su disco", editor.etichetta_stato.cget("text"))
+            messagebox.askyesno = lambda *a, **k: True
+            try:
+                editor.salva()
+            finally:
+                messagebox.askyesno = originale_ask
+            self.assertIn("aggiunta locale", percorso.read_text(encoding="utf-8"))
+            editor.destroy()
+        finally:
+            app.destroy()
+
+    def test_guida_strumenti(self):
+        app = self._nuova_app()
+        try:
+            chiamate = []
+            originale = messagebox.showinfo
+            messagebox.showinfo = lambda *a, **k: chiamate.append((a, k))
+            try:
+                app._mostra_guida_strumenti()
+            finally:
+                messagebox.showinfo = originale
+            self.assertTrue(chiamate)
+            titolo = chiamate[0][0][0]
+            testo = " ".join(str(argomento) for argomento in chiamate[0][0])
+            self.assertEqual(titolo, "Strumenti OCR e PDF")
+            self.assertIn("Tesseract", testo)
+            self.assertIn("Poppler", testo)
         finally:
             app.destroy()
 

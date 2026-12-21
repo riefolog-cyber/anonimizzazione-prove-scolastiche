@@ -127,6 +127,24 @@ class TestComuni(unittest.TestCase):
             righe = comuni.leggi_righe_csv(percorso)
             self.assertEqual(righe, [{"a": "'=1+1", "b": "ok"}])
 
+    def test_lettura_testo_in_ansi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "classe_ansi.txt"
+            percorso.write_bytes("Niccolò Verdi\r\n".encode("cp1252"))
+            self.assertEqual(comuni.leggi_testo(percorso).strip(), "Niccolò Verdi")
+            self.assertEqual(lotto.carica_classe(percorso), ["Niccolò Verdi"])
+
+    def test_limite_dimensione_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "enorme.csv"
+            percorso.write_text("codice;studente\nABCDE;Mario Rossi\n", encoding="utf-8")
+            originale = comuni.MAX_FILE_CSV
+            comuni.MAX_FILE_CSV = 10
+            try:
+                with self.assertRaises(RuntimeError):
+                    comuni.leggi_righe_csv(percorso)
+            finally:
+                comuni.MAX_FILE_CSV = originale
     def test_lettura_csv_in_ansi(self):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "ansi.csv"
@@ -179,6 +197,15 @@ class TestProfili(unittest.TestCase):
         self.assertEqual(profili.nome_profilo_sicuro("../CON"), "_CON")
         self.assertEqual(profili.nome_profilo_sicuro("A/B:C"), "A_B_C")
         self.assertEqual(profili.nome_profilo_sicuro("   "), "profilo")
+        self.assertLessEqual(len(profili.nome_profilo_sicuro("x" * 100)), 60)
+
+    def test_elenco_profili_ignora_cartelle_non_valide(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cartella = Path(tmp) / profili.CARTELLA_PROFILI
+            cattiva = cartella / ("x" * 70)
+            cattiva.mkdir(parents=True)
+            (cattiva / "consegna.txt").write_text("x", encoding="utf-8")
+            self.assertEqual(profili.elenco_profili(tmp), [])
 
     def test_crea_elenca_e_percorsi(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -613,6 +640,7 @@ class TestTrascodifica(unittest.TestCase):
         self.assertEqual(trascodifica._nome_file_sicuro("A/B:C*D", "ABCDE"), "A_B_C_D")
         self.assertEqual(trascodifica._nome_file_sicuro("", "ABCDE"), "DA_ABBINARE_ABCDE")
         self.assertEqual(trascodifica._nome_file_sicuro("Mario Rossi", "ABCDE"), "Mario Rossi")
+        self.assertLessEqual(len(trascodifica._nome_file_sicuro("x" * 200, "ABCDE")), 80)
 
     def test_feedback_ripristina_apostrofo(self):
         cartella = self.base / "feedback-apice"
@@ -630,6 +658,7 @@ class TestTrascodifica(unittest.TestCase):
     def test_ripristina_cella_con_spazi(self):
         self.assertEqual(trascodifica._ripristina_cella("' - nota"), " - nota")
         self.assertEqual(trascodifica._ripristina_cella("'=x"), "=x")
+        self.assertEqual(trascodifica._ripristina_cella("'\t=nota"), "\t=nota")
         self.assertEqual(trascodifica._ripristina_cella("normale"), "normale")
         self.assertEqual(trascodifica._ripristina_cella(""), "")
 
@@ -730,6 +759,43 @@ class TestTrascodifica(unittest.TestCase):
 
 
 class TestEstrazione(unittest.TestCase):
+    def test_stato_prova(self):
+        base = crea_cartella_temporanea({"a.txt": PROVA_MARIO})
+        try:
+            uscita = base / "uscita"
+            lotto.elabora_lotto(base / "prove", classe=base / "classe.txt",
+                                uscita=uscita, log=lambda *_a: None)
+            codice = lotto.leggi_mappa(uscita / lotto.FILE_MAPPA)["a.txt"]["codice"]
+            revisione = uscita / lotto.CARTELLA_REVISIONE
+            self.assertEqual(lotto.stato_prova(revisione, codice), "pronta")
+            self.assertTrue(lotto.escludi_prova(uscita, codice))
+            self.assertEqual(lotto.stato_prova(revisione, codice), "esclusa")
+            self.assertTrue(lotto.e_esclusa(revisione, codice))
+            self.assertTrue(lotto.reintegra_prova(uscita, codice))
+            self.assertEqual(lotto.stato_prova(revisione, codice), "pronta")
+            self.assertEqual(lotto.stato_prova(revisione, "../../x"), "mancante")
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_xml_con_dtd_rifiutato(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "con_dtd.docx"
+            xml = ('<?xml version="1.0"?>'
+                   '<!DOCTYPE foo [<!ENTITY x "testo">]>'
+                   '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                   '<w:body><w:p><w:r><w:t>&x;</w:t></w:r></w:p></w:body></w:document>')
+            with zipfile.ZipFile(percorso, "w") as pacchetto:
+                pacchetto.writestr("word/document.xml", xml)
+            with self.assertRaises(RuntimeError):
+                estrai_testo(percorso)
+
+    def test_ordine_pagine_naturale(self):
+        import estrai_testo as modulo
+        pagine = [Path("pagina-10.png"), Path("pagina-2.png"), Path("pagina-1.png")]
+        ordinate = sorted(pagine, key=modulo._chiave_pagina)
+        self.assertEqual([p.name for p in ordinate],
+                         ["pagina-1.png", "pagina-2.png", "pagina-10.png"])
+
     def test_txt(self):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "prova.txt"

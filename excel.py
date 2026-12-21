@@ -127,8 +127,9 @@ def scrivi_xlsx(percorso, campi, righe, larghezze=None, nome_foglio="Valutazioni
     )
     # Nome foglio valido per Excel: niente caratteri vietati, niente apostrofi ai bordi,
     # massimo 31 caratteri.
-    foglio_nome = re.sub(r"[\[\]:*?/\\]", "_", str(nome_foglio or "Foglio"))[:31]
-    foglio_nome = foglio_nome.strip("'").strip() or "Foglio"
+    foglio_nome = _testo_pulito(nome_foglio or "Foglio")
+    foglio_nome = re.sub(r"[\[\]:*?/\\]", "_", foglio_nome)[:31]
+    foglio_nome = foglio_nome.strip(" '") or "Foglio"
     foglio_nome = escape(foglio_nome)
     workbook = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
