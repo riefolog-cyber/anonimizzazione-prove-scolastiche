@@ -30,7 +30,6 @@ from pathlib import Path
 
 from comuni import leggi_testo_limitato
 
-
 ESTENSIONI_IMMAGINE = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"}
 ESTENSIONI_DOCUMENTO = {".docx", ".odt"}
 SOGLIA_CONFIDENZA_BASSA = 70
@@ -52,7 +51,7 @@ class RisultatoEstrazione:
     avvisi: list[str] = field(default_factory=list)
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _ha(programma: str) -> bool:
     """Presenza di un eseguibile nel PATH (calcolata una sola volta per sessione)."""
     return bool(shutil.which(programma))
@@ -91,6 +90,15 @@ def aggiungi_percorsi_comuni():
         _lingua_ocr.cache_clear()
 
 
+def ricontrolla_strumenti():
+    """Rilegge PATH e cache: F5 riconosce un OCR o Poppler installato dopo l'avvio."""
+    global _percorsi_aggiunti
+    _percorsi_aggiunti = False
+    _ha.cache_clear()
+    _lingua_ocr.cache_clear()
+    aggiungi_percorsi_comuni()
+
+
 def strumenti_disponibili() -> dict[str, bool]:
     """Stato di OCR e PDF, usato dalla GUI per mostrare gli indicatori."""
     aggiungi_percorsi_comuni()
@@ -107,14 +115,14 @@ def versioni_strumenti() -> dict[str, str]:
     if _ha("tesseract"):
         try:
             versioni["tesseract"] = _esegui(["tesseract", "--version"]).stdout.splitlines()[0].strip()
-        except Exception:
+        except (OSError, RuntimeError, IndexError):
             versioni["tesseract"] = "presente"
     if _ha("pdftotext"):
         try:
             risultato = _esegui(["pdftotext", "-v"])
             testo = (risultato.stdout + risultato.stderr).strip()
             versioni["pdftotext"] = testo.splitlines()[0].strip() if testo else "presente"
-        except Exception:
+        except (OSError, RuntimeError, IndexError):
             versioni["pdftotext"] = "presente"
     return versioni
 
@@ -141,12 +149,12 @@ def _esegui(comando: list[str]) -> subprocess.CompletedProcess:
     return risultato
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _lingua_ocr() -> str:
     """Preferisce italiano+inglese; ripiega sulle lingue installate."""
     try:
         out = _esegui(["tesseract", "--list-langs"]).stdout
-    except Exception:
+    except (OSError, RuntimeError):
         return "ita+eng"
     lingue = {r.strip() for r in out.splitlines()[1:] if r.strip()}
     if {"ita", "eng"} <= lingue:
@@ -250,7 +258,7 @@ def _leggi_xml(archivio: zipfile.ZipFile, nome: str, etichetta: str) -> bytes:
         testo_completo = contenuto.decode("utf-16", errors="ignore").lower()
         pericoloso = "<!doctype" in testo_completo or "<!entity" in testo_completo
     else:
-        pericoloso = re.search(rb"<!(?:doctype|entity)", contenuto, re.I) is not None
+        pericoloso = re.search(rb"<!(?:doctype|entity)", contenuto, re.IGNORECASE) is not None
     if pericoloso:
         raise RuntimeError(f"{etichetta}: {nome} contiene DTD o entita' non ammessi")
     return contenuto

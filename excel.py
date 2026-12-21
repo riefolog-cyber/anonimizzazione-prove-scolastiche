@@ -14,7 +14,7 @@ from xml.sax.saxutils import escape
 
 from comuni import scrivi_bytes_sicuro
 
-_RE_XML_VIETATI = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_RE_XML_VIETATI = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069]")
 
 _CONTENT_TYPES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">

@@ -39,7 +39,11 @@ def elenco_profili(base):
     cartella = _cartella_profili(base)
     if not cartella.is_dir():
         return []
-    nomi = [voce.name for voce in cartella.iterdir()
+    try:
+        voci = list(cartella.iterdir())
+    except OSError:
+        return []
+    nomi = [voce.name for voce in voci
             if voce.is_dir() and nome_profilo_sicuro(voce.name) == voce.name
             and (voce / NOMI_FILE["consegna"]).exists()]
     return sorted(nomi, key=str.lower)
@@ -59,7 +63,7 @@ def crea_profilo(base, nome, consegna="", griglia="", istruzioni=""):
     cartella = _cartella_profili(base) / pulito
     if cartella.exists():
         raise FileExistsError(f"Profilo gia' esistente: {pulito}")
-    cartella.mkdir(parents=True, exist_ok=True)
+    cartella.mkdir(parents=True, exist_ok=False)
     contenuti = {"consegna": consegna, "griglia": griglia, "istruzioni": istruzioni}
     percorsi = {}
     for chiave, file in NOMI_FILE.items():

@@ -24,7 +24,12 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from anonimizza import anonimizza, carica_elenco, compila_termini, righe_da_ricontrollare
+from anonimizza import (
+    anonimizza,
+    carica_elenco,
+    compila_termini,
+    righe_da_ricontrollare,
+)
 from comuni import (
     CARTELLA_BACKUP,
     CARTELLA_FEEDBACK,
@@ -44,7 +49,12 @@ from comuni import (
     scrivi_testo_sicuro,
     senza_accenti,
 )
-from estrai_testo import ESTENSIONI_DOCUMENTO, ESTENSIONI_IMMAGINE, estrai_testo
+from estrai_testo import (
+    ESTENSIONI_DOCUMENTO,
+    ESTENSIONI_IMMAGINE,
+    MAX_TESTO_FILE,
+    estrai_testo,
+)
 
 ESTENSIONI_SUPPORTATE = {".txt", ".pdf"} | ESTENSIONI_IMMAGINE | ESTENSIONI_DOCUMENTO
 
@@ -53,6 +63,8 @@ ALFABETO_CODICE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LUNGHEZZA_CODICE = 5
 # Quante prove estrarre (OCR/PDF) contemporaneamente: 2 tiene basso l'uso di CPU/disco.
 MAX_ESTRAZIONI_PARALLELE = 2
+# Limite complessivo del file unico per l'IA: evita bundle enormi con molte prove.
+MAX_TESTO_BUNDLE = 40_000_000
 
 CARTELLA_REVISIONE = "revisione"
 FILE_MARCATORE = ".lotto-docente"
@@ -140,7 +152,10 @@ def cartella_lotto_gestita(uscita):
     nomi_ammessi = {FILE_MAPPA, FILE_RAPPORTO, FILE_BUNDLE, FILE_VALUTAZIONI,
                     FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA, FILE_RICHIESTA_VOTO,
                     FILE_MARCATORE, CARTELLA_REVISIONE, CARTELLA_FEEDBACK, CARTELLA_BACKUP}
-    voci = {voce.name for voce in uscita.iterdir()}
+    try:
+        voci = {voce.name for voce in uscita.iterdir()}
+    except OSError:
+        return False
     return FILE_MAPPA in voci and voci <= nomi_ammessi
 
 
@@ -184,7 +199,7 @@ def carica_classe(percorso):
         riga = riga.strip()
         if riga and not riga.startswith("#"):
             nome = re.sub(r"\s+", " ", riga)
-            chiave = nome.casefold()
+            chiave = senza_accenti(nome).casefold()
             if chiave not in visti:
                 visti.add(chiave)
                 nomi.append(nome)
@@ -205,7 +220,7 @@ def termini_da_classe(nomi):
 def compila_schemi_nomi(nomi):
     """Compila una sola volta le espressioni regolari dei nomi (accenti e spazi tollerati)."""
     return [
-        (nome, re.compile(r"\b" + r"\s+".join(re.escape(p) for p in senza_accenti(nome).split()) + r"\b", re.I))
+        (nome, re.compile(r"\b" + r"\s+".join(re.escape(p) for p in senza_accenti(nome).split()) + r"\b", re.IGNORECASE))
         for nome in nomi
     ]
 
@@ -281,8 +296,12 @@ def imposta_studente(uscita, codice, studente):
 def elenco_prove(percorso):
     p = Path(percorso)
     if p.is_dir():
+        try:
+            voci = sorted(p.iterdir())
+        except OSError as errore:
+            raise RuntimeError(f"Cartella prove non leggibile ({p}): {errore}") from errore
         return [
-            f for f in sorted(p.iterdir())
+            f for f in voci
             if f.is_file()
             and f.suffix.lower() in ESTENSIONI_SUPPORTATE
             and not f.name.startswith(".")
@@ -301,6 +320,7 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False,
     Restituisce {"incluse": numero, "escluse": [{"codice", "file_originale", "motivo"}]}.
     """
     presenti, escluse = [], []
+    dimensione_totale = 0
     for riga in sorted(mappa.values(), key=lambda r: r["codice"]):
         file_testo = _file_revisione(revisione, riga["codice"])
         if not file_testo.exists():
@@ -310,7 +330,20 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False,
                             "file_originale": riga["file_originale"],
                             "motivo": motivo})
             continue
-        presenti.append((riga["codice"], file_testo.read_text(encoding="utf-8", errors="replace").strip()))
+        try:
+            dimensione_totale += file_testo.stat().st_size
+        except OSError as errore:
+            raise RuntimeError(f"Testo in revisione non leggibile ({file_testo}): {errore}") from errore
+        if dimensione_totale > MAX_TESTO_BUNDLE:
+            raise RuntimeError(
+                f"Testi in revisione troppo grandi per un solo file per l'IA "
+                f"(oltre {MAX_TESTO_BUNDLE} byte): dividi le prove in piu' lotti.")
+        try:
+            testo_prova = leggi_testo_limitato(file_testo, MAX_TESTO_FILE,
+                                               f"testo revisionato {riga['codice']}").strip()
+        except OSError as errore:
+            raise RuntimeError(f"Testo in revisione non leggibile ({file_testo}): {errore}") from errore
+        presenti.append((riga["codice"], testo_prova))
 
     codici = ", ".join(codice for codice, _ in presenti) or "(nessuna prova)"
     regola_voto = (
@@ -336,8 +369,8 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False,
         esempio = [
             "",
             "Esempio di riga (codice fittizio, 8 colonne separate da punto e virgola):",
-            "K7QM2;nessuno;manca la conclusione;tesi chiara e due argomenti;aggiungi una conclusione;"
-            "media;6,5;tesi e argomenti solidi ma manca la conclusione",
+            ("K7QM2;nessuno;manca la conclusione;tesi chiara e due argomenti;aggiungi una conclusione;"
+             "media;6,5;tesi e argomenti solidi ma manca la conclusione"),
         ]
     sezione_istruzioni = []
     if istruzioni and istruzioni.strip():
@@ -412,8 +445,8 @@ def scrivi_rapporto(percorso, dettagli, mappa):
     righe += [
         "## Promemoria",
         "- Leggi e correggi i file in revisione/ prima di qualunque analisi IA.",
-        "- Per escludere una prova dal lotto cancella il suo file oppure rinominalo in"
-        " 'CODICE.txt.escluso' (dalla GUI: pulsante Escludi).",
+        ("- Per escludere una prova dal lotto cancella il suo file oppure rinominalo in"
+         " 'CODICE.txt.escluso' (dalla GUI: pulsante Escludi)."),
         "- Poi rilancia con --conferma-revisione per creare DA_CONDIVIDERE_con_agente.md.",
         "- NON_CONDIVIDERE_mappa_identita.csv e questo rapporto restano solo in locale.",
     ]
@@ -436,7 +469,7 @@ def _correggi_duplicati(mappa):
         riga["nota_abbinamento"] = _nota_senza_duplicati(riga.get("nota_abbinamento"))
         studente = (riga.get("studente") or "").strip()
         if studente and studente.upper() != "DA_ABBINARE":
-            per_studente.setdefault(studente.casefold(), []).append(riga)
+            per_studente.setdefault(senza_accenti(studente).casefold(), []).append(riga)
     for righe in per_studente.values():
         if len(righe) > 1:
             files = ", ".join(riga["file_originale"] for riga in righe)
@@ -450,7 +483,7 @@ def _estrai_sicuro(prova, lingua_ocr):
     """Estrae il testo di una prova senza propagare l'eccezione (una prova rotta non blocca il lotto)."""
     try:
         return estrai_testo(prova, lingua_ocr=lingua_ocr), None
-    except Exception as errore:
+    except Exception as errore:  # noqa: BLE001 - una prova rotta non deve fermare le altre
         return None, errore
 
 
@@ -505,7 +538,7 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
     voci_report = [None] * len(prove)
     da_estrarre = []
 
-    for indice, prova in enumerate(prove):
+    for indice, prova in enumerate(prove):  # noqa: PLR1704 - nome storico del ciclo
         riga = mappa.get(prova.name)
         if riga and e_esclusa(revisione, riga["codice"]):
             voci_report[indice] = {
@@ -569,8 +602,8 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
 
         righe_dettaglio = [
             f"- File: {prova.name}",
-            f"- Estrazione: {estrazione.tipo}, pagine {estrazione.pagine}, "
-            f"OCR: {'si' if estrazione.ocr_usato else 'no'}",
+            (f"- Estrazione: {estrazione.tipo}, pagine {estrazione.pagine}, "
+             f"OCR: {'si' if estrazione.ocr_usato else 'no'}"),
         ]
         if estrazione.confidenza_media is not None:
             righe_dettaglio.append(f"- Confidenza OCR media: {estrazione.confidenza_media:.0f}% (indicativa)")

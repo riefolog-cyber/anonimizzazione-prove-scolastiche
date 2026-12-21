@@ -23,7 +23,12 @@ import re
 import sys
 from pathlib import Path
 
-from comuni import MAX_FILE_CONFIGURAZIONE, leggi_testo_limitato, scrivi_testo_sicuro, senza_accenti
+from comuni import (
+    MAX_FILE_CONFIGURAZIONE,
+    leggi_testo_limitato,
+    scrivi_testo_sicuro,
+    senza_accenti,
+)
 from estrai_testo import MAX_TESTO_FILE, estrai_testo
 
 PATTERN = [
@@ -33,7 +38,7 @@ PATTERN = [
     ("DATA", re.compile(r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b")),
     # Riga di intestazione "Classe: ..." anche con OCR imperfetto (4*B, 47 B):
     ("CLASSE", re.compile(r"(?im)^[ \t]*(?:classe|sezione|sez\.)[ \t]*[:\-][^\n]*$")),
-    ("CLASSE", re.compile(r"\b(?:classe|sez(?:ione)?\.?)\s*[1-5]\s*[\^°*]?\s*[A-Za-z]\b|\b[1-5]\s*[\^°*]\s*[A-Za-z]\b", re.I)),
+    ("CLASSE", re.compile(r"\b(?:classe|sez(?:ione)?\.?)\s*[1-5]\s*[\^°*]?\s*[A-Za-z]\b|\b[1-5]\s*[\^°*]\s*[A-Za-z]\b", re.IGNORECASE)),
     ("DATO_SCOLASTICO_SENSIBILE", re.compile(r"\b(?:PEI|PDP|DSA|BES|104)\b")),
 ]
 
@@ -75,7 +80,7 @@ def compila_termini(termini):
         if variante:
             tutte.add(variante)
     uniti = "|".join(re.escape(t) for t in sorted(tutte, key=len, reverse=True))
-    return re.compile(r"\b(?:" + uniti + r")\b", re.I)
+    return re.compile(r"\b(?:" + uniti + r")\b", re.IGNORECASE)
 
 
 def anonimizza(testo, termini, schema=None):

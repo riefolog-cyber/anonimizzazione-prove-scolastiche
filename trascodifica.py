@@ -62,11 +62,12 @@ CAMPI_TABELLA = [
 NESSUNA_RISPOSTA = "NESSUN ESITO DALLA RISPOSTA"
 MAX_LUNGHEZZA_CELLA = 4000
 MAX_DIMENSIONE_RISPOSTA = 2_000_000  # oltre: la risposta viene troncata (difesa da file enormi)
-_RE_CONTROLLO = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# Include i marcatori bidirezionali: possono nascondere il testo reale in Excel.
+_RE_CONTROLLO = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
 
 
 def _pulisci(testo):
-    """Rimuove caratteri di controllo, compatta spazi e limita celle enormi."""
+    """Rimuove caratteri di controllo e bidirezionali, compatta spazi e limita celle enormi."""
     testo = _RE_CONTROLLO.sub(" ", testo or "")
     testo = " ".join(testo.split())
     if len(testo) > MAX_LUNGHEZZA_CELLA:
@@ -222,7 +223,7 @@ def _backup_tabella(percorsi):
     """Prima di sovrascrivere, salva in backup/ una copia con data e ora dei file esistenti."""
     creati = []
     cartelle = set()
-    marca = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    marca = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
     for percorso in percorsi:
         percorso = Path(percorso)
         if percorso.exists():

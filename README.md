@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.33.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.35.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -17,7 +17,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   un clic collega consegna, griglia e istruzioni di un profilo. Sotto: prove, `classe.txt`,
   cartella di uscita, consegna, griglia, **istruzioni per l'IA** (opzionale), termini extra —
   con "Sfoglia…", pulsanti "Modifica…" (editor integrato con ricerca e conteggio parole),
-  anche per `classe.txt` e per i termini extra, e "Ripristina percorsi demo".
+  anche per `classe.txt` e per i termini extra, e "Ripristina percorsi demo". Con il tasto
+  destro su un campo percorso puoi **copiare il percorso** o aprire la sua cartella.
   Scegliendo la cartella prove la barra di stato dice subito **quanti file supportati** contiene
   (`.txt`, `.docx`, `.odt`, `.pdf`, immagini) o perché non ne trova.
   I percorsi scelti (e il profilo selezionato) vengono **ricordati** (`impostazioni_gui.json`).
@@ -38,7 +39,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   e **Studente…** per correggere l'abbinamento del codice selezionato (le righe `DA_ABBINARE`
   sono evidenziate e contate nel riquadro "da abbinare").
 - **2 - Crea il file da dare all'agente IA**: si abilita solo dopo aver spuntato
-  "Ho letto e corretto i testi in revisione/"; se consegna o griglia mancano (o il file non
+  "Ho letto e corretto i testi in revisione/" (la conferma si azzera quando rilanci il
+  punto 1 o cambi cartella prove/uscita); se consegna o griglia mancano (o il file non
   esiste) chiede conferma, perché il feedback sarebbe generico; crea
   `DA_CONDIVIDERE_con_agente.md`
   con "Apri file per l'IA", "Copia per la chat" (negli appunti) e **Anteprima** (finestra in
@@ -73,20 +75,21 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   l'IA chiedeva la proposta di voto e la risposta non la contiene, la GUI mostra un avviso
   e prepara `richiesta_voto.txt` (istruzioni + file per l'IA) da copiare negli appunti con
   un clic per chiedere di nuovo le due colonne.
-- **Grafica rinnovata**: palette blu/teal più contrastata, testata con marchio, pillola
-  versione e sottotitolo; card con fascia di intestazione tinta, badge circolari numerati con
-  accento bianco, sottotitolo, barra di accento e ombra leggera; barra strumenti e piè di
-  pagina di editor/anteprima su fondo tenue, con etichetta "Modifica"/"Sola lettura" in
-  testata; campi con bordo di focus e pulsanti con stati hover/pressed leggibili; elenco prove
-  con righe più alte e intestazioni più nette, colori di stato (verde "pronta", grigio
-  "esclusa", ambra "da controllare")
-  e tre indicatori di riepilogo (Pronte, Da controllare, Escluse) aggiornati con filtro e
-  ordinamento; barra di stato con indicatore "Solo locale". In alto due indicatori cliccabili
-  mostrano se OCR immagini e PDF sono disponibili e aprono una guida con lo stato e i comandi
-  di installazione; il pulsante **?** e **F1** aprono la guida rapida; in basso la **barra di stato**
-  riporta l'esito di ogni operazione (con **barra di avanzamento** durante i lavori); la
-  sezione 3 mostra un riepilogo dell'ultima tabella creata. Le card dei passi hanno badge
-  numerati 1 · 2 · 3. Gli avvisi importanti compaiono in una finestrella (es. impostazioni
+- **Grafica rinnovata**: palette azzurro/teal più luminosa, testata blu notte con marchio
+  arrotondato, pillola versione e sottotitolo; subito sotto una **barra di avanzamento
+  cliccabile** (Percorsi · 1 Anonimizza · 2 File per l'IA · 3 Tabella) mostra con ✓ quali file
+  esistono e porta alla sezione scelta. Le card hanno un filo di accento in alto, testata
+  tinta, badge numerati arrotondati con bordo bianco e ombra leggera; i pulsanti secondari
+  sono bianchi con bordo e rispondono al passaggio del mouse; l'elenco prove ha righe più
+  alte e intestazioni più nette, colori di stato (verde "pronta", grigio "esclusa", ambra
+  "da controllare") e tre indicatori di riepilogo (Pronte, Da controllare, Escluse)
+  aggiornati con filtro e ordinamento. La barra di stato è blu notte con indicatore
+  "Solo locale". In alto due indicatori cliccabili mostrano se OCR immagini e PDF sono
+  disponibili e aprono una guida con lo stato e i comandi di installazione; il pulsante **?**
+  e **F1** aprono la guida rapida; la barra di stato riporta l'esito di ogni operazione (con
+  **barra di avanzamento** durante i lavori); la sezione 3 mostra un riepilogo dell'ultima
+  tabella creata. Editor e anteprima hanno testata, etichetta "Modifica"/"Sola lettura" e
+  strumenti su fondo tenue. Gli avvisi importanti compaiono in una finestrella (es. impostazioni
   non più valide, prove senza testo, proposta di voto mancante, codici sconosciuti nella
   risposta).
 - Il pulsante **Svuota lotto…** azzera solo cartelle create dal programma (con conferma).
@@ -251,9 +254,15 @@ file (con le correzioni del docente) invece di rigenerarlo.
   duplicati in `classe.txt` (anche per maiuscole/minuscole e spazi) vengono rimossi. Il
   controllo DTD/entità XML copre tutto il documento (non solo i primi 64 KB); i nomi file
   delle schede feedback usano un codice sanificato; il nome del foglio Excel è escapato anche
-  per le virgolette; le impostazioni salvate controllano il tipo dei valori. I file di testo
-  sono letti anche se salvati in ANSI/cp1252; il nome del profilo è limitato a 60 caratteri,
-  i nomi delle schede feedback a 80.
+  per le virgolette; le impostazioni salvate controllano il tipo dei valori e vengono lette
+  con il limite di 5 MB. Il file per l'IA non può superare 40 MB complessivi (molte prove
+  troppo grandi vengono rifiutate con un messaggio chiaro); i profili nuovi leggono i file
+  con il limite di 5 MB; la cartella di uscita non può stare dentro la cartella delle prove
+  (controllo anche al punto 3); un percorso salvato non valido non blocca l'avvio e una
+  cartella profili non leggibile restituisce un elenco vuoto.
+  I caratteri bidirezionali sono rimossi da celle, Excel e schede. I file di testo sono letti
+  anche se salvati in ANSI/cp1252; il nome del profilo è limitato a 60 caratteri, i nomi
+  delle schede feedback a 80.
 - **Scritture atomiche con `fsync`**: i file vengono scritti in un temporaneo nella stessa
   cartella, sincronizzati su disco e poi sostituiti, per ridurre il rischio di file troncati.
 - **Prestazioni**: i termini dell'elenco sono sostituiti con un'unica espressione regolare
@@ -265,8 +274,14 @@ file (con le correzioni del docente) invece di rigenerarlo.
   parallelo (fino a 2 lavoratori) mantenendo l'ordine dei file nel rapporto e le pagine PDF
   vengono ordinate numericamente; lo stato di tutte le prove viene letto con una sola
   `scandir` della cartella `revisione/` e la tabella viene ricostruita con una cancellazione
-  in blocco; il controllo dei duplicati in mappa è lineare e confronta senza maiuscole;
-  l'intestazione del file per l'IA viene letta solo per i primi 256 KB.
+  in blocco; il controllo dei duplicati in mappa è lineare e confronta senza maiuscole e
+  accenti; lo stato della riga selezionata usa la cache dell'elenco (niente controlli
+  ripetuti sul disco); F5 ricontrolla anche OCR/PDF installati dopo l'avvio;
+  l'intestazione del file per l'IA viene letta solo per i primi 256 KB; la ricerca
+  nell'editor evidenzia al massimo 3000 corrispondenze per non bloccare testi enormi; il
+  conteggio di parole e caratteri si aggiorna al massimo ogni mezzo secondo mentre si digita;
+  la risposta dell'IA viene letta con un byte in più per segnalare il troncamento senza
+  caricare il file intero.
 
 ## Struttura del progetto
 
@@ -304,13 +319,13 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 73 test di logica
-python -m unittest test_gui -v          # 17 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 75 test di logica
+python -m unittest test_gui -v          # 18 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-73 test di logica (durata < 1 secondo) + 17 test GUI (saltati se non c'è un desktop):
+75 test di logica (durata < 1 secondo) + 18 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -334,10 +349,12 @@ file di configurazione, espressione regolare dei termini precompilata e riusata,
 mancante (errore chiaro, nessun file scritto), lettura di classe ed elenchi in ANSI,
 limite di dimensione dei CSV, profili con nomi lunghi o cartelle non valide ignorate,
 stato delle prove in revisione, DTD/entità rifiutati nei DOCX, ordine numerico delle pagine
-PDF, limite di 100 pagine PDF, elenco classe senza duplicati, anteprima della tabella
+PDF, limite di 100 pagine PDF, elenco classe senza duplicati (anche con accenti diversi),
+anteprima della tabella
 (riepilogo, apostrofo ripristinato, troncamento), lettura testo limitata, foglio Excel con
 virgolette, stati prove in blocco, duplicati senza maiuscole con avviso ricalcolato, scheda
-feedback con codice insicuro, DTD dopo un commento lungo, TXT in ANSI, formato non supportato.
+feedback con codice insicuro, DTD dopo un commento lungo, TXT in ANSI, formato non
+supportato, limite complessivo del file per l'IA.
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
@@ -349,7 +366,8 @@ riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scart
 avviso), percorsi inesistenti che bloccano i passi, avviso di modifica esterna prima del
 salvataggio nell'editor, guida agli strumenti OCR/PDF, filtro per stato, posizione del cursore,
 anteprima tabella, salvataggio della risposta, annulla/ripeti nell'editor, blocco del
-salvataggio se il file non è stato letto e ricarica dell'anteprima.
+salvataggio se il file non è stato letto e ricarica dell'anteprima; barra di avanzamento
+con ✓ dopo i passi; cartella di uscita dentro la cartella prove bloccata.
 
 ## Limiti
 

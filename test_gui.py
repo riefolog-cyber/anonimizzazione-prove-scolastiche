@@ -19,7 +19,7 @@ try:
     import tkinter as tk
     from tkinter import messagebox
     _TK_OK = True
-except Exception:  # pragma: no cover
+except Exception:  # noqa: BLE001 - tkinter puo' mancare in un ambiente senza desktop  # pragma: no cover
     _TK_OK = False
 
 
@@ -42,7 +42,7 @@ class TestGui(unittest.TestCase):
     def setUpClass(cls):
         try:
             import gui_lotto
-        except Exception as errore:  # pragma: no cover
+        except Exception as errore:  # noqa: BLE001 - la GUI puo' non essere importabile  # pragma: no cover
             raise unittest.SkipTest(f"gui non importabile: {errore}")
         cls.gui = gui_lotto
         cls.tmp = Path(tempfile.mkdtemp(prefix="test-gui-"))
@@ -86,6 +86,11 @@ class TestGui(unittest.TestCase):
             app.var_proponi_voto.set(True)
             app._passo1()
             self.assertEqual(len(app.tree.get_children()), 2)
+            self.assertIn("\u2713", app._lbl_stepper["passo1"].cget("text"))
+            app.var_conferma.set(True)
+            app._passo1()
+            self.assertFalse(app.var_conferma.get())
+            app._aggiorna_tutto()
             self.assertEqual(app.lbl_conteggio.cget("text"), "2 prove")
             self.assertEqual(app.lbl_stato_pronte.cget("text"), "● Pronte: 2")
             self.assertEqual(app.lbl_stato_attenzione.cget("text"), "● Da controllare: 0")
@@ -122,10 +127,11 @@ class TestGui(unittest.TestCase):
             app._passo2()
             self.assertTrue((self.tmp / "uscita" / lotto.FILE_BUNDLE).exists())
             self.assertIn("include la proposta di voto", app.lbl_bundle.cget("text"))
+            self.assertIn("\u2713", app._lbl_stepper["passo2"].cget("text"))
 
             mappa = lotto.leggi_mappa(self.tmp / "uscita" / lotto.FILE_MAPPA)
-            righe = ["codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza;"
-                     "voto_proposto;motivazione_voto"]
+            righe = [("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza;"
+                      "voto_proposto;motivazione_voto")]
             for riga in mappa.values():
                 righe.append(f"{riga['codice']};nessuno;nessuna;punti;feedback;media;6,5;motivo")
             app.txt_risposta.delete("1.0", "end")
@@ -138,6 +144,8 @@ class TestGui(unittest.TestCase):
             app._passo3()
             self.assertTrue((self.tmp / "uscita" / lotto.FILE_VALUTAZIONI).exists())
             self.assertTrue((self.tmp / "uscita" / comuni.FILE_VALUTAZIONI_XLSX).exists())
+            self.assertIn("\u2713", app._lbl_stepper["passo3"].cget("text"))
+            self.assertIn("\u2713", app._lbl_stepper["passo3"].cget("text"))
             self.assertIn("2 esiti letti", app.lbl_esito.cget("text"))
             app._anteprima_tabella()
             app.update()
@@ -488,6 +496,21 @@ class TestGui(unittest.TestCase):
             app._riepiloga_tabella()
             self.assertEqual(app.lbl_stato.cget("text"),
                              "Tabella: 2 righe, 1 con voto del docente compilato.")
+        finally:
+            app.destroy()
+
+    def test_cartella_dentro_e_cartella_uscita(self):
+        app = self._nuova_app()
+        try:
+            prove = self.tmp / "prove"
+            app.var_prove.set(str(prove))
+            app.var_uscita.set(str(prove / "uscita"))
+            self.assertTrue(self.gui._cartella_dentro(prove / "uscita", prove))
+            self.assertIn("dentro la cartella delle prove",
+                          app._problema_cartella_uscita())
+            app.var_uscita.set(str(self.tmp / "uscita"))
+            self.assertEqual(app._problema_cartella_uscita(), "")
+            self.assertFalse(self.gui._cartella_dentro(self.tmp / "uscita", prove))
         finally:
             app.destroy()
 

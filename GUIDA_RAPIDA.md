@@ -1,6 +1,8 @@
 # Guida rapida per il docente
 
-1. **Avvia**: doppio clic su `avvia_gui.bat`.
+1. **Avvia**: doppio clic su `avvia_gui.bat`. La barra in alto (Percorsi · 1 · 2 · 3)
+   mostra con ✓ le sezioni pronte e porta a quella scelta con un clic. Con il tasto destro
+   su un percorso lo copi o apri la sua cartella.
 2. **Prepara** (una volta): metti le prove in una cartella (`.txt`, `.docx`, `.odt`, `.pdf`,
    immagini; le sottocartelle non vengono lette) e crea `classe.txt` (un nome e cognome per
    riga; puoi aprirlo con **Modifica…** accanto al percorso). Per criteri già pronti scegli un
@@ -15,7 +17,8 @@
    conferma prima di sovrascriverlo. Per escludere una prova premi **Escludi dal lotto**.
    Se compare `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
 4. **2) Crea il file per l'agente IA** (spunta la conferma; la casella "proposta di voto" è
-   facoltativa) → usa **Anteprima** (barra in basso con Copia testo/Ricarica/Chiudi sempre visibile)
+   facoltativa). Se rilanci il punto 1 o cambi cartella prove/uscita, la conferma si azzera:
+   rileggi i testi prima di premere 2). → usa **Anteprima** (barra in basso con Copia testo/Ricarica/Chiudi sempre visibile)
    / **Copia per la chat** e incollalo in una chat IA.
    Se mancano consegna o griglia il programma chiede conferma (feedback generico).
 5. **3) Crea la tabella finale**: incolla la risposta dell'IA (puoi conservarla con **Salva
@@ -29,6 +32,7 @@ Promemoria:
 
 - Solo `DA_CONDIVIDERE_con_agente.md` va all'IA; tutto il resto resta in locale.
 - Clic sugli indicatori **OCR/PDF** in alto per sapere cosa serve; **F1** apre la guida.
+  Dopo aver installato OCR o PDF, premi **F5** per ricontrollare.
 - Se qualcosa non funziona: menu **Guida → Diagnostica** (copia il testo per assistenza).
 - Test automatici: `avvia_test.bat`.
 - Guida completa: `README.md` — novità per versione: `CHANGELOG.md`.

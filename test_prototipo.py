@@ -168,6 +168,12 @@ class TestComuni(unittest.TestCase):
             self.assertEqual(lotto.carica_classe(percorso),
                              ["Mario Rossi", "Giulia Bianchi"])
 
+    def test_carica_classe_deduplica_accenti(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "classe.txt"
+            percorso.write_text("Mario Rossi\nMario Ròssi\nGIULIA BIANCHI\n", encoding="utf-8")
+            self.assertEqual(lotto.carica_classe(percorso), ["Mario Rossi", "GIULIA BIANCHI"])
+
     def test_nomi_file_condivisi(self):
         self.assertEqual(lotto.FILE_MAPPA, comuni.FILE_MAPPA)
         self.assertEqual(lotto.FILE_BUNDLE, comuni.FILE_BUNDLE)
@@ -179,11 +185,11 @@ class TestComuni(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "grande.txt"
             percorso.write_text("x" * 100, encoding="utf-8")
-            comuni.controlla_dimensione_file(percorso, "prova", massimo=200)
+            self.assertEqual(comuni.leggi_testo_limitato(percorso, 200, "prova"), "x" * 100)
             with self.assertRaises(RuntimeError):
-                comuni.controlla_dimensione_file(percorso, "prova", massimo=50)
-            # file assente: nessun errore qui, lo segnala la lettura successiva
-            comuni.controlla_dimensione_file(Path(tmp) / "assente.txt", "prova")
+                comuni.leggi_testo_limitato(percorso, 50, "prova")
+            with self.assertRaises(FileNotFoundError):
+                comuni.leggi_testo_limitato(Path(tmp) / "assente.txt", 200, "prova")
 
     def test_scrittura_atomica(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -325,6 +331,18 @@ class TestLotto(unittest.TestCase):
         for riga in mappa.values():
             self.assertIn(f"## PROVA {riga['codice']}", bundle)
         self.assertIn("NON assegnare voti", bundle)
+
+    def test_bundle_rifiuta_revisione_troppo_grande(self):
+        self._elabora()
+        originale = lotto.MAX_TESTO_BUNDLE
+        lotto.MAX_TESTO_BUNDLE = 10
+        try:
+            with self.assertRaisesRegex(RuntimeError, "troppo grandi"):
+                self._elabora(conferma_revisione=True, consegna=self.base / "consegna.txt",
+                              griglia=self.base / "griglia.txt")
+        finally:
+            lotto.MAX_TESTO_BUNDLE = originale
+        self.assertFalse((self.uscita / lotto.FILE_BUNDLE).exists())
 
     def test_esclusione_reversibile(self):
         self._elabora()

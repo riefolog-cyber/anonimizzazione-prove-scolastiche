@@ -2,6 +2,48 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.35.0
+
+- **Sicurezza del flusso**: la conferma "Ho letto e corretto i testi" si azzera quando
+  rilanci il punto 1, quando cambi cartella prove o cartella di uscita e quando ripristini
+  la demo. Il punto 3 controlla anche che la cartella di uscita non sia dentro le prove.
+  Un percorso salvato non valido non blocca più l'avvio.
+- **Prestazioni**: lo stato della prova selezionata viene letto dalla cache creata durante
+  l'aggiornamento dell'elenco, senza due controlli sul disco a ogni clic; F5 ricontrolla
+  anche OCR e PDF appena installati, senza riavviare il programma.
+- **Dati**: i nomi duplicati in `classe.txt` e in mappa vengono confrontati anche senza
+  accenti (`Mario Rossi` = `Mario Ròssi`); il timer del filtro viene annullato alla chiusura.
+- **Robustezza**: una cartella profili non leggibile non blocca più l'avvio; la creazione
+  di un profilo non sovrascrive una cartella comparsa nel frattempo; eccezioni degli
+  strumenti esterni più precise; timestamp dei backup con fuso orario locale.
+- **Pulizia**: import ordinati e nomi regex aggiornati; `ruff check` non segnala errori.
+- **Test**: +1 di logica (`test_carica_classe_deduplica_accenti`); il flusso GUI controlla
+  che la conferma si azzeri dopo un nuovo punto 1. Totale: 75 test di logica + 18 GUI (93).
+
+## 0.34.0
+
+- **Restyling dell'interfaccia**: palette azzurro/teal più luminosa, testata blu notte con
+  marchio arrotondato e pillola versione; card con filo di accento in alto, testata tinta,
+  badge numerati arrotondati e ombra; pulsanti secondari bianchi con bordo; barra di stato
+  blu notte; editor e anteprima coordinati.
+- **Barra di avanzamento cliccabile** sotto la testata: Percorsi, 1 Anonimizza, 2 File per
+  l'IA e 3 Tabella. Mostra con ✓ i file già presenti e porta alla sezione scelta.
+- **Menu del tasto destro sui percorsi**: copia il percorso oppure apre la cartella del file.
+- **Sicurezza**: il file per l'IA ha un limite complessivo di 40 MB e i testi in revisione
+  vengono letti con il limite di 20 MB; i profili nuovi usano la lettura limitata a 5 MB;
+  le impostazioni vengono lette con il limite di 5 MB; la copia del file per l'IA e la
+  lettura della risposta usano letture limitate; la cartella di uscita non può stare dentro
+  la cartella delle prove; i caratteri bidirezionali sono rimossi dalle celle e da Excel;
+  le cartelle non leggibili producono un messaggio chiaro invece di un errore tecnico.
+- **Prestazioni**: la ricerca nell'editor si ferma alle prime 3000 corrispondenze per non
+  bloccare testi enormi; il conteggio di parole e caratteri si aggiorna al massimo ogni
+  mezzo secondo; le letture ripetute della risposta dell'IA usano un unico metodo limitato.
+- **Codice**: rimossa la vecchia funzione di controllo dimensione non più usata; meno
+  duplicazioni nella lettura della risposta e nei messaggi di errore.
+- **Test**: +1 di logica (`test_bundle_rifiuta_revisione_troppo_grande`) e +1 GUI
+  (`test_cartella_dentro_e_cartella_uscita`); i test del flusso controllano anche la barra
+  di avanzamento. Totale: 74 test di logica + 18 GUI (92).
+
 ## 0.33.0
 
 - **Restyling dell'interfaccia**: nuova palette blu/teal più contrastata, fascia di

@@ -27,7 +27,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.33.0"
+VERSIONE = "0.35.0"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 
@@ -63,17 +63,6 @@ def testo_sicuro_csv(valore):
     if testo[:1] in ("\t", "\r") or inizio in ("=", "+", "-", "@"):
         return "'" + testo
     return testo
-
-
-def controlla_dimensione_file(percorso, etichetta, massimo=MAX_FILE_CONFIGURAZIONE):
-    """Solleva RuntimeError se il file supera il limite (difesa da file enormi)."""
-    try:
-        dimensione = Path(percorso).stat().st_size
-    except OSError:
-        return  # il successivo read_text segnala l'errore di lettura
-    if massimo and dimensione > massimo:
-        raise RuntimeError(
-            f"File {etichetta} troppo grande ({dimensione} byte, limite {massimo}): {percorso}")
 
 
 def scrivi_bytes_sicuro(percorso, dati):
