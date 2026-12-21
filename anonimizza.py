@@ -23,7 +23,7 @@ import re
 import sys
 from pathlib import Path
 
-from comuni import controlla_dimensione_file, leggi_testo, scrivi_testo_sicuro, senza_accenti
+from comuni import MAX_FILE_CONFIGURAZIONE, leggi_testo_limitato, scrivi_testo_sicuro, senza_accenti
 from estrai_testo import MAX_TESTO_FILE, estrai_testo
 
 PATTERN = [
@@ -48,9 +48,8 @@ SPIE_PERSONALI = [
 def carica_elenco(percorso):
     if not percorso:
         return []
-    controlla_dimensione_file(percorso, "elenco termini")
     try:
-        contenuto = leggi_testo(percorso)
+        contenuto = leggi_testo_limitato(percorso, MAX_FILE_CONFIGURAZIONE, "elenco termini")
     except OSError as errore:
         raise RuntimeError(f"File elenco termini non leggibile ({percorso}): {errore}") from errore
     termini = []
@@ -125,9 +124,8 @@ def _leggi_contesto(percorso, predefinito, etichetta):
     """Legge un file di contesto opzionale (consegna, griglia) con errore chiaro."""
     if not percorso:
         return predefinito
-    controlla_dimensione_file(percorso, etichetta)
     try:
-        return leggi_testo(percorso).strip() or predefinito
+        return leggi_testo_limitato(percorso, MAX_FILE_CONFIGURAZIONE, etichetta).strip() or predefinito
     except OSError as errore:
         raise RuntimeError(f"File {etichetta} non leggibile ({percorso}): {errore}") from errore
 
@@ -165,9 +163,13 @@ def _esegui(args):
     # Se il docente ha gia' revisionato (ed eventualmente corretto) il testo, con
     # --conferma-revisione si usa quel file: rigenerarlo cancellerebbe le correzioni.
     if args.conferma_revisione and file_anonimizzato.exists():
-        controlla_dimensione_file(file_anonimizzato, "testo anonimizzato", MAX_TESTO_FILE)
+        try:
+            testo_revisionato = leggi_testo_limitato(file_anonimizzato, MAX_TESTO_FILE,
+                                                     "testo anonimizzato")
+        except OSError as errore:
+            raise RuntimeError(f"Testo anonimizzato non leggibile ({file_anonimizzato}): {errore}") from errore
         print(f"Uso il testo anonimizzato gia' revisionato: {file_anonimizzato}")
-        genera_prompt(uscita, leggi_testo(file_anonimizzato), args.consegna, args.griglia)
+        genera_prompt(uscita, testo_revisionato, args.consegna, args.griglia)
         return 0
 
     estrazione = estrai_testo(args.prova, lingua_ocr=args.lingua_ocr)

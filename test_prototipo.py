@@ -134,6 +134,14 @@ class TestComuni(unittest.TestCase):
             self.assertEqual(comuni.leggi_testo(percorso).strip(), "Niccolò Verdi")
             self.assertEqual(lotto.carica_classe(percorso), ["Niccolò Verdi"])
 
+    def test_lettura_testo_limitato(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "ansi.txt"
+            percorso.write_bytes("Niccolò Verdi".encode("cp1252"))
+            self.assertEqual(comuni.leggi_testo_limitato(percorso, 100), "Niccolò Verdi")
+            with self.assertRaises(RuntimeError):
+                comuni.leggi_testo_limitato(percorso, 5, "prova")
+
     def test_limite_dimensione_csv(self):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "enorme.csv"
@@ -271,6 +279,15 @@ class TestExcel(unittest.TestCase):
             with zipfile.ZipFile(percorso) as pacchetto:
                 workbook = pacchetto.read("xl/workbook.xml").decode("utf-8")
             self.assertIn('name="Foglio"', workbook)
+
+    def test_nome_foglio_con_virgolette(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "foglio_virgolette.xlsx"
+            excel.scrivi_xlsx(percorso, ["a"], [{"a": "x"}], nome_foglio='Foglio "1"')
+            with zipfile.ZipFile(percorso) as pacchetto:
+                workbook = pacchetto.read("xl/workbook.xml").decode("utf-8")
+            self.assertIn('name="Foglio &quot;1&quot;"', workbook)
+            ET.fromstring(workbook)
 
 
 class TestLotto(unittest.TestCase):
@@ -427,6 +444,37 @@ class TestLotto(unittest.TestCase):
         self.assertFalse(lotto.escludi_prova(self.uscita, "../../x"))
         self.assertFalse(lotto.reintegra_prova(self.uscita, "../../x"))
         self.assertFalse((self.base / "x.txt").exists())
+
+    def test_stati_prove_in_blocco(self):
+        self._elabora()
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        codice_mario = next(r["codice"] for r in mappa.values() if r["studente"] == "Mario Rossi")
+        self.assertTrue(lotto.escludi_prova(self.uscita, codice_mario))
+        revisione = self.uscita / lotto.CARTELLA_REVISIONE
+        codici = [r["codice"] for r in mappa.values()] + ["ZZZZZ", "../../x"]
+        stati = lotto.stati_prove(revisione, codici)
+        self.assertEqual(stati[codice_mario], "esclusa")
+        self.assertEqual(stati["ZZZZZ"], "mancante")
+        self.assertEqual(stati["../../x"], "mancante")
+        self.assertEqual(sum(1 for stato in stati.values() if stato == "pronta") , 1)
+
+    def test_duplicati_senza_maiuscole_e_avviso_ricalcolato(self):
+        mappa = {
+            "a.txt": {"codice": "AAAAA", "studente": "Mario Rossi", "file_originale": "a.txt",
+                      "nota_abbinamento": ""},
+            "b.txt": {"codice": "BBBBB", "studente": "mario rossi", "file_originale": "b.txt",
+                      "nota_abbinamento": "nota utile; stesso studente in piu' file (vecchio): controlla"},
+        }
+        lotto._correggi_duplicati(mappa)
+        self.assertIn("a.txt, b.txt", mappa["a.txt"]["nota_abbinamento"])
+        self.assertIn("nota utile", mappa["b.txt"]["nota_abbinamento"])
+        self.assertNotIn("vecchio", mappa["b.txt"]["nota_abbinamento"])
+        self.assertEqual(mappa["b.txt"]["nota_abbinamento"].count("stesso studente"), 1)
+        # quando il duplicato sparisce, l'avviso precedente non resta nella nota
+        mappa["b.txt"]["studente"] = "Giulia Bianchi"
+        lotto._correggi_duplicati(mappa)
+        self.assertNotIn("stesso studente", mappa["b.txt"]["nota_abbinamento"])
+        self.assertIn("nota utile", mappa["b.txt"]["nota_abbinamento"])
 
     def test_consegna_mancante(self):
         self._elabora()
@@ -642,6 +690,22 @@ class TestTrascodifica(unittest.TestCase):
         self.assertIn("Voto: 7", testo)
         self.assertEqual(esito["cartella"].name, comuni.CARTELLA_FEEDBACK)
 
+    def test_scheda_feedback_codice_insicuro(self):
+        cartella = self.base / "feedback-codice"
+        cartella.mkdir()
+        tabella = cartella / "tab.csv"
+        comuni.scrivi_righe_csv(
+            tabella, ["codice", "studente", "feedback_finale"],
+            [{"codice": "../../fuori", "studente": "DA_ABBINARE", "feedback_finale": "ok"}])
+        esito = trascodifica.esporta_feedback(tabella)
+        self.assertEqual(esito["creati"], 1)
+        creato = esito["file"][0]
+        self.assertEqual(creato.parent, cartella / comuni.CARTELLA_FEEDBACK)
+        self.assertNotIn("..", creato.name)
+        self.assertNotIn("/", creato.name)
+        self.assertFalse((self.base / "fuori.txt").exists())
+        self.assertNotIn("/", trascodifica._nome_file_sicuro("", "../../x"))
+
     def test_nomi_file_riservati(self):
         self.assertEqual(trascodifica._nome_file_sicuro("CON", "ABCDE"), "_CON")
         self.assertEqual(trascodifica._nome_file_sicuro("com1", "ABCDE"), "_com1")
@@ -824,6 +888,19 @@ class TestEstrazione(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 estrai_testo(percorso)
 
+    def test_xml_con_dtd_dopo_commento_rifiutato(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "commento_lungo.docx"
+            xml = ('<?xml version="1.0"?>'
+                   '<!----' + ("x" * 70_000) + '-->'
+                   '<!DOCTYPE foo [<!ENTITY x "testo">]>'
+                   '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                   '<w:body><w:p><w:r><w:t>&x;</w:t></w:r></w:p></w:body></w:document>')
+            with zipfile.ZipFile(percorso, "w") as pacchetto:
+                pacchetto.writestr("word/document.xml", xml)
+            with self.assertRaises(RuntimeError):
+                estrai_testo(percorso)
+
     def test_ordine_pagine_naturale(self):
         import estrai_testo as modulo
         pagine = [Path("pagina-10.png"), Path("pagina-2.png"), Path("pagina-1.png")]
@@ -885,6 +962,13 @@ class TestEstrazione(unittest.TestCase):
             risultato = estrai_testo(percorso)
             self.assertTrue(risultato.testo.startswith("Ciao prova"))
             self.assertNotIn("\ufeff", risultato.testo)
+
+    def test_txt_in_ansi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "ansi.txt"
+            percorso.write_bytes("Ciao Niccolò, è così".encode("cp1252"))
+            risultato = estrai_testo(percorso)
+            self.assertEqual(risultato.testo, "Ciao Niccolò, è così")
 
     def test_docx(self):
         with tempfile.TemporaryDirectory() as tmp:

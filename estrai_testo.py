@@ -28,6 +28,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from comuni import leggi_testo_limitato
+
 
 ESTENSIONI_IMMAGINE = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"}
 ESTENSIONI_DOCUMENTO = {".docx", ".odt"}
@@ -242,13 +244,14 @@ def _leggi_xml(archivio: zipfile.ZipFile, nome: str, etichetta: str) -> bytes:
     if len(contenuto) > MAX_XML_DOCUMENTO:
         raise RuntimeError(
             f"{etichetta}: {nome} troppo grande (limite {MAX_XML_DOCUMENTO})")
-    testa = contenuto[:65_536]
-    if testa.startswith((b"\xff\xfe", b"\xfe\xff")):
-        testo_testa = testa.decode("utf-16", errors="ignore")
+    # Controllo su tutto il contenuto: un DTD o un'entita' potrebbero comparire
+    # dopo un lungo commento iniziale, oltre i primi 64 KB.
+    if contenuto.startswith((b"\xff\xfe", b"\xfe\xff")):
+        testo_completo = contenuto.decode("utf-16", errors="ignore").lower()
+        pericoloso = "<!doctype" in testo_completo or "<!entity" in testo_completo
     else:
-        testo_testa = testa.decode("utf-8", errors="ignore")
-    testo_testa = testo_testa.lower()
-    if "<!doctype" in testo_testa or "<!entity" in testo_testa:
+        pericoloso = re.search(rb"<!(?:doctype|entity)", contenuto, re.I) is not None
+    if pericoloso:
         raise RuntimeError(f"{etichetta}: {nome} contiene DTD o entita' non ammessi")
     return contenuto
 
@@ -335,14 +338,10 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
 
     if ext == ".txt":
         try:
-            dimensione = percorso.stat().st_size
+            testo = leggi_testo_limitato(percorso, MAX_TESTO_FILE, "testo")
         except OSError as errore:
             raise RuntimeError(f"File non leggibile ({percorso}): {errore}") from errore
-        if dimensione > MAX_TESTO_FILE:
-            raise RuntimeError(
-                f"File di testo troppo grande ({dimensione} byte, limite {MAX_TESTO_FILE}): "
-                f"{percorso.name}")
-        return RisultatoEstrazione(percorso.read_text(encoding="utf-8-sig", errors="replace"), "testo")
+        return RisultatoEstrazione(testo, "testo")
 
     if ext == ".docx":
         return RisultatoEstrazione(_testo_docx(percorso), "DOCX")

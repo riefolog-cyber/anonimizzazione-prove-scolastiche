@@ -194,6 +194,62 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_editor_annulla_e_ripeti(self):
+        app = self._nuova_app()
+        try:
+            percorso = self.tmp / "editor_undo.txt"
+            percorso.write_text("Prima riga\n", encoding="utf-8")
+            editor = self.gui.EditorTesto(app, percorso, titolo="Undo test")
+            editor.withdraw()
+            editor.update()
+            editor.testo.insert("end", "Aggiunta\n")
+            editor.update()
+            self.assertTrue(editor._modificato())
+            editor._annulla()
+            editor.update()
+            self.assertNotIn("Aggiunta", editor.testo.get("1.0", "end-1c"))
+            editor._ripeti()
+            editor.update()
+            self.assertIn("Aggiunta", editor.testo.get("1.0", "end-1c"))
+            editor.destroy()
+        finally:
+            app.destroy()
+
+    def test_editor_file_troppo_grande_non_sovrascritto(self):
+        app = self._nuova_app()
+        originale = self.gui.estrai_testo.MAX_TESTO_FILE
+        try:
+            percorso = self.tmp / "editor_grande.txt"
+            percorso.write_text("contenuto originale\n", encoding="utf-8")
+            self.gui.estrai_testo.MAX_TESTO_FILE = 5
+            editor = self.gui.EditorTesto(app, percorso, titolo="Grande")
+            editor.withdraw()
+            editor.update()
+            self.assertIn("Lettura non riuscita", editor.etichetta_stato.cget("text"))
+            editor.salva()
+            self.assertEqual(percorso.read_text(encoding="utf-8"), "contenuto originale\n")
+            editor.destroy()
+        finally:
+            self.gui.estrai_testo.MAX_TESTO_FILE = originale
+            app.destroy()
+
+    def test_anteprima_ricarica(self):
+        app = self._nuova_app()
+        try:
+            percorso = self.tmp / "anteprima_ricarica.txt"
+            percorso.write_text("prima versione\n", encoding="utf-8")
+            anteprima = self.gui.AnteprimaTesto(app, percorso)
+            anteprima.withdraw()
+            anteprima.update()
+            self.assertIn("prima versione", anteprima.testo.get("1.0", "end-1c"))
+            percorso.write_text("seconda versione\n", encoding="utf-8")
+            anteprima._ricarica()
+            self.assertIn("seconda versione", anteprima.testo.get("1.0", "end-1c"))
+            self.assertIn("ricaricato", anteprima.etichetta_stato.cget("text"))
+            anteprima.destroy()
+        finally:
+            app.destroy()
+
     def test_editor_avviso_modifica_esterna(self):
         app = self._nuova_app()
         try:
@@ -318,6 +374,7 @@ class TestGui(unittest.TestCase):
             "uscita": str(sparita / "uscita"),
             "consegna": str(sparita / "consegna.txt"),
             "profilo": "Profilo Che Non Esiste",
+            "proponi_voto": "false",
         }
         (self.gui.BASE / self.gui.FILE_IMPOSTAZIONI).write_text(json.dumps(dati), encoding="utf-8")
         avvisi = []
@@ -335,6 +392,7 @@ class TestGui(unittest.TestCase):
                 self.assertNotIn("cartella_sparita", app.var_uscita.get())
                 self.assertNotIn("cartella_sparita", app.var_consegna.get())
                 self.assertEqual(app.var_profilo.get(), "")
+                self.assertTrue(app.var_proponi_voto.get())
             finally:
                 app.destroy()
         finally:

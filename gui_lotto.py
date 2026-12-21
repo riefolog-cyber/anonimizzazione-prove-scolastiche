@@ -5,6 +5,7 @@ Si avvia con il doppio clic su avvia_gui.bat (oppure: python gui_lotto.py).
 Tutti i passaggi si fanno con i pulsanti: nessun comando da scrivere.
 """
 
+import csv
 import json
 import os
 import platform
@@ -29,6 +30,7 @@ from comuni import (
     VERSIONE,
     bundle_chiede_voto,
     leggi_righe_csv,
+    leggi_testo_limitato,
     scrivi_testo_sicuro,
 )
 
@@ -38,36 +40,37 @@ FILE_IMPOSTAZIONI = "impostazioni_gui.json"
 CARTELLA_REVISIONE = lotto.CARTELLA_REVISIONE
 
 COLORI = {
-    "sfondo": "#ECF1F7",
+    "sfondo": "#E8EEF6",
     "superficie": "#FFFFFF",
-    "superficie_alt": "#F7F9FC",
-    "superficie_testa": "#EEF3FA",
-    "bordo": "#D8E0EC",
-    "testo": "#142033",
-    "testo_tenue": "#5A6A80",
-    "primario": "#1B4F90",
-    "primario_scuro": "#0A1E38",
-    "primario_hover": "#15427A",
-    "primario_soft": "#E6EEF8",
-    "accento": "#0B8F8A",
-    "testata_testo": "#C4D5EA",
-    "ok": "#157A44",
-    "ok_sfondo": "#E7F5EC",
-    "attenzione": "#965A00",
-    "attenzione_sfondo": "#FFF3DE",
-    "errore": "#B3261E",
-    "errore_sfondo": "#FBE9E7",
-    "esclusa_sfondo": "#EEF1F5",
-    "selezione": "#D9E8FB",
+    "superficie_alt": "#F4F7FB",
+    "superficie_testa": "#E1EBF8",
+    "bordo": "#CCD8E8",
+    "ombra": "#D2DDEB",
+    "testo": "#0F1D30",
+    "testo_tenue": "#52647C",
+    "primario": "#174C8C",
+    "primario_scuro": "#071A32",
+    "primario_hover": "#103B70",
+    "primario_soft": "#DFEAF8",
+    "accento": "#0E8F89",
+    "testata_testo": "#BAD0EA",
+    "ok": "#127A43",
+    "ok_sfondo": "#E3F4EA",
+    "attenzione": "#8F5400",
+    "attenzione_sfondo": "#FFF1D8",
+    "errore": "#A9251E",
+    "errore_sfondo": "#FAE7E5",
+    "esclusa_sfondo": "#EBEFF5",
+    "selezione": "#CFE2FA",
 }
 
 FONT_BASE = ("Segoe UI", 10)
 FONT_PICCOLO = ("Segoe UI", 9)
 FONT_PICCOLO_BOLD = ("Segoe UI Semibold", 9)
-FONT_SEZIONE = ("Segoe UI Semibold", 12)
+FONT_SEZIONE = ("Segoe UI Semibold", 13)
 FONT_PULSANTE = ("Segoe UI Semibold", 10)
 FONT_TESTO = ("Consolas", 10)
-FONT_TITOLO = ("Segoe UI Semibold", 20)
+FONT_TITOLO = ("Segoe UI Semibold", 21)
 FONT_BADGE = ("Segoe UI Semibold", 11)
 FONT_CHIP = ("Segoe UI Semibold", 9)
 
@@ -107,18 +110,23 @@ class _FinestraTesto(tk.Toplevel):
         testata = tk.Frame(self, bg=COLORI["primario_scuro"])
         testata.pack(fill="x")
         interno = tk.Frame(testata, bg=COLORI["primario_scuro"])
-        interno.pack(fill="x", padx=18, pady=12)
-        tk.Label(interno, text=titolo, bg=COLORI["primario_scuro"],
-                 fg="#FFFFFF", font=FONT_SEZIONE, anchor="w").pack(anchor="w")
+        interno.pack(fill="x", padx=20, pady=(12, 11))
+        riga_titolo = tk.Frame(interno, bg=COLORI["primario_scuro"])
+        riga_titolo.pack(fill="x")
+        tk.Label(riga_titolo, text=titolo, bg=COLORI["primario_scuro"],
+                 fg="#FFFFFF", font=FONT_SEZIONE, anchor="w").pack(side="left")
+        tk.Label(riga_titolo, text="Modifica" if modificabile else "Sola lettura",
+                 bg="#123A68", fg="#D6E5F6", font=FONT_CHIP, padx=9, pady=2,
+                 highlightthickness=1, highlightbackground="#2C5E97").pack(side="right")
         tk.Label(interno, text=sottotitolo, bg=COLORI["primario_scuro"],
                  fg=COLORI["testata_testo"], font=FONT_PICCOLO, anchor="w").pack(
             anchor="w", pady=(2, 0))
-        tk.Frame(testata, bg=COLORI["accento"], height=3).pack(fill="x")
+        tk.Frame(testata, bg=COLORI["accento"], height=4).pack(fill="x")
 
-        esterno = ttk.Frame(self, padding=(16, 12, 16, 12))
+        esterno = ttk.Frame(self, padding=(18, 14, 18, 14))
         esterno.pack(fill="both", expand=True)
 
-        strumenti = ttk.Frame(esterno, style="Strumenti.TFrame", padding=(12, 9))
+        strumenti = ttk.Frame(esterno, style="Strumenti.TFrame", padding=(14, 10))
         strumenti.pack(fill="x", pady=(0, 10))
         ttk.Label(strumenti, text="Cerca nel testo:", style="TenueStrumenti.TLabel").pack(
             side="left", padx=(0, 6))
@@ -135,7 +143,7 @@ class _FinestraTesto(tk.Toplevel):
 
         # La barra in basso viene impacchettata prima dell'area testo: resta sempre
         # visibile (pulsanti Salva/Chiudi e conteggio) anche se la finestra e' bassa.
-        self.barra = ttk.Frame(esterno, style="Strumenti.TFrame", padding=(12, 9))
+        self.barra = ttk.Frame(esterno, style="Strumenti.TFrame", padding=(14, 10))
         self.barra.pack(side="bottom", fill="x", pady=(10, 0))
         self.etichetta_stato = ttk.Label(self.barra, text="", style="TenueStrumenti.TLabel")
         self.etichetta_stato.pack(side="left")
@@ -245,14 +253,16 @@ class EditorTesto(_FinestraTesto):
         errore_lettura = None
         if percorso.exists():
             try:
-                contenuto = percorso.read_text(encoding="utf-8", errors="replace")
-            except OSError as errore:
+                contenuto = leggi_testo_limitato(percorso, estrai_testo.MAX_TESTO_FILE,
+                                                 "testo da modificare")
+            except (OSError, RuntimeError) as errore:
                 errore_lettura = errore
         super().__init__(genitore, titolo=percorso.name, sottotitolo=str(percorso),
                          contenuto=contenuto, modificabile=True)
         self.percorso = percorso
         self.al_salvataggio = al_salvataggio
         self.titolo_base = titolo_base
+        self.errore_lettura = errore_lettura
         self._contenuto_iniziale = contenuto
         self._testo_su_disco = contenuto
         self.title(self.titolo_base)
@@ -266,6 +276,8 @@ class EditorTesto(_FinestraTesto):
         ttk.Button(self.barra, text="Salva (Ctrl+S)", style="Primario.TButton",
                    command=self.salva).pack(side="right", padx=(0, 6))
         self.bind("<Control-s>", lambda _evento: self.salva())
+        self.bind("<Control-z>", self._annulla)
+        self.bind("<Control-y>", self._ripeti)
         self.bind("<Escape>", lambda _evento: self._chiudi())
         self.protocol("WM_DELETE_WINDOW", self._chiudi)
         self.testo.focus_set()
@@ -286,15 +298,42 @@ class EditorTesto(_FinestraTesto):
             return
         self.destroy()
 
+    def _annulla(self, _evento=None):
+        try:
+            self.testo.edit_undo()
+        except tk.TclError:
+            pass
+        self._aggiorna_conteggio()
+        self._aggiorna_posizione()
+        return "break"
+
+    def _ripeti(self, _evento=None):
+        try:
+            self.testo.edit_redo()
+        except tk.TclError:
+            pass
+        self._aggiorna_conteggio()
+        self._aggiorna_posizione()
+        return "break"
+
     def _cambiato_su_disco(self):
         """True se il file e' stato modificato da un altro programma dopo l'apertura."""
         try:
-            attuale = self.percorso.read_text(encoding="utf-8", errors="replace")
+            attuale = leggi_testo_limitato(self.percorso, estrai_testo.MAX_TESTO_FILE,
+                                           "testo da modificare")
+        except RuntimeError:
+            return True  # file diventato troppo grande: chiedi conferma prima di sovrascrivere
         except OSError:
             return False
         return attuale != self._testo_su_disco
 
     def salva(self):
+        if self.errore_lettura is not None:
+            messagebox.showerror(
+                "Salvataggio non possibile",
+                f"Il file {self.percorso.name} non e' stato letto all'apertura: "
+                "per sicurezza non viene sovrascritto.", parent=self)
+            return
         contenuto = self.testo.get("1.0", "end-1c")
         da_scrivere = contenuto if contenuto.endswith("\n") else contenuto + "\n"
         if self._cambiato_su_disco() and not messagebox.askyesno(
@@ -329,8 +368,9 @@ class AnteprimaTesto(_FinestraTesto):
             testo_mostrato = contenuto
         elif percorso_obj is not None:
             try:
-                testo_mostrato = percorso_obj.read_text(encoding="utf-8", errors="replace")
-            except OSError as errore:
+                testo_mostrato = leggi_testo_limitato(percorso_obj, estrai_testo.MAX_TESTO_FILE,
+                                                      "anteprima")
+            except (OSError, RuntimeError) as errore:
                 testo_mostrato = f"(lettura non riuscita: {errore})"
         else:
             testo_mostrato = ""
@@ -343,12 +383,35 @@ class AnteprimaTesto(_FinestraTesto):
                    command=self.destroy).pack(side="right")
         ttk.Button(self.barra, text="Copia testo", style="Secondario.TButton",
                    command=self._copia).pack(side="right", padx=(0, 6))
+        if percorso_obj is not None:
+            ttk.Button(self.barra, text="Ricarica", style="Secondario.TButton",
+                       command=self._ricarica).pack(side="right", padx=(0, 6))
 
     def _copia(self):
         self.clipboard_clear()
         self.clipboard_append(self.testo.get("1.0", "end-1c"))
         self.update_idletasks()
         self.etichetta_stato.configure(text="Copiato negli appunti.")
+
+    def _ricarica(self):
+        """Rilegge il file dal disco (utile dopo aver rigenerato file per l'IA o tabella)."""
+        if self.percorso is None:
+            return
+        try:
+            testo = leggi_testo_limitato(self.percorso, estrai_testo.MAX_TESTO_FILE, "anteprima")
+        except (OSError, RuntimeError) as errore:
+            self.etichetta_stato.configure(text=f"Lettura non riuscita: {errore}")
+            return
+        self.testo.configure(state="normal")
+        self.testo.delete("1.0", "end")
+        self.testo.insert("1.0", testo)
+        self.testo.edit_modified(False)
+        self.testo.configure(state="disabled")
+        self._aggiorna_conteggio()
+        self._aggiorna_posizione()
+        if self.var_cerca.get():
+            self._cerca(da_inizio=True)
+        self.etichetta_stato.configure(text="Contenuto ricaricato dal file.")
 
 
 class App(tk.Tk):
@@ -402,15 +465,16 @@ class App(tk.Tk):
         self._avvisi_impostazioni = []
         try:
             dati = json.loads((BASE / FILE_IMPOSTAZIONI).read_text(encoding="utf-8"))
-        except Exception:
+        except (OSError, ValueError, TypeError):
             return {}
         if not isinstance(dati, dict):
             return {}
+        tipi = {"prove": str, "classe": str, "uscita": str, "consegna": str,
+                "griglia": str, "elenco": str, "istruzioni": str, "profilo": str,
+                "proponi_voto": bool}
         validi = {
             chiave: valore for chiave, valore in dati.items()
-            if chiave in ("prove", "classe", "uscita", "consegna", "griglia", "elenco",
-                          "istruzioni", "profilo", "proponi_voto")
-            and isinstance(valore, (str, bool))
+            if chiave in tipi and isinstance(valore, tipi[chiave])
         }
         # i percorsi salvati che non esistono piu' (cartelle spostate/rimosse) vengono scartati:
         # si torna al valore predefinito, cosi' il programma non cerca prove in posti spariti
@@ -487,20 +551,20 @@ class App(tk.Tk):
         stile.map("TCheckbutton", background=[("active", COLORI["superficie"])],
                   foreground=[("disabled", COLORI["testo_tenue"])])
         stile.configure("Primario.TButton", background=COLORI["primario"], foreground="#FFFFFF",
-                        padding=(16, 9), font=FONT_PULSANTE, borderwidth=0)
+                        padding=(17, 10), font=FONT_PULSANTE, borderwidth=0)
         stile.map("Primario.TButton",
                   background=[("disabled", "#A9BED9"), ("pressed", COLORI["primario_scuro"]),
                               ("active", COLORI["primario_hover"])],
                   foreground=[("disabled", "#EEF3FA")])
         stile.configure("Secondario.TButton", background=COLORI["primario_soft"],
-                        foreground=COLORI["primario_scuro"], padding=(12, 8),
+                        foreground=COLORI["primario_scuro"], padding=(13, 8),
                         font=FONT_BASE, borderwidth=0)
         stile.map("Secondario.TButton",
                   background=[("disabled", "#F1F4F8"), ("pressed", "#D3DFEE"),
                               ("active", "#DCE6F2")],
                   foreground=[("disabled", "#9AA7B8"), ("active", COLORI["primario_scuro"])])
         stile.configure("Pericolo.TButton", background=COLORI["errore_sfondo"],
-                        foreground=COLORI["errore"], padding=(12, 8), font=FONT_BASE, borderwidth=0)
+                        foreground=COLORI["errore"], padding=(13, 8), font=FONT_BASE, borderwidth=0)
         stile.map("Pericolo.TButton",
                   background=[("disabled", "#F5EFEE"), ("pressed", "#F2D3CF"), ("active", "#F5DAD7")],
                   foreground=[("disabled", "#C7B5B3")])
@@ -510,12 +574,12 @@ class App(tk.Tk):
         stile.configure("Vertical.TScrollbar", background="#D5DFEC", troughcolor=COLORI["sfondo"],
                         bordercolor=COLORI["sfondo"], arrowcolor=COLORI["testo_tenue"])
         stile.configure("Treeview", background="#FFFFFF", fieldbackground="#FFFFFF",
-                        foreground=COLORI["testo"], rowheight=35, bordercolor=COLORI["bordo"],
+                        foreground=COLORI["testo"], rowheight=38, bordercolor=COLORI["bordo"],
                         font=FONT_BASE, borderwidth=0)
         stile.configure("Treeview.Heading", background=COLORI["superficie_testa"],
-                        foreground=COLORI["testo"], font=FONT_PICCOLO_BOLD, relief="flat",
-                        padding=(8, 8), borderwidth=0)
-        stile.map("Treeview.Heading", background=[("active", "#DFE8F4")])
+                        foreground=COLORI["primario_scuro"], font=FONT_PICCOLO_BOLD, relief="flat",
+                        padding=(10, 9), borderwidth=0)
+        stile.map("Treeview.Heading", background=[("active", "#C9DBEF")])
         stile.map("Treeview", background=[("selected", COLORI["selezione"])],
                   foreground=[("selected", COLORI["testo"])])
 
@@ -523,36 +587,37 @@ class App(tk.Tk):
         testata = tk.Frame(self, bg=COLORI["primario_scuro"])
         testata.grid(row=0, column=0, sticky="ew")
         testata.columnconfigure(1, weight=1)
-        marchio = tk.Canvas(testata, width=46, height=46, bg=COLORI["primario_scuro"],
+        marchio = tk.Canvas(testata, width=50, height=50, bg=COLORI["primario_scuro"],
                             highlightthickness=0, bd=0)
-        marchio.grid(row=0, column=0, padx=(20, 14), pady=14)
-        marchio.create_oval(2, 2, 44, 44, fill=COLORI["accento"], outline="#2A5C9E", width=2)
-        marchio.create_text(23, 23, text="PA", fill="#FFFFFF", font=("Segoe UI Semibold", 12))
+        marchio.grid(row=0, column=0, padx=(22, 15), pady=14)
+        marchio.create_oval(2, 2, 48, 48, fill=COLORI["accento"], outline="#5FB7B2", width=2)
+        marchio.create_text(25, 25, text="PA", fill="#FFFFFF", font=("Segoe UI Semibold", 13))
         titolo = tk.Frame(testata, bg=COLORI["primario_scuro"])
         titolo.grid(row=0, column=1, sticky="w", pady=12)
         riga_titolo = tk.Frame(titolo, bg=COLORI["primario_scuro"])
         riga_titolo.pack(anchor="w")
         tk.Label(riga_titolo, text="Prove anonimizzate", bg=COLORI["primario_scuro"],
                  fg="#FFFFFF", font=FONT_TITOLO).pack(side="left")
-        tk.Label(riga_titolo, text=f"v{VERSIONE}", bg="#173A65", fg="#FFFFFF",
-                 font=FONT_CHIP, padx=8, pady=2).pack(side="left", padx=(12, 0))
+        tk.Label(riga_titolo, text=f"v{VERSIONE}", bg="#123A68", fg="#D6E5F6",
+                 font=FONT_CHIP, padx=9, pady=2, highlightthickness=1,
+                 highlightbackground="#2C5E97").pack(side="left", padx=(12, 0))
         tk.Label(titolo, text="Anonimizza, rivedi, prepara il file per l'IA e la tabella dei voti.",
                  bg=COLORI["primario_scuro"], fg=COLORI["testata_testo"],
                  font=FONT_PICCOLO).pack(anchor="w", pady=(3, 0))
-        self.chip_ocr = tk.Label(testata, text="", font=FONT_CHIP, padx=10, pady=5,
-                                 fg="#FFFFFF", cursor="hand2")
+        self.chip_ocr = tk.Label(testata, text="", font=FONT_CHIP, padx=11, pady=6,
+                                 fg="#FFFFFF", cursor="hand2", bd=0)
         self.chip_ocr.grid(row=0, column=2, padx=(0, 6), pady=14)
         self.chip_ocr.bind("<Button-1>", self._mostra_guida_strumenti)
-        self.chip_pdf = tk.Label(testata, text="", font=FONT_CHIP, padx=10, pady=5,
-                                 fg="#FFFFFF", cursor="hand2")
+        self.chip_pdf = tk.Label(testata, text="", font=FONT_CHIP, padx=11, pady=6,
+                                 fg="#FFFFFF", cursor="hand2", bd=0)
         self.chip_pdf.grid(row=0, column=3, padx=(0, 8), pady=14)
         self.chip_pdf.bind("<Button-1>", self._mostra_guida_strumenti)
         tk.Button(testata, text="?", command=self._mostra_aiuto, font=FONT_PULSANTE,
-                  bg="#1B4578", fg="#FFFFFF", activebackground="#2A5C9E",
+                  bg="#164272", fg="#FFFFFF", activebackground="#245A96",
                   activeforeground="#FFFFFF", relief="flat", bd=0, width=3,
                   cursor="hand2", highlightthickness=0).grid(
-            row=0, column=4, padx=(0, 20), pady=14)
-        tk.Frame(testata, bg=COLORI["accento"], height=3).grid(
+            row=0, column=4, padx=(0, 22), pady=14)
+        tk.Frame(testata, bg=COLORI["accento"], height=4).grid(
             row=1, column=0, columnspan=5, sticky="ew")
         self._aggiorna_chip()
 
@@ -568,6 +633,7 @@ class App(tk.Tk):
             "   Con 'Salva risposta' la conservi in risposta_agente.txt; 'Anteprima tabella'\n"
             "   mostra la tabella senza aprire Excel.\n"
             "5) Apri con Excel e compila voto_docente, decisione_docente, note_docente.\n\n"
+            "Nell'editor: Ctrl+Z annulla, Ctrl+Y ripete, Ctrl+S salva.\n"
             "Clic sugli indicatori Pronte/Da controllare/Escluse per filtrare l'elenco.\n"
             "Solo DA_CONDIVIDERE_con_agente.md va all'IA: tutto il resto resta in locale.\n"
             "Clicca gli indicatori OCR/PDF in alto per sapere cosa serve.", parent=self)
@@ -634,7 +700,7 @@ class App(tk.Tk):
             return
         try:
             righe = leggi_righe_csv(tabella)
-        except Exception:
+        except (OSError, RuntimeError, csv.Error):
             return
         con_voto = sum(1 for riga in righe if (riga.get("voto_docente") or "").strip())
         self._stato(f"Tabella: {len(righe)} righe, {con_voto} con voto del docente compilato.")
@@ -799,19 +865,19 @@ class App(tk.Tk):
         cornice.grid(row=riga, column=0, sticky="ew", pady=(0, 16))
         cornice.columnconfigure(1, weight=1)
         tk.Frame(cornice, bg=COLORI["primario"] if numero else COLORI["accento"],
-                 width=5).grid(row=0, column=0, rowspan=3, sticky="ns")
+                 width=6).grid(row=0, column=0, rowspan=3, sticky="ns")
         fascia = tk.Frame(cornice, bg=COLORI["superficie_testa"])
         fascia.grid(row=0, column=1, sticky="ew")
         fascia.columnconfigure(0, weight=1)
         testa = tk.Frame(fascia, bg=COLORI["superficie_testa"])
-        testa.grid(row=0, column=0, sticky="ew", padx=(16, 16), pady=(11, 10))
+        testa.grid(row=0, column=0, sticky="ew", padx=(17, 17), pady=(12, 11))
         testa.columnconfigure(1, weight=1)
         if numero:
-            badge = tk.Canvas(testa, width=32, height=32, bg=COLORI["superficie_testa"],
+            badge = tk.Canvas(testa, width=34, height=34, bg=COLORI["superficie_testa"],
                               highlightthickness=0, bd=0)
-            badge.create_oval(1, 1, 31, 31, fill=COLORI["primario"], outline="")
-            badge.create_text(16, 16, text=str(numero), fill="#FFFFFF", font=FONT_BADGE)
-            badge.grid(row=0, column=0, rowspan=2 if sottotitolo else 1, sticky="nw", padx=(0, 11))
+            badge.create_oval(1, 1, 33, 33, fill=COLORI["primario"], outline="#FFFFFF", width=1)
+            badge.create_text(17, 17, text=str(numero), fill="#FFFFFF", font=FONT_BADGE)
+            badge.grid(row=0, column=0, rowspan=2 if sottotitolo else 1, sticky="nw", padx=(0, 12))
         else:
             tk.Label(testa, text="●", bg=COLORI["superficie_testa"], fg=COLORI["accento"],
                      font=FONT_PICCOLO).grid(
@@ -820,11 +886,13 @@ class App(tk.Tk):
                  font=FONT_SEZIONE).grid(row=0, column=1, sticky="w")
         if sottotitolo:
             tk.Label(testa, text=sottotitolo, bg=COLORI["superficie_testa"], fg=COLORI["testo_tenue"],
-                     font=FONT_PICCOLO, anchor="w").grid(row=1, column=1, sticky="w", pady=(1, 0))
+                     font=FONT_PICCOLO, anchor="w").grid(row=1, column=1, sticky="w", pady=(2, 0))
         tk.Frame(cornice, bg=COLORI["bordo"], height=1).grid(row=1, column=1, sticky="ew")
         corpo = tk.Frame(cornice, bg=COLORI["superficie"])
-        corpo.grid(row=2, column=1, sticky="nsew", padx=(16, 16), pady=(12, 16))
+        corpo.grid(row=2, column=1, sticky="nsew", padx=(17, 17), pady=(13, 17))
         corpo.columnconfigure(0, weight=1)
+        tk.Frame(cornice, bg=COLORI["ombra"], height=2).grid(
+            row=3, column=0, columnspan=2, sticky="ew")
         return testa, corpo
 
     def _riga_percorso(self, card, riga, etichetta, variabile, modo, extra=None):
@@ -1081,21 +1149,21 @@ class App(tk.Tk):
         stati = ttk.Frame(corpo, style="Card.TFrame")
         stati.grid(row=2, column=0, sticky="ew", pady=(9, 0))
         self.lbl_stato_pronte = tk.Label(
-            stati, text="", bg=COLORI["ok_sfondo"], fg=COLORI["ok"], font=FONT_PICCOLO_BOLD,
-            padx=9, pady=3, bd=0, highlightthickness=2,
+            stati, text="", bg=COLORI["ok_sfondo"], fg=COLORI["ok"], font=FONT_CHIP,
+            padx=11, pady=4, bd=0, highlightthickness=2,
             highlightbackground=COLORI["ok_sfondo"], cursor="hand2")
         self.lbl_stato_pronte.pack(side="left")
         self.lbl_stato_pronte.bind("<Button-1>", lambda _evento: self._filtra_per_stato("pronta"))
         self.lbl_stato_attenzione = tk.Label(
             stati, text="", bg=COLORI["attenzione_sfondo"], fg=COLORI["attenzione"],
-            font=FONT_PICCOLO_BOLD, padx=9, pady=3, bd=0, highlightthickness=2,
+            font=FONT_CHIP, padx=11, pady=4, bd=0, highlightthickness=2,
             highlightbackground=COLORI["attenzione_sfondo"], cursor="hand2")
         self.lbl_stato_attenzione.pack(side="left", padx=(6, 0))
         self.lbl_stato_attenzione.bind("<Button-1>",
                                        lambda _evento: self._filtra_per_stato("attenzione"))
         self.lbl_stato_escluse = tk.Label(
             stati, text="", bg=COLORI["esclusa_sfondo"], fg=COLORI["testo_tenue"],
-            font=FONT_PICCOLO_BOLD, padx=9, pady=3, bd=0, highlightthickness=2,
+            font=FONT_CHIP, padx=11, pady=4, bd=0, highlightthickness=2,
             highlightbackground=COLORI["esclusa_sfondo"], cursor="hand2")
         self.lbl_stato_escluse.pack(side="left", padx=(6, 0))
         self.lbl_stato_escluse.bind("<Button-1>", lambda _evento: self._filtra_per_stato("esclusa"))
@@ -1107,6 +1175,7 @@ class App(tk.Tk):
         self.btn_modifica.pack(side="left")
         self.btn_escludi = ttk.Button(azioni, text="Escludi dal lotto", style="Pericolo.TButton",
                                       command=self._cambia_esclusione, state="disabled")
+        self._stile_escludi = "Pericolo.TButton"
         self.btn_escludi.pack(side="left", padx=(6, 0))
         self.btn_studente = ttk.Button(azioni, text="Studente...", style="Secondario.TButton",
                                        command=self._correggi_studente, state="disabled")
@@ -1194,7 +1263,7 @@ class App(tk.Tk):
         barra = tk.Frame(self, bg=COLORI["superficie_testa"], highlightthickness=1,
                          highlightbackground=COLORI["bordo"])
         barra.grid(row=2, column=0, sticky="ew")
-        tk.Frame(barra, bg=COLORI["accento"], width=5).pack(side="left", fill="y")
+        tk.Frame(barra, bg=COLORI["accento"], width=6).pack(side="left", fill="y")
         self.lbl_stato = tk.Label(barra, text="Pronto", bg=COLORI["superficie_testa"],
                                   fg=COLORI["testo"], font=FONT_BASE, anchor="w",
                                   padx=12, pady=8)
@@ -1226,10 +1295,13 @@ class App(tk.Tk):
         if not percorso.exists():
             messagebox.showinfo("Non trovato", f"Non esiste ancora:\n{percorso}")
             return
-        if hasattr(os, "startfile"):
-            os.startfile(str(percorso))
-        else:
-            messagebox.showinfo("Percorso", str(percorso))
+        try:
+            if hasattr(os, "startfile"):
+                os.startfile(str(percorso))
+            else:
+                messagebox.showinfo("Percorso", str(percorso))
+        except OSError as errore:
+            messagebox.showerror("Apertura non riuscita", str(errore))
 
     def _bundle_coerente(self):
         """True se il file per l'IA esiste e riflette la casella 'proposta di voto'."""
@@ -1251,7 +1323,7 @@ class App(tk.Tk):
             return []
         try:
             nomi = lotto.carica_classe(classe)
-            testo = bundle.read_text(encoding="utf-8", errors="replace")
+            testo = leggi_testo_limitato(bundle, estrai_testo.MAX_TESTO_FILE, "file per l'IA")
         except (OSError, RuntimeError):
             return []
         return lotto.trova_studenti(testo, nomi)
@@ -1514,13 +1586,14 @@ class App(tk.Tk):
         file_mappa = uscita / lotto.FILE_MAPPA
         righe = self._righe_mappa(file_mappa)
         filtro = self.var_filtro.get().strip().lower()
+        stati = lotto.stati_prove(revisione, [riga["codice"] for riga in righe.values()])
         tutte_voci = []
         for riga in righe.values():
             codice = riga["codice"]
             file_testo = revisione / f"{codice}.txt"
             self._revisione_file[codice] = file_testo
             self._studenti[codice] = riga["studente"]
-            stato_testo = lotto.stato_prova(revisione, codice)
+            stato_testo = stati.get(codice, "mancante")
             if stato_testo == "esclusa":
                 stato, etichetta = "esclusa dal lotto", "esclusa"
             elif stato_testo == "pronta":
@@ -1591,6 +1664,9 @@ class App(tk.Tk):
         selezione = self.tree.selection()
         if self._occupato or not selezione:
             self.btn_modifica.configure(state="disabled")
+            if self._stile_escludi != "Pericolo.TButton":
+                self.btn_escludi.configure(style="Pericolo.TButton")
+                self._stile_escludi = "Pericolo.TButton"
             self.btn_escludi.configure(state="disabled", text="Escludi dal lotto")
             self.btn_studente.configure(state="disabled")
             return
@@ -1601,6 +1677,10 @@ class App(tk.Tk):
         esclusa = stato == "esclusa"
         self.btn_modifica.configure(state="normal" if presente else "disabled")
         self.btn_escludi.configure(state="normal" if (presente or esclusa) else "disabled")
+        stile_escludi = "Secondario.TButton" if esclusa else "Pericolo.TButton"
+        if stile_escludi != self._stile_escludi:
+            self.btn_escludi.configure(style=stile_escludi)
+            self._stile_escludi = stile_escludi
         self.btn_escludi.configure(text="Re includi nel lotto" if esclusa else "Escludi dal lotto")
         self.btn_studente.configure(state="normal")
 
@@ -1903,8 +1983,8 @@ class App(tk.Tk):
         if not bundle.exists():
             return
         try:
-            contenuto = bundle.read_text(encoding="utf-8", errors="replace")
-        except OSError:
+            contenuto = leggi_testo_limitato(bundle, estrai_testo.MAX_TESTO_FILE, "file per l'IA")
+        except (OSError, RuntimeError):
             return
         richiesta = (
             "La tua risposta non conteneva le due colonne richieste (voto_proposto e motivazione_voto).\n"

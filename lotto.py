@@ -17,6 +17,7 @@ Uso:
 """
 
 import argparse
+import os
 import re
 import secrets
 import sys
@@ -34,11 +35,11 @@ from comuni import (
     FILE_RISPOSTA,
     FILE_VALUTAZIONI,
     FILE_VALUTAZIONI_XLSX,
+    MAX_FILE_CONFIGURAZIONE,
     VERSIONE,
     codice_valido,
-    controlla_dimensione_file,
     leggi_righe_csv,
-    leggi_testo,
+    leggi_testo_limitato,
     scrivi_righe_csv,
     scrivi_testo_sicuro,
     senza_accenti,
@@ -72,6 +73,32 @@ def stato_prova(revisione, codice):
     if (Path(revisione) / f"{codice}.txt{SUFFISSO_ESCLUSO}").exists():
         return "esclusa"
     return "mancante"
+
+
+def stati_prove(revisione, codici):
+    """Stati di piu' prove con una sola lettura della cartella revisione/ (meno accessi al disco)."""
+    nomi = set()
+    try:
+        with os.scandir(revisione) as voci:
+            for voce in voci:
+                try:
+                    if voce.is_file():
+                        nomi.add(voce.name)
+                except OSError:
+                    continue
+    except OSError:
+        pass
+    stati = {}
+    for codice in codici:
+        if not codice_valido(codice):
+            stati[codice] = "mancante"
+        elif f"{codice}.txt" in nomi:
+            stati[codice] = "pronta"
+        elif f"{codice}.txt{SUFFISSO_ESCLUSO}" in nomi:
+            stati[codice] = "esclusa"
+        else:
+            stati[codice] = "mancante"
+    return stati
 
 
 def e_esclusa(revisione, codice):
@@ -147,9 +174,8 @@ def carica_classe(percorso):
     """Un nome e cognome per riga; righe vuote e commenti '#' ignorati."""
     if not percorso:
         return []
-    controlla_dimensione_file(percorso, "elenco studenti")
     try:
-        contenuto = leggi_testo(percorso)
+        contenuto = leggi_testo_limitato(percorso, MAX_FILE_CONFIGURAZIONE, "elenco studenti")
     except OSError as errore:
         raise RuntimeError(f"File elenco studenti non leggibile ({percorso}): {errore}") from errore
     nomi = []
@@ -394,20 +420,30 @@ def scrivi_rapporto(percorso, dettagli, mappa):
     scrivi_testo_sicuro(percorso, "\n".join(righe) + "\n")
 
 
+PREFISSO_AVVISO_DUPLICATI = "stesso studente in piu' file ("
+
+
+def _nota_senza_duplicati(nota):
+    """Toglie le segnalazioni di duplicato aggiunte in precedenza, per ricalcolarle."""
+    parti = [parte for parte in (nota or "").split("; ") if parte]
+    return "; ".join(parte for parte in parti if not parte.startswith(PREFISSO_AVVISO_DUPLICATI))
+
+
 def _correggi_duplicati(mappa):
-    """Segnala se lo stesso studente compare in piu' file (file duplicati o omonimie)."""
+    """Segnala se lo stesso studente compare in piu' file (confronto senza maiuscole)."""
     per_studente = {}
     for riga in mappa.values():
-        if riga["studente"] and riga["studente"] != "DA_ABBINARE":
-            per_studente.setdefault(riga["studente"], []).append(riga)
-    for studente, righe in per_studente.items():
+        riga["nota_abbinamento"] = _nota_senza_duplicati(riga.get("nota_abbinamento"))
+        studente = (riga.get("studente") or "").strip()
+        if studente and studente.upper() != "DA_ABBINARE":
+            per_studente.setdefault(studente.casefold(), []).append(riga)
+    for righe in per_studente.values():
         if len(righe) > 1:
             files = ", ".join(riga["file_originale"] for riga in righe)
-            avviso = f"stesso studente in piu' file ({files}): controlla"
+            avviso = f"{PREFISSO_AVVISO_DUPLICATI}{files}): controlla"
             for riga in righe:
-                if avviso not in riga["nota_abbinamento"]:
-                    nota = riga["nota_abbinamento"]
-                    riga["nota_abbinamento"] = f"{nota}; {avviso}" if nota else avviso
+                nota = riga["nota_abbinamento"]
+                riga["nota_abbinamento"] = f"{nota}; {avviso}" if nota else avviso
 
 
 def _estrai_sicuro(prova, lingua_ocr):
@@ -422,9 +458,8 @@ def _leggi_testo(percorso, predefinito, etichetta):
     """Legge un file di testo opzionale con messaggio d'errore chiaro."""
     if not percorso:
         return predefinito
-    controlla_dimensione_file(percorso, etichetta)
     try:
-        return leggi_testo(percorso).strip() or predefinito
+        return leggi_testo_limitato(percorso, MAX_FILE_CONFIGURAZIONE, etichetta).strip() or predefinito
     except OSError as errore:
         raise RuntimeError(f"File {etichetta} non leggibile ({percorso}): {errore}") from errore
 

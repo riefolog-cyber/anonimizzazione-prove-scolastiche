@@ -27,7 +27,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.32.0"
+VERSIONE = "0.33.0"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 
@@ -104,10 +104,28 @@ def scrivi_testo_sicuro(percorso, testo, encoding="utf-8"):
 def leggi_testo(percorso, encoding="utf-8-sig"):
     """Legge un file di testo; se non e' UTF-8 ripiega su cp1252 (file ANSI)."""
     dati = Path(percorso).read_bytes()
+    return _decodifica_testo(dati, encoding)
+
+
+def _decodifica_testo(dati, encoding="utf-8-sig"):
     try:
         return dati.decode(encoding)
     except UnicodeDecodeError:
         return dati.decode("cp1252", errors="replace")
+
+
+def leggi_testo_limitato(percorso, massimo=MAX_FILE_CONFIGURAZIONE, etichetta="file"):
+    """Legge un file di testo con limite in byte, anche se il file cresce durante la lettura.
+
+    Usa UTF-8 con BOM oppure ripiega su cp1252 (file ANSI). Solleva RuntimeError se supera il limite.
+    """
+    percorso = Path(percorso)
+    with percorso.open("rb") as file:
+        dati = file.read(massimo + 1)
+    if len(dati) > massimo:
+        raise RuntimeError(
+            f"File {etichetta} troppo grande (oltre {massimo} byte): {percorso}")
+    return _decodifica_testo(dati)
 
 
 def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):

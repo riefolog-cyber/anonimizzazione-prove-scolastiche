@@ -15,8 +15,8 @@ if errorlevel 1 goto test_falliti
 echo.
 echo Salvataggio e pubblicazione...
 git add -A
-git commit -m "Versione 0.32.0: card con fascia colorata, filtro stati, anteprima tabella, salva risposta e limiti PDF"
-git tag v0.32.0
+git commit -m "Versione 0.33.0: restyling interfaccia, letture limitate, sicurezza XML/feedback e stati prove in blocco"
+git tag v0.33.0
 git push
 git push --tags
 echo.

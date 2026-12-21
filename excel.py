@@ -130,7 +130,7 @@ def scrivi_xlsx(percorso, campi, righe, larghezze=None, nome_foglio="Valutazioni
     foglio_nome = _testo_pulito(nome_foglio or "Foglio")
     foglio_nome = re.sub(r"[\[\]:*?/\\]", "_", foglio_nome)[:31]
     foglio_nome = foglio_nome.strip(" '") or "Foglio"
-    foglio_nome = escape(foglio_nome)
+    foglio_nome = escape(foglio_nome, {'"': "&quot;"})  # attributo XML sicuro anche con virgolette
     workbook = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '

@@ -301,12 +301,18 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
     }
 
 
+def _codice_sicuro_file(codice):
+    """Parte di nome file ricavata dal codice: mai caratteri di percorso o separatori."""
+    pulito = re.sub(r"[^0-9A-Za-z]+", "", str(codice or ""))[:20]
+    return pulito or "PROVA"
+
+
 def _nome_file_sicuro(testo, codice):
     """Nome file ricavato dallo studente, senza caratteri problematici e non troppo lungo."""
     pulito = re.sub(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ' _-]+", "_", testo or "").strip(" ._")
     pulito = pulito[:80].rstrip(" ._")
     if not pulito or pulito.upper() == "DA_ABBINARE":
-        return f"DA_ABBINARE_{codice}"
+        return f"DA_ABBINARE_{_codice_sicuro_file(codice)}"
     if pulito.upper() in NOMI_RISERVATI_WINDOWS:
         return f"_{pulito}"
     return pulito
@@ -335,12 +341,14 @@ def esporta_feedback(tabella, cartella=None):
         if not feedback:
             continue
         codice = (riga.get("codice") or "").strip() or "PROVA"
+        codice_sicuro = _codice_sicuro_file(codice)
         studente = (riga.get("studente") or "").strip()
         base_nome = _nome_file_sicuro(studente, codice)
         nome = base_nome
         contatore = 1
         while nome.lower() in usati:
-            nome = f"{base_nome}_{codice}" if contatore == 1 else f"{base_nome}_{codice}_{contatore}"
+            nome = (f"{base_nome}_{codice_sicuro}" if contatore == 1
+                    else f"{base_nome}_{codice_sicuro}_{contatore}")
             contatore += 1
         usati.add(nome.lower())
         percorso = destinazione / f"{nome}.txt"

@@ -2,6 +2,33 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.33.0
+
+- **Restyling dell'interfaccia**: nuova palette blu/teal più contrastata, fascia di
+  intestazione delle card più marcata con badge più grande e accento bianco, ombra leggera
+  sotto le card, tabella con righe più alte e intestazioni più nette, editor e anteprima con
+  etichetta "Modifica"/"Sola lettura" nella testata.
+- **Editor e anteprima**: annulla/ripeti con Ctrl+Z e Ctrl+Y; nel file per l'IA, nella tabella
+  e nella diagnostica il pulsante **Ricarica** rilegge il contenuto dal disco; il pulsante
+  **Re includi nel lotto** usa lo stile secondario (non più rosso).
+- **Sicurezza e robustezza**: nuove letture di testo con limite in byte anche per editor,
+  anteprima, richiesta voto, classe, elenchi e file di consegna/griglia/istruzioni; l'editor
+  non sovrascrive un file se la lettura iniziale non è riuscita; controllo DTD/entità su tutto
+  l'XML di DOCX/ODT (non solo sui primi 64 KB); nomi file delle schede feedback ricavati da un
+  codice sanificato (nessun percorso); virgolette nel nome del foglio Excel escapate come
+  attributo XML; tipi delle impostazioni salvate verificati (una stringa "false" non attiva
+  più la proposta di voto); errori di apertura file gestiti; eccezioni ristrette.
+- **Prestazioni e robustezza**: `lotto.stati_prove` legge la cartella `revisione/` una sola
+  volta per tutto l'elenco (una `scandir` invece di due controlli per riga); il controllo dei
+  duplicati nei nomi confronta senza maiuscole/minuscole e rimuove gli avvisi vecchi quando il
+  duplicato non c'è più; i file di testo ANSI vengono letti correttamente anche in estrazione.
+- **Test**: +7 di logica (`test_lettura_testo_limitato`, `test_nome_foglio_con_virgolette`,
+  `test_stati_prove_in_blocco`, `test_duplicati_senza_maiuscole_e_avviso_ricalcolato`,
+  `test_scheda_feedback_codice_insicuro`, `test_xml_con_dtd_dopo_commento_rifiutato`,
+  `test_txt_in_ansi`) e +3 GUI (`test_editor_annulla_e_ripeti`,
+  `test_editor_file_troppo_grande_non_sovrascritto`, `test_anteprima_ricarica`).
+  Totale: 73 test di logica + 17 GUI (90).
+
 ## 0.32.0
 
 - **Restyling della grafica**: card con fascia di intestazione tinta e barra di accento,
