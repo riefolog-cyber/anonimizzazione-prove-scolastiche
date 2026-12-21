@@ -6,8 +6,10 @@
    riga; puoi aprirlo con **Modifica…** accanto al percorso). Per criteri già pronti scegli un
    **Profilo di valutazione** in alto e premi **Carica** (es. "Tema argomentativo").
 3. **1) Anonimizza le prove** → controlla i testi in `revisione/` (doppio clic sulla riga:
-   **Ctrl+F** cerca, **Ctrl+S** salva; in basso vedi parole e caratteri e i pulsanti
-   Salva/Chiudi, sempre visibili) e correggi ciò che serve. Se riapri lo stesso file, torna
+   **Ctrl+F** cerca, **Ctrl+S** salva; in basso vedi parole, caratteri, posizione del cursore
+   e i pulsanti Salva/Chiudi, sempre visibili) e correggi ciò che serve. Clic sugli indicatori
+   **Pronte / Da controllare / Escluse** per filtrare l'elenco (secondo clic: togli il filtro).
+   Se riapri lo stesso file, torna
    la finestra già aperta. Se il file è stato cambiato da un altro programma, l'editor chiede
    conferma prima di sovrascriverlo. Per escludere una prova premi **Escludi dal lotto**.
    Se compare `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
@@ -15,8 +17,9 @@
    facoltativa) → usa **Anteprima** (barra in basso con Copia testo/Chiudi sempre visibile)
    / **Copia per la chat** e incollalo in una chat IA.
    Se mancano consegna o griglia il programma chiede conferma (feedback generico).
-5. **3) Crea la tabella finale**: incolla la risposta dell'IA, premi il pulsante e apri
-   l'`.xlsx`. Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
+5. **3) Crea la tabella finale**: incolla la risposta dell'IA (puoi conservarla con **Salva
+   risposta**), premi il pulsante e apri l'`.xlsx` oppure guarda **Anteprima tabella** senza
+   aprire Excel. Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
    tuo**. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`).
 6. **Crea schede feedback** per avere un `.txt` per studente; **Svuota lotto…** per
    ricominciare.

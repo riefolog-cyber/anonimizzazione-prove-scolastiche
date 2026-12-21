@@ -2,6 +2,26 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.32.0
+
+- **Restyling della grafica**: card con fascia di intestazione tinta e barra di accento,
+  palette più contrastata; barra degli strumenti e piè di pagina di editor e anteprima su
+  fondo tenue coerente.
+- **Filtro cliccabile per stato**: gli indicatori Pronte, Da controllare ed Escluse filtrano
+  l'elenco con un clic (secondo clic: filtro tolto); il conteggio mostra "N di M prove" e il
+  filtro si azzera con un nuovo lotto.
+- **Editor e anteprima**: in basso compare la posizione del cursore ("Riga X, colonna Y").
+- **Anteprima tabella in-app**: pulsante "Anteprima tabella" nella sezione 3, con riepilogo
+  righe/voti, dettagli per studente, apostrofo di protezione ripristinato e nota oltre 200 righe.
+- **Salva risposta**: salva il testo incollato in `risposta_agente.txt` senza creare la tabella;
+  risposta oltre 2 MB rifiutata al salvataggio e segnalata come troncata al caricamento.
+- **Limiti e robustezza**: PDF oltre 100 pagine rifiutati con messaggio chiaro (Poppler limita
+  il rendering a 101 pagine); nomi duplicati (anche per maiuscole/minuscole e spazi) rimossi da
+  `carica_classe`; testi di aiuto aggiornati.
+- **Test**: +3 di logica (`test_carica_classe_deduplica`, `test_anteprima_tabella`,
+  `test_limite_pagine_pdf`); i test GUI controllano filtro stati, posizione cursore,
+  anteprima tabella e salva risposta. Totale: 66 test di logica + 14 GUI (80).
+
 ## 0.31.0
 
 - **Restyling completo della grafica**: palette blu notte/teal più chiara, testata con badge

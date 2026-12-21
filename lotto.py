@@ -153,10 +153,15 @@ def carica_classe(percorso):
     except OSError as errore:
         raise RuntimeError(f"File elenco studenti non leggibile ({percorso}): {errore}") from errore
     nomi = []
+    visti = set()
     for riga in contenuto.splitlines():
         riga = riga.strip()
         if riga and not riga.startswith("#"):
-            nomi.append(re.sub(r"\s+", " ", riga))
+            nome = re.sub(r"\s+", " ", riga)
+            chiave = nome.casefold()
+            if chiave not in visti:
+                visti.add(chiave)
+                nomi.append(nome)
     return nomi
 
 

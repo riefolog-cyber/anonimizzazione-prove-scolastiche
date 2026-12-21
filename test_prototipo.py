@@ -152,6 +152,14 @@ class TestComuni(unittest.TestCase):
             righe = comuni.leggi_righe_csv(percorso)
             self.assertEqual(righe[0]["studente"], "Niccolò Verdi")
 
+    def test_carica_classe_deduplica(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "classe.txt"
+            percorso.write_text("Mario Rossi\nmario rossi\nGiulia Bianchi\n  Mario   Rossi \n",
+                                encoding="utf-8")
+            self.assertEqual(lotto.carica_classe(percorso),
+                             ["Mario Rossi", "Giulia Bianchi"])
+
     def test_nomi_file_condivisi(self):
         self.assertEqual(lotto.FILE_MAPPA, comuni.FILE_MAPPA)
         self.assertEqual(lotto.FILE_BUNDLE, comuni.FILE_BUNDLE)
@@ -744,6 +752,33 @@ class TestTrascodifica(unittest.TestCase):
         self.assertEqual(nuove[codice_giulia]["feedback_finale"],
                          "Feedback personalizzato dal docente")
 
+    def test_anteprima_tabella(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tabella = Path(tmp) / "tab.csv"
+            comuni.scrivi_righe_csv(
+                tabella,
+                ["codice", "studente", "voto_proposto_ia", "voto_docente",
+                 "feedback_finale", "note_docente"],
+                [{"codice": "ABCDE", "studente": "Mario Rossi",
+                  "voto_proposto_ia": "6,5", "voto_docente": "7",
+                  "feedback_finale": "=manca la conclusione", "note_docente": ""},
+                 {"codice": "FGHIJ", "studente": "Giulia Bianchi",
+                  "voto_proposto_ia": "5", "voto_docente": "",
+                  "feedback_finale": "", "note_docente": "da rivedere"}])
+            testo = trascodifica.testo_anteprima_tabella(tabella)
+            self.assertIn("Tabella: 2 righe, 1 con voto del docente compilato.", testo)
+            self.assertIn("ABCDE - Mario Rossi", testo)
+            self.assertIn("Voto: proposto IA: 6,5 | docente: 7", testo)
+            self.assertIn("Feedback: =manca la conclusione", testo)
+            self.assertNotIn("'=manca", testo)
+            self.assertIn("Note: da rivedere", testo)
+            ridotto = trascodifica.testo_anteprima_tabella(tabella, massimo_righe=1)
+            self.assertNotIn("Giulia Bianchi", ridotto)
+            self.assertIn("e altre 1 righe", ridotto)
+            vuota = Path(tmp) / "vuota.csv"
+            comuni.scrivi_righe_csv(vuota, ["codice", "studente"], [])
+            self.assertIn("Nessuna riga", trascodifica.testo_anteprima_tabella(vuota))
+
     def test_backup_ruota_i_file_vecchi(self):
         cartella = self.base / "bk"
         cartella.mkdir()
@@ -795,6 +830,44 @@ class TestEstrazione(unittest.TestCase):
         ordinate = sorted(pagine, key=modulo._chiave_pagina)
         self.assertEqual([p.name for p in ordinate],
                          ["pagina-1.png", "pagina-2.png", "pagina-10.png"])
+
+    def test_limite_pagine_pdf(self):
+        import estrai_testo as modulo
+
+        class Esito:
+            stdout = ""
+            stderr = ""
+
+        originale_ha, originale_esegui = modulo._ha, modulo._esegui
+        with tempfile.TemporaryDirectory() as tmp:
+            cartella = Path(tmp)
+            percorso = cartella / "lungo.pdf"
+            percorso.write_bytes(b"%PDF-1.4")
+            chiamate = []
+            numero_pagine = [101]
+
+            def finto_esegui(comando, *_argomenti, **_opzioni):
+                chiamate.append(comando)
+                for numero in range(1, numero_pagine[0] + 1):
+                    (cartella / f"pagina-{numero}.png").write_bytes(b"x")
+                return Esito()
+
+            modulo._ha = lambda nome: nome == "pdftoppm"
+            modulo._esegui = finto_esegui
+            try:
+                with self.assertRaises(RuntimeError) as errore:
+                    modulo._pagine_pdf_come_immagini(percorso, cartella)
+                self.assertIn("oltre 100", str(errore.exception))
+                comando = chiamate[0]
+                self.assertIn("-l", comando)
+                self.assertEqual(comando[comando.index("-l") + 1], "101")
+                for file in cartella.glob("pagina-*.png"):
+                    file.unlink()
+                numero_pagine[0] = 100
+                immagini = modulo._pagine_pdf_come_immagini(percorso, cartella)
+                self.assertEqual(len(immagini), 100)
+            finally:
+                modulo._ha, modulo._esegui = originale_ha, originale_esegui
 
     def test_txt(self):
         with tempfile.TemporaryDirectory() as tmp:

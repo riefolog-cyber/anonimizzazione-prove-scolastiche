@@ -33,6 +33,7 @@ ESTENSIONI_IMMAGINE = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"
 ESTENSIONI_DOCUMENTO = {".docx", ".odt"}
 SOGLIA_CONFIDENZA_BASSA = 70
 MAX_OCR_PARALLELI = 4
+MAX_PAGINE_PDF = 100  # limite di sicurezza: evita di renderizzare PDF enormi
 TIMEOUT_COMANDO = 300  # secondi per pagina/comando: evita blocchi se un tool si impianta
 MAX_TESTO_FILE = 20_000_000  # 20 MB per i .txt: limite di sicurezza su file enormi
 MAX_PIXEL_IMMAGINE = 80_000_000  # limite di sicurezza contro immagini enormi (bomba di decompressione)
@@ -314,8 +315,14 @@ def _pagine_pdf_come_immagini(percorso: Path, cartella: Path, dpi: int = 300) ->
             "Linux: poppler-utils; macOS: brew install poppler; Windows: Poppler for Windows."
         )
     prefisso = cartella / "pagina"
-    _esegui(["pdftoppm", "-png", "-r", str(dpi), str(percorso), str(prefisso)])
-    return sorted(cartella.glob("pagina-*.png"), key=_chiave_pagina)
+    # -l limita il numero di pagine renderizzate: un PDF enorme non riempie disco e CPU.
+    _esegui(["pdftoppm", "-png", "-r", str(dpi), "-l", str(MAX_PAGINE_PDF + 1),
+             str(percorso), str(prefisso)])
+    immagini = sorted(cartella.glob("pagina-*.png"), key=_chiave_pagina)
+    if len(immagini) > MAX_PAGINE_PDF:
+        raise RuntimeError(
+            f"PDF con troppe pagine (oltre {MAX_PAGINE_PDF}): dividilo in piu' parti e riprova.")
+    return immagini
 
 
 def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> RisultatoEstrazione:

@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.31.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.32.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -23,10 +23,12 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   I percorsi scelti (e il profilo selezionato) vengono **ricordati** (`impostazioni_gui.json`).
 - **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file e stato;
   filtro di ricerca (**Ctrl+F** per raggiungerlo, **Esc** per svuotarlo) con conteggio
-  ("3 di 25 prove") e righe alternate; **clic sulle intestazioni
+  ("3 di 25 prove") e righe alternate; **clic sugli indicatori Pronte / Da controllare /
+  Escluse** filtra l'elenco per stato (secondo clic: filtro tolto); **clic sulle intestazioni
   ordina** (Codice, Studente, File, Stato; secondo clic: ordine inverso, freccia ▲▼); **doppio
   clic** apre il testo anonimizzato in un editor integrato (Ctrl+S per salvare, Ctrl+F per
-  cercare con evidenziazione e contatore, conteggio parole/caratteri; segnala con `*` se si
+  cercare con evidenziazione e contatore, conteggio parole/caratteri e posizione del cursore
+  "Riga X, colonna Y"; segnala con `*` se si
   chiude senza salvare; se il file viene modificato da un altro programma dopo l'apertura,
   il salvataggio chiede conferma, con risposta predefinita no, prima di sovrascriverlo).
   Se riapri lo stesso file (anche con doppio clic ravvicinato), torna la finestra già aperta
@@ -52,7 +54,11 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   file compaiono nomi della classe (da `classe.txt`) chiedono conferma prima di procedere.
 - **3 - Risposta dell'agente IA e tabella finale**: all'avvio la GUI ricarica l'ultima risposta
   da `risposta_agente.txt` se presente; incolla la risposta (o "Carica risposta
-  da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)". Vengono creati un
+  da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)" o **"Anteprima
+  tabella"** (finestra in sola lettura con riepilogo righe/voti e dettagli per studente).
+  **"Salva risposta"** conserva il testo in `risposta_agente.txt` senza creare la tabella;
+  una risposta oltre 2 MB viene rifiutata al salvataggio e segnalata come troncata al
+  caricamento. Vengono creati un
   `.csv` e un **`.xlsx` leggibile** (testo a capo automatico, colonne larghe, prima riga
   bloccata, filtro); "Apri tabella (Excel)" apre l'`.xlsx`. Se rifai il punto 3 (per esempio
   con una nuova risposta dell'IA), la tabella precedente viene **salvata in `backup/`** con
@@ -67,8 +73,9 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   e prepara `richiesta_voto.txt` (istruzioni + file per l'IA) da copiare negli appunti con
   un clic per chiedere di nuovo le due colonne.
 - **Grafica rinnovata**: palette blu notte/teal più chiara, testata con marchio, badge
-  versione e sottotitolo; card con badge circolari numerati, sottotitolo e barra di accento;
-  campi con bordo di focus e pulsanti con stati hover/pressed leggibili; elenco prove con
+  versione e sottotitolo; card con fascia di intestazione tinta, badge circolari numerati,
+  sottotitolo e barra di accento; barra strumenti e piè di pagina di editor/anteprima su fondo
+  tenue; campi con bordo di focus e pulsanti con stati hover/pressed leggibili; elenco prove con
   righe più alte, colori di stato (verde "pronta", grigio "esclusa", ambra "da controllare")
   e tre indicatori di riepilogo (Pronte, Da controllare, Escluse) aggiornati con filtro e
   ordinamento; barra di stato con indicatore "Solo locale". In alto due indicatori cliccabili
@@ -235,8 +242,11 @@ file (con le correzioni del docente) invece di rigenerarlo.
   limitata anche se l'intestazione zip dichiara una dimensione falsa; gli XML con DTD o
   entità vengono rifiutati; le immagini oltre 80 megapixel o non leggibili producono un
   errore chiaro; i file di configurazione (classe, elenchi, consegna, griglia, istruzioni)
-  oltre 5 MB vengono rifiutati. I file di testo sono letti anche se salvati in ANSI/cp1252;
-  il nome del profilo è limitato a 60 caratteri, i nomi delle schede feedback a 80.
+  oltre 5 MB vengono rifiutati; i PDF oltre 100 pagine vengono rifiutati con un messaggio
+  chiaro (Poppler renderizza al massimo 101 pagine); i nomi duplicati in `classe.txt`
+  (anche per maiuscole/minuscole e spazi) vengono rimossi. I file di testo sono letti anche se
+  salvati in ANSI/cp1252; il nome del profilo è limitato a 60 caratteri, i nomi delle schede
+  feedback a 80.
 - **Scritture atomiche con `fsync`**: i file vengono scritti in un temporaneo nella stessa
   cartella, sincronizzati su disco e poi sostituiti, per ridurre il rischio di file troncati.
 - **Prestazioni**: i termini dell'elenco sono sostituiti con un'unica espressione regolare
@@ -286,13 +296,13 @@ la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 63 test di logica
+python -m unittest test_prototipo -v    # 66 test di logica
 python -m unittest test_gui -v          # 14 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-63 test di logica (durata < 1 secondo) + 14 test GUI (saltati se non c'è un desktop):
+66 test di logica (durata < 1 secondo) + 14 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -316,7 +326,8 @@ file di configurazione, espressione regolare dei termini precompilata e riusata,
 mancante (errore chiaro, nessun file scritto), lettura di classe ed elenchi in ANSI,
 limite di dimensione dei CSV, profili con nomi lunghi o cartelle non valide ignorate,
 stato delle prove in revisione, DTD/entità rifiutati nei DOCX, ordine numerico delle pagine
-PDF, formato non supportato.
+PDF, limite di 100 pagine PDF, elenco classe senza duplicati, anteprima della tabella
+(riepilogo, apostrofo ripristinato, troncamento), formato non supportato.
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
@@ -326,7 +337,8 @@ controllo di fuga dei nomi nel file per l'IA, gestione dell'errore senza console
 controllo della proposta di voto nel file per l'IA, riepilogo voti della tabella (F5),
 riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scartate con
 avviso), percorsi inesistenti che bloccano i passi, avviso di modifica esterna prima del
-salvataggio nell'editor e guida agli strumenti OCR/PDF.
+salvataggio nell'editor, guida agli strumenti OCR/PDF, filtro per stato, posizione del cursore,
+anteprima tabella e salvataggio della risposta.
 
 ## Limiti
 

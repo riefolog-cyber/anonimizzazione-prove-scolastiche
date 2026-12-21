@@ -353,6 +353,42 @@ def esporta_feedback(tabella, cartella=None):
     return {"cartella": destinazione, "creati": len(creati), "file": creati}
 
 
+def testo_anteprima_tabella(percorso, massimo_righe=200):
+    """Anteprima leggibile della tabella per la GUI, senza aprire Excel."""
+    righe = leggi_righe_csv(percorso)
+    if not righe:
+        return "Nessuna riga nella tabella.\n"
+    con_voto = sum(1 for riga in righe if (riga.get("voto_docente") or "").strip())
+    testate = [f"Tabella: {len(righe)} righe, {con_voto} con voto del docente compilato.", ""]
+    campi = (
+        ("Errori", "errori"), ("Omissioni", "omissioni"),
+        ("Punti di forza", "punti_di_forza"), ("Feedback", "feedback_finale"),
+        ("Motivazione voto", "motivazione_voto"),
+        ("Decisione", "decisione_docente"), ("Note", "note_docente"),
+    )
+    for riga in righe[:massimo_righe]:
+        codice = (riga.get("codice") or "").strip()
+        studente = (riga.get("studente") or "").strip()
+        testate.append(f"{codice} - {studente}".strip(" -"))
+        proposto = _ripristina_cella(riga.get("voto_proposto_ia"))
+        docente = _ripristina_cella(riga.get("voto_docente"))
+        voti = []
+        if proposto:
+            voti.append(f"proposto IA: {proposto}")
+        if docente:
+            voti.append(f"docente: {docente}")
+        if voti:
+            testate.append("  Voto: " + " | ".join(voti))
+        for etichetta, campo in campi:
+            valore = _ripristina_cella(riga.get(campo))
+            if valore:
+                testate.append(f"  {etichetta}: {valore}")
+        testate.append("")
+    if len(righe) > massimo_righe:
+        testate.append(f"... e altre {len(righe) - massimo_righe} righe: apri il file .xlsx per vederle tutte.")
+    return "\n".join(testate).strip() + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Incrocia la risposta dell'agente IA con la mappa locale e prepara la tabella da confermare.")
