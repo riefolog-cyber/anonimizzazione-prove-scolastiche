@@ -2203,7 +2203,7 @@ class App(tk.Tk):
         if self._occupato:
             return
         self._occupato = True
-        self._annulla_richiesto = False
+        self._annulla_richiesto = threading.Event()
         self._aggiorna_pulsanti()
         self.configure(cursor="watch")
         self._stato(messaggio)
@@ -2242,7 +2242,7 @@ class App(tk.Tk):
         self._attendi_lavoro(dopo, risultati, progresso_queue)
 
     def _richiedi_annulla(self):
-        self._annulla_richiesto = True
+        self._annulla_richiesto.set()
         self._stato("Annullamento richiesto...")
 
     def _attendi_lavoro(self, dopo, risultati, progresso_queue=None):
@@ -2344,7 +2344,7 @@ class App(tk.Tk):
             esito = lotto.elabora_lotto(prove, classe=classe, elenco=elenco, uscita=uscita,
                                         conferma_revisione=False, log=messaggi.append,
                                         progresso=aggiorna,
-                                        annulla=lambda: getattr(self, "_annulla_richiesto", False))
+                                        annulla=lambda: getattr(self, "_annulla_richiesto", None) is not None and self._annulla_richiesto.is_set())
             return esito, messaggi
 
         self._in_background(azione, self._dopo_passo1, "Anonimizzazione in corso...", progresso=True)

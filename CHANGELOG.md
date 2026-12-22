@@ -2,6 +2,12 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.40.1
+
+- **Sicurezza/integrità**: scrittura atomica del file `.enc` della mappa; il file cifrato viene rimosso dopo la decifratura.
+- **Thread safety**: annullamento dell'operazione gestito con `threading.Event`.
+- **Performance**: OCR parallelo portato da 2 a 4 lavoratori.
+
 ## 0.40.0
 
 - **Sicurezza**: cifratura opzionale della mappa identità con password (Fernet/PBKDF2) e decifratura.
