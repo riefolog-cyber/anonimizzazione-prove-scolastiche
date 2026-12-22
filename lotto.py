@@ -46,6 +46,7 @@ from comuni import (
     VERSIONE,
     codice_valido,
     leggi_righe_csv,
+    leggi_testo,
     leggi_testo_limitato,
     scrivi_righe_csv,
     scrivi_testo_sicuro,
@@ -290,6 +291,33 @@ def _backup_mappa(uscita, percorso):
         pass
 
 
+def esporta_rapporto_html(uscita):
+    """Esporta il rapporto di revisione in HTML (apribile nel browser e stampabile in PDF)."""
+    uscita = Path(uscita)
+    rapporto = uscita / FILE_RAPPORTO
+    if not rapporto.exists():
+        raise RuntimeError("Rapporto di revisione non trovato: esegui prima il punto 1.")
+    testo = leggi_testo(rapporto)
+    righe_html = []
+    for riga in testo.splitlines():
+        riga = riga.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        if riga.startswith("#"):
+            righe_html.append(f"<h2>{riga.lstrip('# ').strip()}</h2>")
+        elif riga.strip() == "":
+            righe_html.append("<br>")
+        else:
+            righe_html.append(f"<p>{riga}</p>")
+    html = ("<!DOCTYPE html><html><head><meta charset='utf-8'>"
+            "<title>Rapporto di revisione</title>"
+            "<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:900px;margin:20px auto;"
+            "color:#0F172A;}h2{color:#0F172A;border-bottom:2px solid #10B981;padding-bottom:4px;}"
+            "p{margin:4px 0;line-height:1.5;}</style></head><body>"
+            + "\n".join(righe_html) + "</body></html>")
+    destinazione = uscita / "rapporto_revisione.html"
+    scrivi_testo_sicuro(destinazione, html)
+    return destinazione
+
+
 def scrivi_mappa(percorso, righe):
     scrivi_righe_csv(percorso, CAMPI_MAPPA, righe)
 
@@ -517,7 +545,7 @@ def _leggi_testo(percorso, predefinito, etichetta):
 
 def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingua_ocr=None,
                   conferma_revisione=False, consegna=None, griglia=None, proponi_voto=False,
-                  istruzioni=None, log=print):
+                  istruzioni=None, log=print, progresso=None, annulla=None):
     """Esegue il flusso del lotto (usato da main e dalla GUI) e restituisce un riepilogo.
 
     proponi_voto=True chiede all'agente anche una proposta di voto (colonne voto_proposto
@@ -599,6 +627,13 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
 
     # Fase 2: codici, anonimizzazione e scritture, in ordine stabile come la cartella.
     for (indice, prova), (estrazione, errore) in risultati:
+        if annulla is not None and annulla():
+            raise RuntimeError("Operazione annullata dal docente.")
+        if progresso is not None:
+            try:
+                progresso(indice + 1, len(prove))
+            except Exception:  # noqa: BLE001, S110
+                pass
         if errore is not None:
             voci_report[indice] = {"codice": None, "prova": prova.name,
                                    "righe": [f"- ERRORE di estrazione: {errore}"]}

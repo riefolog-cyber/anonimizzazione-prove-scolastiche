@@ -1419,6 +1419,10 @@ class App(tk.Tk):
         ttk.Button(testa, text="Apri rapporto", style="Secondario.TButton",
                    command=lambda: self._apri(self._uscita() / lotto.FILE_RAPPORTO)).grid(
             row=0, column=3, padx=(6, 0))
+        ttk.Button(testa, text="Esporta HTML", style="Secondario.TButton",
+                   command=self._esporta_rapporto_html).grid(row=0, column=4, padx=(6, 0))
+        ttk.Button(testa, text="Sostituzioni", style="Secondario.TButton",
+                   command=self._mostra_sostituzioni).grid(row=0, column=5, padx=(6, 0))
 
         barra = ttk.Frame(corpo, style="Card.TFrame")
         barra.grid(row=0, column=0, sticky="ew", pady=(0, 6))
@@ -1672,6 +1676,31 @@ class App(tk.Tk):
             return
         xlsx = self._uscita() / FILE_VALUTAZIONI_XLSX
         self._apri(xlsx if xlsx.exists() else self._tabella())
+
+    def _esporta_rapporto_html(self):
+        try:
+            destinazione = lotto.esporta_rapporto_html(self._uscita())
+        except (OSError, RuntimeError) as errore:
+            messagebox.showerror("Esportazione non riuscita", str(errore))
+            return
+        self._apri(destinazione)
+        self._stato(f"Rapporto esportato: {destinazione.name}")
+
+    def _mostra_sostituzioni(self):
+        rapporto = self._uscita() / lotto.FILE_RAPPORTO
+        if not rapporto.exists():
+            messagebox.showinfo("File mancante", "Esegui prima il punto 1) 'Anonimizza le prove'.")
+            return
+        try:
+            testo = leggi_testo_limitato(rapporto, estrai_testo.MAX_TESTO_FILE, "rapporto")
+        except (OSError, RuntimeError) as errore:
+            messagebox.showerror("Lettura non riuscita", str(errore))
+            return
+        righe = [riga for riga in testo.splitlines()
+                 if "Corrispondenze" in riga or "Sostituzioni:" in riga]
+        contenuto = "\n".join(righe) if righe else "(nessuna sostituzione registrata)"
+        AnteprimaTesto(self, titolo="Sostituzioni", nome="sostituzioni.txt",
+                       contenuto=contenuto)
 
     def _copia_bundle(self):
         if not self._bundle().exists():
@@ -2112,40 +2141,79 @@ class App(tk.Tk):
         self._aggiorna_stato_bundle()
         self._stato(f"Lotto azzerato: rimossi {len(eliminati)} file.")
 
-    def _in_background(self, azione, dopo, messaggio):
+    def _in_background(self, azione, dopo, messaggio, progresso=False):
         if self._occupato:
             return
         self._occupato = True
+        self._annulla_richiesto = False
         self._aggiorna_pulsanti()
         self.configure(cursor="watch")
         self._stato(messaggio)
-        self.progresso.pack(side="right", padx=(0, 8), pady=5)
-        self.progresso.start(12)
+        if progresso:
+            self.progresso.configure(mode="determinate", maximum=100, value=0)
+            self.progresso.pack(side="right", padx=(0, 8), pady=5)
+            if not hasattr(self, "_btn_annulla"):
+                self._btn_annulla = ttk.Button(self, text="Annulla", style="Pericolo.TButton",
+                                               command=self._richiedi_annulla)
+            self._btn_annulla.pack(side="right", padx=(0, 8), pady=5)
+        else:
+            self.progresso.configure(mode="indeterminate")
+            self.progresso.pack(side="right", padx=(0, 8), pady=5)
+            self.progresso.start(12)
 
         risultati = queue.Queue(maxsize=1)
+        progresso_queue = queue.Queue() if progresso else None
+
+        def aggiorna(fatto, totale):
+            if progresso_queue is not None:
+                try:
+                    progresso_queue.put_nowait((fatto, totale))
+                except queue.Full:
+                    pass
 
         def lavora():
             try:
-                risultati.put((azione(), None, None))
+                if progresso:
+                    risultati.put((azione(aggiorna), None, None))
+                else:
+                    risultati.put((azione(), None, None))
             except Exception as eccezione:  # noqa: BLE001 - ogni errore va mostrato nella GUI
                 risultati.put((None, eccezione, traceback.format_exc()))
 
         threading.Thread(target=lavora, daemon=True).start()
-        self._attendi_lavoro(dopo, risultati)
+        self._attendi_lavoro(dopo, risultati, progresso_queue)
 
-    def _attendi_lavoro(self, dopo, risultati):
+    def _richiedi_annulla(self):
+        self._annulla_richiesto = True
+        self._stato("Annullamento richiesto...")
+
+    def _attendi_lavoro(self, dopo, risultati, progresso_queue=None):
         """Polling dal thread della GUI: nessuna chiamata Tk dal thread di lavoro."""
+        if progresso_queue is not None:
+            try:
+                while True:
+                    fatto, totale = progresso_queue.get_nowait()
+                    if totale:
+                        self.progresso.configure(value=int(fatto / totale * 100))
+                        self._stato(f"Anonimizzazione in corso... {fatto} di {totale}")
+            except queue.Empty:
+                pass
         try:
             esito, errore, traccia = risultati.get_nowait()
         except queue.Empty:
-            self.after(80, lambda: self._attendi_lavoro(dopo, risultati))
+            self.after(80, lambda: self._attendi_lavoro(dopo, risultati, progresso_queue))
             return
-        self._fine_lavoro(dopo, esito, errore, traccia)
+        self._fine_lavoro(dopo, esito, errore, traccia, progresso_queue)
 
-    def _fine_lavoro(self, dopo, esito, errore, traccia):
+    def _fine_lavoro(self, dopo, esito, errore, traccia, progresso_queue=None):
         self._occupato = False
-        self.progresso.stop()
+        try:
+            self.progresso.stop()
+        except tk.TclError:
+            pass
         self.progresso.pack_forget()
+        if hasattr(self, "_btn_annulla"):
+            self._btn_annulla.pack_forget()
         self.configure(cursor="")
         self._aggiorna_pulsanti()
         if errore is not None:
@@ -2213,13 +2281,15 @@ class App(tk.Tk):
             self.var_conferma.set(False)
             self._aggiorna_pulsanti()
 
-        def azione():
+        def azione(aggiorna=None):
             messaggi = []
             esito = lotto.elabora_lotto(prove, classe=classe, elenco=elenco, uscita=uscita,
-                                        conferma_revisione=False, log=messaggi.append)
+                                        conferma_revisione=False, log=messaggi.append,
+                                        progresso=aggiorna,
+                                        annulla=lambda: getattr(self, "_annulla_richiesto", False))
             return esito, messaggi
 
-        self._in_background(azione, self._dopo_passo1, "Anonimizzazione in corso...")
+        self._in_background(azione, self._dopo_passo1, "Anonimizzazione in corso...", progresso=True)
 
     def _dopo_passo1(self, esito):
         risultato, _messaggi = esito

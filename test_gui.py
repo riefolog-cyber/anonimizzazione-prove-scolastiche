@@ -71,7 +71,7 @@ class TestGui(unittest.TestCase):
             self.skipTest(f"interfaccia non disponibile: {errore}")
         app.withdraw()
         app.update()
-        app._in_background = lambda azione, dopo, _m=None: dopo(azione())
+        app._in_background = lambda azione, dopo, _m=None, progresso=False: dopo(azione())
         return app
 
     def test_flusso_completo(self):

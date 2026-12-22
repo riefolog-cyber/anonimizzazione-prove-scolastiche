@@ -2,6 +2,12 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.39.0
+
+- **Prestazioni**: barra di avanzamento reale durante l'anonimizzazione (prove elaborate su totale) e pulsante "Annulla".
+- **Interfaccia**: pulsante "Esporta HTML" per il rapporto di revisione (apribile nel browser e stampabile in PDF); pulsante "Sostituzioni" che mostra le corrispondenze segnaposto = originale.
+- **Codice**: `elabora_lotto` accetta callback di progresso e annullamento; ruff pulito; 93 test verdi.
+
 ## 0.38.0
 
 - **Sicurezza**: backup automatico della mappa identità in `backup/` con timestamp prima di
