@@ -2,6 +2,12 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.40.2
+
+- **Sicurezza**: lettura limitata del file `.enc` della mappa (difesa da file enormi) e della mappa in chiaro durante la cifratura.
+- **Manutenzione**: rotazione dei backup della mappa in `backup/` (ultimi 20) per evitare crescita illimitata della cartella.
+- **Codice**: commento del parallelismo OCR allineato al valore effettivo (4); ruff pulito; 93 test verdi.
+
 ## 0.40.1
 
 - **Sicurezza/integrità**: scrittura atomica del file `.enc` della mappa; il file cifrato viene rimosso dopo la decifratura.

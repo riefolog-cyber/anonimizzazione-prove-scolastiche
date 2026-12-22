@@ -16,12 +16,12 @@ Uso:
       --consegna consegna.txt --griglia griglia.txt --conferma-revisione
 """
 
-import argparseimport osimport reimport secretsimport shutilimport sysfrom concurrent.futures import ThreadPoolExecutorfrom datetime import datetimefrom pathlib import Pathfrom anonimizza import (    anonimizza,    carica_elenco,    compila_termini,    righe_da_ricontrollare,)from comuni import (    CARTELLA_BACKUP,    CARTELLA_FEEDBACK,    FILE_BUNDLE,    FILE_MAPPA,    FILE_RAPPORTO,    FILE_RICHIESTA_VOTO,    FILE_RISPOSTA,    FILE_VALUTAZIONI,    FILE_VALUTAZIONI_XLSX,    MAX_FILE_CONFIGURAZIONE,    VERSIONE,    codice_valido,    leggi_righe_csv,    leggi_testo,    leggi_testo_limitato,    scrivi_bytes_sicuro,    scrivi_righe_csv,    scrivi_testo_sicuro,    senza_accenti,)from estrai_testo import (    ESTENSIONI_DOCUMENTO,    ESTENSIONI_IMMAGINE,    MAX_TESTO_FILE,    estrai_testo,)ESTENSIONI_SUPPORTATE = {".txt", ".pdf"} | ESTENSIONI_IMMAGINE | ESTENSIONI_DOCUMENTO
+import argparseimport osimport reimport secretsimport shutilimport sysfrom concurrent.futures import ThreadPoolExecutorfrom datetime import datetimefrom pathlib import Pathfrom anonimizza import (    anonimizza,    carica_elenco,    compila_termini,    righe_da_ricontrollare,)from comuni import (    CARTELLA_BACKUP,    CARTELLA_FEEDBACK,    FILE_BUNDLE,    FILE_MAPPA,    FILE_RAPPORTO,    FILE_RICHIESTA_VOTO,    FILE_RISPOSTA,    FILE_VALUTAZIONI,    FILE_VALUTAZIONI_XLSX,    MAX_FILE_CONFIGURAZIONE,    MAX_FILE_CSV,    VERSIONE,    codice_valido,    leggi_righe_csv,    leggi_testo,    leggi_testo_limitato,    scrivi_bytes_sicuro,    scrivi_righe_csv,    scrivi_testo_sicuro,    senza_accenti,)from estrai_testo import (    ESTENSIONI_DOCUMENTO,    ESTENSIONI_IMMAGINE,    MAX_TESTO_FILE,    estrai_testo,)ESTENSIONI_SUPPORTATE = {".txt", ".pdf"} | ESTENSIONI_IMMAGINE | ESTENSIONI_DOCUMENTO
 
 # Senza I, O, 0, 1: il codice si legge e si ricopia senza errori.
 ALFABETO_CODICE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LUNGHEZZA_CODICE = 5
-# Quante prove estrarre (OCR/PDF) contemporaneamente: 2 tiene basso l'uso di CPU/disco.
+# Quante prove estrarre (OCR/PDF) contemporaneamente: 4 tiene bilanciato CPU e memoria.
 MAX_ESTRAZIONI_PARALLELE = 4
 # Limite complessivo del file unico per l'IA: evita bundle enormi con molte prove.
 MAX_TESTO_BUNDLE = 40_000_000
@@ -244,8 +244,25 @@ def _backup_mappa(uscita, percorso):
         momento = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
         destinazione = cartella_backup / f"{percorso.name}.{momento}.bak"
         shutil.copy2(percorso, destinazione)
+        _pota_backup_mappa(cartella_backup)
     except OSError:
         pass
+
+MAX_BACKUP_MAPP = 20  # quanti backup della mappa conservare
+
+def _pota_backup_mappa(cartella):
+    """Mantiene solo i backup piu' recenti della mappa, per non far crescere la cartella."""
+    cartella = Path(cartella)
+    if not cartella.is_dir():
+        return
+    file_backup = sorted((p for p in cartella.iterdir() if p.is_file()),
+                         key=lambda p: p.stat().st_mtime if p.exists() else 0.0,
+                         reverse=True)
+    for vecchio in file_backup[MAX_BACKUP_MAPP:]:
+        try:
+            vecchio.unlink()
+        except OSError:
+            pass
 
 
 def esporta_rapporto_html(uscita):
@@ -286,7 +303,7 @@ def cifra_mappa(uscita, password):
     kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=100000)
     chiave = base64.urlsafe_b64encode(kdf.derive(password.encode("utf-8")))
     fernet = Fernet(chiave)
-    dati = leggi_testo(mappa).encode("utf-8")
+    dati = leggi_testo_limitato(mappa, MAX_FILE_CSV, "mappa identita'").encode("utf-8")
     cifrato = salt + fernet.encrypt(dati)
     destinazione = uscita / (FILE_MAPPA + ".enc")
     scrivi_bytes_sicuro(destinazione, cifrato)
@@ -300,7 +317,10 @@ def decifra_mappa(uscita, password):
     cifrato = uscita / (FILE_MAPPA + ".enc")
     if not cifrato.exists():
         raise RuntimeError("File cifrato non trovato.")
-    dati = cifrato.read_bytes()
+    with cifrato.open("rb") as file:
+        dati = file.read(MAX_FILE_CSV + 17)
+    if len(dati) > MAX_FILE_CSV + 16:
+        raise RuntimeError(f"File cifrato troppo grande (limite {MAX_FILE_CSV} byte): {cifrato}")
     salt, corpo = dati[:16], dati[16:]
     kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=100000)
     chiave = base64.urlsafe_b64encode(kdf.derive(password.encode("utf-8")))
