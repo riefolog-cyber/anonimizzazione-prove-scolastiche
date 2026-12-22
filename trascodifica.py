@@ -62,8 +62,10 @@ CAMPI_TABELLA = [
 NESSUNA_RISPOSTA = "NESSUN ESITO DALLA RISPOSTA"
 MAX_LUNGHEZZA_CELLA = 4000
 MAX_DIMENSIONE_RISPOSTA = 2_000_000  # oltre: la risposta viene troncata (difesa da file enormi)
-# Include i marcatori bidirezionali: possono nascondere il testo reale in Excel.
-_RE_CONTROLLO = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
+# Include marcatori bidirezionali e caratteri invisibili: possono nascondere il testo reale in Excel.
+_RE_CONTROLLO = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
+_RE_VOTO_NUMERICO = re.compile(r"^\d+(?:\.\d+)?$")
 
 
 def _pulisci(testo):
@@ -83,10 +85,12 @@ def _normalizza_voto(valore):
     numero = testo.replace(",", ".")
     if numero.endswith("/10"):
         numero = numero[:-3].strip()
+    if not _RE_VOTO_NUMERICO.fullmatch(numero):
+        return testo[:40]  # testo breve: verra' comunque neutralizzato per Excel
     try:
         valore_numerico = float(numero)
     except ValueError:
-        return testo[:40]  # testo breve: verra' comunque neutralizzato per Excel
+        return testo[:40]
     if not 0 <= valore_numerico <= 10:
         return ""
     return f"{round(valore_numerico, 2):g}".replace(".", ",")
@@ -130,7 +134,13 @@ def estrai_esiti(percorso, codici_validi):
     voti_fuori = []
     # Lettura limitata: un file enorme non viene caricato per intero in memoria.
     with percorso.open("rb") as file:
-        dati = file.read(MAX_DIMENSIONE_RISPOSTA)
+        dati = file.read(MAX_DIMENSIONE_RISPOSTA + 1)
+    if len(dati) > MAX_DIMENSIONE_RISPOSTA:
+        # taglia sull'ultimo carattere di newline utile per non spezzare una riga a meta'
+        dati = dati[:MAX_DIMENSIONE_RISPOSTA]
+        taglio = dati.rfind(b"\n")
+        if taglio > 0:
+            dati = dati[:taglio]
     testo_risposta = dati.decode("utf-8-sig", errors="replace")
     for riga in testo_risposta.splitlines():
         celle = _celle(riga)
@@ -209,8 +219,12 @@ def _scrivi_tabelle(percorso_csv, percorso_xlsx, mappa, esiti, precedenti=None):
 MAX_FILE_BACKUP = 20  # quanti file conservare in backup/ (i piu' recenti)
 
 
-def _pota_backup(cartella, massimo=MAX_FILE_BACKUP):
-    """Mantiene solo i backup piu' recenti, per non far crescere la cartella all'infinito."""
+def _pota_backup(cartella, massimo=MAX_FILE_BACKUP, prefissi=None):
+    """Mantiene solo i backup piu' recenti, per non far crescere la cartella all'infinito.
+
+    Con prefissi (es. ("NON_CONDIVIDERE_valutazioni_da_confermare_",)) ruota solo i file
+    che iniziano con quei prefissi: i backup della mappa e delle tabelle condividono backup/.
+    """
     cartella = Path(cartella)
     if not cartella.is_dir():
         return
@@ -221,7 +235,19 @@ def _pota_backup(cartella, massimo=MAX_FILE_BACKUP):
         except OSError:
             return 0.0
 
-    file_backup = sorted((p for p in cartella.iterdir() if p.is_file()),
+    def _e_backup(percorso):
+        try:
+            if not percorso.is_file():
+                return False
+        except OSError:
+            return False
+        return prefissi is None or percorso.name.startswith(tuple(prefissi))
+
+    try:
+        voci = list(cartella.iterdir())
+    except OSError:
+        return
+    file_backup = sorted((p for p in voci if _e_backup(p)),
                          key=_data_file, reverse=True)
     for vecchio in file_backup[massimo:]:
         try:
@@ -233,7 +259,7 @@ def _pota_backup(cartella, massimo=MAX_FILE_BACKUP):
 def _backup_tabella(percorsi):
     """Prima di sovrascrivere, salva in backup/ una copia con data e ora dei file esistenti."""
     creati = []
-    cartelle = set()
+    prefissi_per_cartella = {}
     marca = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
     for percorso in percorsi:
         percorso = Path(percorso)
@@ -245,9 +271,9 @@ def _backup_tabella(percorsi):
             # rotazione ordina correttamente per eta' reale dei salvataggi
             shutil.copyfile(percorso, destinazione)
             creati.append(destinazione)
-            cartelle.add(cartella)
-    for cartella in cartelle:
-        _pota_backup(cartella)
+            prefissi_per_cartella.setdefault(cartella, set()).add(f"{percorso.stem}_")
+    for cartella, prefissi in prefissi_per_cartella.items():
+        _pota_backup(cartella, prefissi=tuple(sorted(prefissi)))
     return creati
 
 
@@ -271,11 +297,15 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
     """Incrocia la risposta dell'agente con la mappa e scrive la tabella del docente."""
     lotto_dir = Path(lotto)
     percorso_mappa = lotto_dir / FILE_MAPPA
-    if not percorso_mappa.exists():
+    if not percorso_mappa.is_file():
         raise FileNotFoundError(f"Mappa non trovata: {percorso_mappa}. Esegui prima lotto.py.")
     percorso_risposta = Path(risposta)
-    if not percorso_risposta.exists():
+    if not percorso_risposta.is_file():
         raise FileNotFoundError(f"Risposta dell'agente non trovata: {percorso_risposta}")
+    try:
+        risposta_troncata = percorso_risposta.stat().st_size > MAX_DIMENSIONE_RISPOSTA
+    except OSError:
+        risposta_troncata = False
 
     mappa = leggi_mappa(percorso_mappa)
     codici_validi = {riga["codice"] for riga in mappa}
@@ -312,6 +342,7 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
         "conservati": conservati,
         "feedback_conservati": feedback_conservati,
         "backup": backup,
+        "risposta_troncata": risposta_troncata,
     }
 
 
@@ -372,7 +403,40 @@ def esporta_feedback(tabella, cartella=None):
             righe += ["", f"Voto: {voto}"]
         scrivi_testo_sicuro(percorso, "\n".join(righe) + "\n")
         creati.append(percorso)
-    return {"cartella": destinazione, "creati": len(creati), "file": creati}
+    rimossi = _rimuovi_schede_orfane(destinazione, {p.name.lower() for p in creati})
+    return {"cartella": destinazione, "creati": len(creati), "file": creati,
+            "rimossi": rimossi}
+
+
+def _rimuovi_schede_orfane(cartella, nomi_attuali):
+    """Elimina le schede generate in precedenza per studenti non piu' in tabella.
+
+    Toca solo i .txt che iniziano con l'intestazione generata da questo programma:
+    eventuali file aggiunti a mano nella cartella restano intatti.
+    """
+    rimossi = 0
+    try:
+        voci = list(cartella.iterdir())
+    except OSError:
+        return 0
+    for percorso in voci:
+        try:
+            if (percorso.suffix.lower() != ".txt"
+                    or percorso.name.lower() in nomi_attuali
+                    or percorso.is_symlink() or not percorso.is_file()):
+                continue
+            with percorso.open("rb") as file:
+                inizio = file.read(64)
+        except OSError:
+            continue
+        if not inizio.startswith(b"Scheda di feedback - "):
+            continue
+        try:
+            percorso.unlink()
+            rimossi += 1
+        except OSError:
+            pass
+    return rimossi
 
 
 def testo_anteprima_tabella(percorso, massimo_righe=200):
@@ -430,6 +494,8 @@ def main():
         return 2
 
     print(f"Prove in mappa: {len(risultato['mappa'])}; righe lette dalla risposta: {risultato['esiti']}")
+    if risultato.get("risposta_troncata"):
+        print(f"Attenzione: la risposta supera {MAX_DIMENSIONE_RISPOSTA} byte: letta solo la prima parte.")
     if risultato["sconosciute"]:
         print(f"Attenzione: codici sconosciuti ignorati: {', '.join(risultato['sconosciute'])}")
     if risultato.get("duplicati"):
@@ -455,6 +521,8 @@ def main():
     if args.esporta_feedback:
         esito_feedback = esporta_feedback(risultato["uscita"])
         print(f"Schede feedback: {esito_feedback['creati']} file in {esito_feedback['cartella']}")
+        if esito_feedback.get("rimossi"):
+            print(f"Schede di studenti non piu' in tabella rimosse: {esito_feedback['rimossi']}")
     return 0
 
 

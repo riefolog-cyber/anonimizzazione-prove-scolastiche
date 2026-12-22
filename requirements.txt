@@ -1,1 +1,3 @@
 Pillow>=10
+# Opzionale: serve solo per cifrare/decifrare la mappa identita' (Cifra/Decifra mappa)
+# cryptography>=42

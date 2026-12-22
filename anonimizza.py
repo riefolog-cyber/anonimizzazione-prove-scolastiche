@@ -34,7 +34,9 @@ from estrai_testo import MAX_TESTO_FILE, estrai_testo
 PATTERN = [
     ("EMAIL", re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")),
     ("CODICE_FISCALE", re.compile(r"\b[A-Za-z]{6}\d{2}[A-Za-z]\d{2}[A-Za-z]\d{3}[A-Za-z]\b")),
-    ("TELEFONO", re.compile(r"(?<!\d)(?:\+39[\s.-]?)?3\d{2}[\s.-]?\d{6,7}(?!\d)")),
+    # cellulari e telefoni fissi italiani (con o senza prefisso +39)
+    ("TELEFONO", re.compile(
+        r"(?<!\d)(?:\+39[\s.-]?)?(?:3\d{2}[\s.-]?\d{6,7}|0\d{1,3}[\s.-]?\d{6,8})(?!\d)")),
     ("DATA", re.compile(r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b")),
     # Riga di intestazione "Classe: ..." anche con OCR imperfetto (4*B, 47 B):
     ("CLASSE", re.compile(r"(?im)^[ \t]*(?:classe|sezione|sez\.)[ \t]*[:\-][^\n]*$")),

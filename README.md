@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.40.2** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -71,27 +71,40 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   oltre alle segnalazioni, `voto_proposto_ia` e `motivazione_voto` dell'IA e le tre colonne
   vuote del docente: `voto_docente`, `decisione_docente`, `note_docente`. Il pulsante
   **Crea schede feedback** genera una scheda `.txt` per studente (dal `feedback_finale`, più
-  il voto se compilato) nella cartella `NON_CONDIVIDERE_schede_feedback/`. Se il file per
+  il voto se compilato) nella cartella `NON_CONDIVIDERE_schede_feedback/` e rimuove le
+  schede rimaste da studenti non più presenti in tabella (senza toccare altri file). Se il file per
   l'IA chiedeva la proposta di voto e la risposta non la contiene, la GUI mostra un avviso
   e prepara `richiesta_voto.txt` (istruzioni + file per l'IA) da copiare negli appunti con
   un clic per chiedere di nuovo le due colonne.
-- **Grafica rinnovata**: palette azzurro/teal più luminosa, testata blu notte con marchio
-  arrotondato, pillola versione e sottotitolo; subito sotto una **barra di avanzamento
-  cliccabile** (Percorsi · 1 Anonimizza · 2 File per l'IA · 3 Tabella) mostra con ✓ quali file
-  esistono e porta alla sezione scelta. Le card hanno un filo di accento in alto, testata
-  tinta, badge numerati arrotondati con bordo bianco e ombra leggera; i pulsanti secondari
-  sono bianchi con bordo e rispondono al passaggio del mouse; l'elenco prove ha righe più
-  alte e intestazioni più nette, colori di stato (verde "pronta", grigio "esclusa", ambra
-  "da controllare") e tre indicatori di riepilogo (Pronte, Da controllare, Escluse)
-  aggiornati con filtro e ordinamento. La barra di stato è blu notte con indicatore
-  "Solo locale". In alto due indicatori cliccabili mostrano se OCR immagini e PDF sono
-  disponibili e aprono una guida con lo stato e i comandi di installazione; il pulsante **?**
-  e **F1** aprono la guida rapida; la barra di stato riporta l'esito di ogni operazione (con
-  **barra di avanzamento** durante i lavori); la sezione 3 mostra un riepilogo dell'ultima
-  tabella creata. Editor e anteprima hanno testata, etichetta "Modifica"/"Sola lettura" e
-  strumenti su fondo tenue. Gli avvisi importanti compaiono in una finestrella (es. impostazioni
-  non più valide, prove senza testo, proposta di voto mancante, codici sconosciuti nella
-  risposta).
+- **Grafica rinnovata**: palette **indaco/viola con accento ambra**, testata blu notte con
+  marchio esagonale "PA", pillola versione e sottotitolo; subito sotto una **striscia
+  gradiente** e la **barra di avanzamento cliccabile** (Percorsi · 1 Anonimizza · 2 File
+  per l'IA · 3 Tabella) che mostra con ✓ quali file esistono e porta alla sezione scelta.
+  Le card hanno bordo, filo di accento in alto, testata con badge numerato disegnato su
+  Canvas (o rombo per Percorsi) e ombra leggera; i pulsanti secondari rispondono al
+  passaggio del mouse; l'elenco prove ha righe più alte e intestazioni più nette, colori
+  di stato (verde "pronta", grigio "esclusa", ambra "da controllare") e tre indicatori
+  di riepilogo (Pronte, Da controllare, Escluse) aggiornati con filtro e ordinamento.
+  La barra di stato è blu notte con indicatore "Solo locale", riporta l'esito di ogni
+  operazione e ospita **barra di avanzamento e pulsante Annulla** durante i lavori (i
+  pulsanti secondari sono disattivati finché l'operazione non finisce). In alto due
+  indicatori cliccabili mostrano se OCR immagini e PDF sono disponibili e aprono una guida
+  con lo stato e i comandi di installazione; il pulsante **?** e **F1** aprono la guida
+  rapida; la sezione 3 mostra un riepilogo dell'ultima tabella creata. Editor, anteprime e
+  finestra **Diff** condividono la stessa testata con etichetta "Modifica"/"Sola lettura"/
+  "Solo locale"; gli strumenti del punto 1 (Apri revisione/rapporto, Esporta HTML,
+  Sostituzioni, Cifra/Decifra mappa, Diff) sono in una griglia ordinata di pulsanti. Gli
+  avvisi importanti compaiono in una finestrella (es. impostazioni non più valide, prove
+  senza testo, proposta di voto mancante, codici sconosciuti nella risposta).
+- **Diff affiancato**: il pulsante **Diff** apre una finestra con testo originale e testo
+  anonimizzato uno accanto all'altro, evidenziazione dei blocchi modificati e riepilogo;
+  lettura protetta con limite di 20 MB e messaggio chiaro se i testi sono troppo grandi.
+- **Cifratura della mappa**: dai pulsanti **Cifra mappa** / **Decifra mappa** puoi
+  proteggere `NON_CONDIVIDERE_mappa_identita.csv` con una password (Fernet + PBKDF2-SHA256,
+  600.000 iterazioni; i file creati dalle versioni precedenti con 100.000 iterazioni restano
+  decifrabili). Serve la libreria opzionale `cryptography`; se manca il programma spiega
+  come installarla. Se esiste già una mappa in chiaro viene salvata in `backup/` prima di
+  ripristinarla.
 - Il pulsante **Svuota lotto…** azzera solo cartelle create dal programma (con conferma).
 - Il `.bat` aggiunge automaticamente Tesseract al PATH se è in `C:\Program Files\Tesseract-OCR`
   (e Poppler se presente in `C:\tools\poppler` o simili); anche avviando senza `.bat` il
@@ -143,6 +156,8 @@ Il file `DA_CONDIVIDERE_con_agente.md` è in parte **universale** e in parte **a
 ## Requisiti
 
 - **Python 3.10** o superiore (tkinter è incluso). `Pillow` consigliato: `pip install Pillow`.
+  Per cifrare/decifrare la mappa identità serve la libreria opzionale `cryptography`
+  (`pip install cryptography`); senza di essa il resto del programma funziona normalmente.
 - **Tesseract OCR** con italiano (per immagini e PDF scansionati).
 - **Poppler** (`pdftotext`, `pdftoppm`) solo per i PDF.
   - Linux: `sudo apt install tesseract-ocr tesseract-ocr-ita poppler-utils`
@@ -227,14 +242,22 @@ file (con le correzioni del docente) invece di rigenerarlo.
   mantengono l'esclusione e la prova resta fuori dal file per l'IA.
 - **Protezione da formule Excel (CSV injection)**: la risposta dell'IA è testo esterno; tutte
   le celle vengono neutralizzate (`=`, `+`, `-`, `@` preceduti da `'`, anche dopo spazi
-  iniziali), i caratteri di controllo rimossi e le celle troppo lunghe troncate prima di
-  scrivere la tabella. Il nome del foglio Excel viene ripulito e limitato a 31 caratteri.
+  iniziali), i caratteri di controllo, invisibili e bidirezionali rimossi e le celle troppo
+  lunghe troncate prima di scrivere la tabella. Anche il file `.xlsx` elimina caratteri di
+  controllo, bidirezionali, BOM e surrogati non validi per XML. Il nome del foglio Excel
+  viene ripulito e limitato a 31 caratteri.
+- **Cifratura opzionale della mappa**: `NON_CONDIVIDERE_mappa_identita.csv` può essere
+  cifrata con password (Fernet + PBKDF2-HMAC-SHA256 a 600.000 iterazioni; decifratura
+  compatibile con i file a 100.000 iterazioni delle versioni precedenti). Password vuota
+  rifiutata, messaggio chiaro se `cryptography` manca, backup della mappa in chiaro
+  preesistente prima di ripristinarla e rimozione del file `.enc` dopo la decifratura.
 - **Scritture atomiche** di tutti i file prodotti (nessun file troncato se il programma
   viene chiuso a metà); CSV in UTF-8 con BOM, separati da `;`, pronti per Excel. In lettura i
   CSV tollerano BOM e file salvati in ANSI (es. modificati con il Blocco note).
 - **Azzeramento sicuro**: "Svuota lotto…" agisce solo su cartelle riconosciute come lotto
-  (marcatore `.lotto-docente` o soli file previsti), rimuove anche le schede feedback e non
-  tocca altre cartelle.
+  (marcatore `.lotto-docente` o soli file previsti, incluso `rapporto_revisione.html`),
+  rimuove anche le schede feedback e non tocca altre cartelle; eventuali collegamenti
+  simbolici non vengono seguiti.
 - **Temporanei**: le pagine OCR create in locale stanno in una cartella temporanea e vengono
   eliminate al termine; gli originali non vengono modificati né copiati nell'uscita.
 - **OCR robusto**: output di Tesseract e Poppler decodificato in UTF-8 esplicito (accenti
@@ -262,7 +285,15 @@ file (con le correzioni del docente) invece di rigenerarlo.
   cartella profili non leggibile restituisce un elenco vuoto.
   I caratteri bidirezionali sono rimossi da celle, Excel e schede. I file di testo sono letti
   anche se salvati in ANSI/cp1252; il nome del profilo è limitato a 60 caratteri, i nomi
-  delle schede feedback a 80.
+  delle schede feedback a 80. Le righe CSV malformate (colonne in più o in meno) vengono
+  normalizzate senza chiavi o valori `None`; un profilo non viene lasciato a metà se una
+  scrittura fallisce; le schede feedback di studenti non più in tabella vengono rimosse.
+  I backup ruotano separatamente per tipo (mappa e tabelle, ultimi 20 ciascuno, senza toccare
+  altri file); il file `revisione/testo_originale.txt` accoda le nuove estrazioni a quelle
+  precedenti senza sovrascrivere un file illeggibile o troppo grande; il limite del file per
+  l'IA è calcolato sul testo realmente codificato in UTF-8; `leggi_righe_csv` ignora le
+  colonne in eccesso; gli output OCR oltre 20 MB vengono rifiutati. Su Windows i comandi
+  esterni non aprono finestre console (`CREATE_NO_WINDOW`).
 - **Scritture atomiche con `fsync`**: i file vengono scritti in un temporaneo nella stessa
   cartella, sincronizzati su disco e poi sostituiti, per ridurre il rischio di file troncati.
 - **Prestazioni**: i termini dell'elenco sono sostituiti con un'unica espressione regolare
@@ -271,7 +302,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
   della tabella vengono calcolati da un'unica passata; il filtro dell'elenco è ritardato
   (debounce 150 ms) per non ricostruire la tabella a ogni tasto premuto e la mappa locale
   viene riletta solo se il file cambia; l'estrazione (OCR/PDF) di più prove procede in
-  parallelo (fino a 2 lavoratori) mantenendo l'ordine dei file nel rapporto e le pagine PDF
+  parallelo (fino a 4 lavoratori) mantenendo l'ordine dei file nel rapporto e le pagine PDF
   vengono ordinate numericamente; lo stato di tutte le prove viene letto con una sola
   `scandir` della cartella `revisione/` e la tabella viene ricostruita con una cancellazione
   in blocco; il controllo dei duplicati in mappa è lineare e confronta senza maiuscole e
@@ -305,27 +336,29 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `esempio/` | esempi del flusso a file singolo (4 formati) |
 | `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
 | `profili/` | profili di valutazione pronti (es. `Tema argomentativo/`) |
-| `requirements.txt` | Pillow (opzionale, consigliato) |
+| `requirements.txt` | Pillow e cryptography (opzionali, consigliati) |
 
 File prodotti in una cartella di uscita: `revisione/CODICE.txt` (testi anonimizzati, più
-eventuali `.txt.escluso`), `NON_CONDIVIDERE_mappa_identita.csv`,
-`NON_CONDIVIDERE_rapporto_revisione.md`, `DA_CONDIVIDERE_con_agente.md`,
-`risposta_agente.txt` (salvata dalla GUI), `richiesta_voto.txt` (se serve richiedere di nuovo
-la proposta di voto all'IA), `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `.xlsx`,
-`backup/` (copie con data/ora delle tabelle precedenti, se ricalcolate; restano le 20 più recenti),
-`NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate), marcatore
-`.lotto-docente`.
+eventuali `.txt.escluso`), `revisione/testo_originale.txt` (trascrizioni originali per il
+confronto Diff), `NON_CONDIVIDERE_mappa_identita.csv`,
+`NON_CONDIVIDERE_rapporto_revisione.md`, `rapporto_revisione.html` (se esportato),
+`DA_CONDIVIDERE_con_agente.md`, `risposta_agente.txt` (salvata dalla GUI),
+`richiesta_voto.txt` (se serve richiedere di nuovo la proposta di voto all'IA),
+`NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `.xlsx`, `backup/` (copie con data/ora
+della mappa e delle tabelle precedenti, se ricalcolate; restano le 20 più recenti per
+ciascun tipo), `NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate),
+marcatore `.lotto-docente`.
 
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 75 test di logica
-python -m unittest test_gui -v          # 18 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 91 test di logica
+python -m unittest test_gui -v          # 19 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-75 test di logica (durata < 1 secondo) + 18 test GUI (saltati se non c'è un desktop):
+91 test di logica (durata < 1 secondo) + 19 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -354,7 +387,12 @@ anteprima della tabella
 (riepilogo, apostrofo ripristinato, troncamento), lettura testo limitata, foglio Excel con
 virgolette, stati prove in blocco, duplicati senza maiuscole con avviso ricalcolato, scheda
 feedback con codice insicuro, DTD dopo un commento lungo, TXT in ANSI, formato non
-supportato, limite complessivo del file per l'IA.
+supportato, limite complessivo del file per l'IA, stringhe non valide per XML (surrogati,
+`\ufffe`/`\uffff`), input non-stringa nei profili e pulizia su creazione fallita, righe CSV
+malformate, filtro backup mappa vs tabelle, rimozione schede feedback orfane, cifratura e
+decifratura mappa (formato legacy, password errata/vuota, backup del chiaro, libreria
+`cryptography` mancante), risposta troncata, conservazione di `testo_originale.txt` e
+estrazione OCR da TSV.
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
@@ -367,7 +405,8 @@ avviso), percorsi inesistenti che bloccano i passi, avviso di modifica esterna p
 salvataggio nell'editor, guida agli strumenti OCR/PDF, filtro per stato, posizione del cursore,
 anteprima tabella, salvataggio della risposta, annulla/ripeti nell'editor, blocco del
 salvataggio se il file non è stato letto e ricarica dell'anteprima; barra di avanzamento
-con ✓ dopo i passi; cartella di uscita dentro la cartella prove bloccata.
+con ✓ dopo i passi; cartella di uscita dentro la cartella prove bloccata; filtro senza
+accenti e finestra Diff con originale/anonimizzato.
 
 ## Limiti
 
@@ -379,10 +418,11 @@ con ✓ dopo i passi; cartella di uscita dentro la cartella prove bloccata.
   resta sempre del docente.
 - Da provare **solo con prove sintetiche**. L'uso con prove reali che concorrono alla
   valutazione richiede prima la procedura autorizzata dall'istituto (schema tecnico).
-- La mappa identità non è ancora cifrata a riposo (resta in locale, con nome esplicito
-  `NON_CONDIVIDERE_*`).
+- La cifratura della mappa è opzionale e manuale (pulsanti **Cifra mappa** / **Decifra
+  mappa**): senza password o senza `cryptography` la mappa resta in chiaro nella cartella
+  locale con nome esplicito `NON_CONDIVIDERE_*`. Una password dimenticata non è recuperabile.
 
 ## Passi successivi possibili
 
 Riconoscimento automatico dei nomi (NER italiano), agente IA locale integrato (es. Ollama),
-cifratura della mappa identità, gestione di più classi/lotti con archivio dedicato.
+cifratura automatica della mappa alla creazione, gestione di più classi/lotti con archivio dedicato.

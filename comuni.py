@@ -27,7 +27,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.40.2"
+VERSIONE = "0.41.0"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 
@@ -39,6 +39,8 @@ NOMI_RISERVATI_WINDOWS = {
 }
 
 _RE_CODICE = re.compile(r"^[A-Z0-9]{5}$")
+_RE_CARATTERI_INVISIBILI = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
 
 
 def codice_valido(codice):
@@ -58,7 +60,7 @@ def testo_sicuro_csv(valore):
     Controlla anche dopo eventuali spazi iniziali: alcune versioni di Excel/LibreOffice
     ignorano gli spazi prima di valutare una cella come formula.
     """
-    testo = "" if valore is None else str(valore)
+    testo = _RE_CARATTERI_INVISIBILI.sub(" ", "" if valore is None else str(valore))
     inizio = testo.lstrip(" \t\r\n\ufeff")[:1]
     if testo[:1] in ("\t", "\r") or inizio in ("=", "+", "-", "@"):
         return "'" + testo
@@ -132,8 +134,12 @@ def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):
     except UnicodeDecodeError:
         # file modificato a mano e salvato in ANSI (es. Blocco note su Windows)
         testo = dati.decode("cp1252", errors="replace")
-    return [dict(riga) for riga in csv.DictReader(io.StringIO(testo, newline=""),
-                                                  delimiter=delimiter)]
+    righe = []
+    for riga in csv.DictReader(io.StringIO(testo, newline=""), delimiter=delimiter):
+        # Righe malformate (colonne in eccesso o mancanti): niente chiave None o valori None
+        righe.append({chiave: (valore if valore is not None else "")
+                      for chiave, valore in riga.items() if chiave is not None})
+    return righe
 
 
 def bundle_chiede_voto(percorso, limite=262_144):
@@ -142,11 +148,11 @@ def bundle_chiede_voto(percorso, limite=262_144):
     Legge solo l'inizio del file: l'intestazione della tabella sta prima delle prove.
     """
     percorso = Path(percorso)
-    if not percorso.exists():
+    if not percorso.is_file():
         return None
     try:
         with percorso.open("rb") as file:
-            contenuto = file.read(limite).decode("utf-8", errors="replace")
+            contenuto = file.read(limite).decode("utf-8-sig", errors="replace")
     except OSError:
         return False
     return "voto_proposto;motivazione_voto" in contenuto

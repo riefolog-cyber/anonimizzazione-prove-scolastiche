@@ -539,5 +539,48 @@ class TestGui(unittest.TestCase):
             app.destroy()
 
 
+    def test_diff_e_filtro_accenti(self):
+        cartella = self.tmp / "diff_accenti"
+        prove = cartella / "prove"
+        prove.mkdir(parents=True)
+        (prove / "a.txt").write_text("Nome: Niccolò Verdi\nTema: prova.\n", encoding="utf-8")
+        classe = cartella / "classe.txt"
+        classe.write_text("Niccolò Verdi\n", encoding="utf-8")
+        uscita = cartella / "uscita"
+        app = self._nuova_app()
+        try:
+            app.var_prove.set(str(prove))
+            app.var_classe.set(str(classe))
+            app.var_uscita.set(str(uscita))
+            app.var_consegna.set("")
+            app.var_griglia.set("")
+            app.var_istruzioni.set("")
+            app.var_elenco.set("")
+            app._passo1()
+            self.assertEqual(len(app.tree.get_children()), 1)
+            app.var_filtro.set("niccolo")
+            app._aggiorna_tabella()
+            self.assertEqual(len(app.tree.get_children()), 1)
+            app.var_filtro.set("nessuno")
+            app._aggiorna_tabella()
+            self.assertEqual(len(app.tree.get_children()), 0)
+            app.var_filtro.set("")
+            app._mostra_diff()
+            app.update()
+            finestre = [w for w in app.winfo_children()
+                        if isinstance(w, self.gui.FinestraDiff)]
+            self.assertEqual(len(finestre), 1)
+            self.assertIn("Niccolò Verdi",
+                          finestre[0].testo_originale.get("1.0", "end-1c"))
+            self.assertNotIn("Niccolò Verdi",
+                             finestre[0].testo_anonimizzato.get("1.0", "end-1c"))
+            finestre[0].destroy()
+        finally:
+            if app._timer_filtro is not None:
+                app.after_cancel(app._timer_filtro)
+                app._timer_filtro = None
+            app.destroy()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

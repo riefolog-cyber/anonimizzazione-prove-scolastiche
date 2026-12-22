@@ -133,9 +133,11 @@ def _esegui(comando: list[str]) -> subprocess.CompletedProcess:
     Tesseract e Poppler scrivono UTF-8: con `text=True` Python userebbe la
     codifica locale di Windows (cp1252) e gli accenti diventerebbero errati.
     """
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     try:
         risultato = subprocess.run(comando, check=True, capture_output=True,
-                                   stdin=subprocess.DEVNULL, timeout=TIMEOUT_COMANDO)
+                                   stdin=subprocess.DEVNULL, timeout=TIMEOUT_COMANDO,
+                                   creationflags=creationflags)
     except subprocess.TimeoutExpired as errore:
         raise RuntimeError(
             f"{comando[0]} non ha risposto entro {TIMEOUT_COMANDO} secondi: "
@@ -213,20 +215,24 @@ def _ocr_immagine(percorso: Path, lingua: str) -> tuple[str, float | None]:
         # TSV per ricavare testo e confidenza media per parola.
         out = _esegui(["tesseract", str(preparata), "stdout", "-l", lingua, "--psm", "6",
                        "--dpi", "300", "tsv"]).stdout
-    righe: dict[tuple[str, str, str], list[str]] = {}
+    if len(out.encode("utf-8", errors="ignore")) > MAX_TESTO_FILE:
+        raise RuntimeError(f"Testo OCR troppo grande (limite {MAX_TESTO_FILE} byte): {percorso.name}")
+    righe: dict[tuple[str, str, str, str], list[str]] = {}
     confidenze: list[float] = []
     lettore = csv.DictReader(io.StringIO(out, newline=""), delimiter="\t", quoting=csv.QUOTE_NONE)
     for riga in lettore:
         parola = (riga.get("text") or "").strip()
         if not parola:
             continue
-        chiave = (riga.get("block_num", ""), riga.get("par_num", ""), riga.get("line_num", ""))
+        chiave_pagina = riga.get("page_num") or ""
+        chiave = (chiave_pagina, riga.get("block_num") or "",
+                  riga.get("par_num") or "", riga.get("line_num") or "")
         righe.setdefault(chiave, []).append(parola)
         try:
-            conf = float(riga.get("conf", -1))
-        except ValueError:
+            conf = float(riga.get("conf") or -1)
+        except (TypeError, ValueError):
             conf = -1
-        if conf >= 0:
+        if 0 <= conf <= 100:
             confidenze.append(conf)
     testo = "\n".join(" ".join(parole) for parole in righe.values())
     media = sum(confidenze) / len(confidenze) if confidenze else None
@@ -275,7 +281,15 @@ def _testo_docx(percorso: Path) -> str:
     spazio = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     righe = []
     for paragrafo in radice.iter(f"{spazio}p"):
-        pezzi = [nodo.text or "" for nodo in paragrafo.iter(f"{spazio}t")]
+        pezzi = []
+        for nodo in paragrafo.iter():
+            locale = nodo.tag.rsplit("}", 1)[-1]
+            if locale == "t":
+                pezzi.append(nodo.text or "")
+            elif locale == "tab":
+                pezzi.append("\t")
+            elif locale in ("br", "cr"):
+                pezzi.append("\n")
         righe.append("".join(pezzi))
     return "\n".join(righe).strip()
 
@@ -339,7 +353,7 @@ def _pagine_pdf_come_immagini(percorso: Path, cartella: Path, dpi: int = 300) ->
 def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> RisultatoEstrazione:
     aggiungi_percorsi_comuni()
     percorso = Path(percorso)
-    if not percorso.exists():
+    if not percorso.is_file():
         raise FileNotFoundError(f"File non trovato: {percorso}")
     ext = percorso.suffix.lower()
     lingua = lingua_ocr or _lingua_ocr()

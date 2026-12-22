@@ -7,6 +7,7 @@ di consegna, griglia e istruzioni per l'IA. Si modificano con l'editor integrato
 """
 
 import re
+import shutil
 from pathlib import Path
 
 from comuni import NOMI_RISERVATI_WINDOWS, scrivi_testo_sicuro
@@ -25,7 +26,10 @@ def _cartella_profili(base):
 
 def nome_profilo_sicuro(nome):
     """Nome cartella valido: solo caratteri sicuri, mai nomi riservati di Windows."""
-    pulito = re.sub(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ' _-]+", "_", nome or "").strip(" ._")
+    if isinstance(nome, str):
+        pulito = re.sub(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ' _-]+", "_", nome).strip(" ._")
+    else:
+        pulito = ""
     pulito = pulito[:60].strip(" ._")
     if not pulito:
         pulito = "profilo"
@@ -43,15 +47,21 @@ def elenco_profili(base):
         voci = list(cartella.iterdir())
     except OSError:
         return []
-    nomi = [voce.name for voce in voci
-            if voce.is_dir() and nome_profilo_sicuro(voce.name) == voce.name
-            and (voce / NOMI_FILE["consegna"]).exists()]
+    def _voce_valida(voce):
+        try:
+            return (voce.is_dir() and nome_profilo_sicuro(voce.name) == voce.name
+                    and not voce.is_symlink()
+                    and (voce / NOMI_FILE["consegna"]).is_file())
+        except OSError:
+            return False
+
+    nomi = [voce.name for voce in voci if _voce_valida(voce)]
     return sorted(nomi, key=str.lower)
 
 
 def percorsi_profilo(base, nome):
     """Percorsi dei tre file del profilo; rifiuta nomi non validi (difesa da percorsi anomali)."""
-    if nome_profilo_sicuro(nome) != nome:
+    if not isinstance(nome, str) or nome_profilo_sicuro(nome) != nome:
         raise ValueError(f"Nome profilo non valido: {nome!r}")
     cartella = _cartella_profili(base) / nome
     return {chiave: cartella / file for chiave, file in NOMI_FILE.items()}
@@ -66,8 +76,13 @@ def crea_profilo(base, nome, consegna="", griglia="", istruzioni=""):
     cartella.mkdir(parents=True, exist_ok=False)
     contenuti = {"consegna": consegna, "griglia": griglia, "istruzioni": istruzioni}
     percorsi = {}
-    for chiave, file in NOMI_FILE.items():
-        testo = (contenuti[chiave] or "").strip()
-        scrivi_testo_sicuro(cartella / file, (testo + "\n") if testo else "")
-        percorsi[chiave] = cartella / file
+    try:
+        for chiave, file in NOMI_FILE.items():
+            testo = (contenuti[chiave] or "").strip()
+            scrivi_testo_sicuro(cartella / file, (testo + "\n") if testo else "")
+            percorsi[chiave] = cartella / file
+    except BaseException:
+        # non lasciare una cartella di profilo a meta' se una scrittura fallisce
+        shutil.rmtree(cartella, ignore_errors=True)
+        raise
     return {"nome": pulito, "cartella": cartella, "percorsi": percorsi}

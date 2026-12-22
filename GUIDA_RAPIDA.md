@@ -1,7 +1,8 @@
 # Guida rapida per il docente
 
 1. **Avvia**: doppio clic su `avvia_gui.bat`. La barra in alto (Percorsi · 1 · 2 · 3)
-   mostra con ✓ le sezioni pronte e porta a quella scelta con un clic. Con il tasto destro
+   mostra con ✓ le sezioni pronte e porta a quella scelta con un clic (sotto la testata
+   blu notte con il marchio PA e la striscia colorata). Con il tasto destro
    su un percorso lo copi o apri la sua cartella.
 2. **Prepara** (una volta): metti le prove in una cartella (`.txt`, `.docx`, `.odt`, `.pdf`,
    immagini; le sottocartelle non vengono lette) e crea `classe.txt` (un nome e cognome per
@@ -16,6 +17,9 @@
    la finestra già aperta. Se il file è stato cambiato da un altro programma, l'editor chiede
    conferma prima di sovrascriverlo. Per escludere una prova premi **Escludi dal lotto**.
    Se compare `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
+   Dagli strumenti in cima alla sezione: **Apri revisione/rapporto**, **Esporta HTML**,
+   **Sostituzioni**, **Diff** (confronto affiancato originale/anonimizzato) e **Cifra/Decifra
+   mappa** (opzionale, serve `cryptography`).
 4. **2) Crea il file per l'agente IA** (spunta la conferma; la casella "proposta di voto" è
    facoltativa). Se rilanci il punto 1 o cambi cartella prove/uscita, la conferma si azzera:
    rileggi i testi prima di premere 2). → usa **Anteprima** (barra in basso con Copia testo/Ricarica/Chiudi sempre visibile)
@@ -25,8 +29,8 @@
    risposta**), premi il pulsante e apri l'`.xlsx` oppure guarda **Anteprima tabella** senza
    aprire Excel (con pulsante **Ricarica** per rileggere il file). Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
    tuo**. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`).
-6. **Crea schede feedback** per avere un `.txt` per studente; **Svuota lotto…** per
-   ricominciare.
+6. **Crea schede feedback** per avere un `.txt` per studente (le schede di studenti non più
+   presenti in tabella vengono rimosse); **Svuota lotto…** per ricominciare.
 
 Promemoria:
 

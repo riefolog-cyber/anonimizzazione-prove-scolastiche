@@ -2,6 +2,33 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.0
+
+- **Grafica**: restyling completo della GUI con palette indaco/viola e accento ambra, testata blu
+  notte con marchio esagonale "PA", striscia gradiente, stepper ridisegnato, card con badge
+  Canvas e ombra, pulsanti strumento in griglia; editor, anteprima e Diff condividono la nuova
+  testata.
+- **Interfaccia**: finestra **Diff** collegata al flusso (originale e anonimizzato affiancati,
+  blocchi modificati evidenziati, lettura protetta con limite di 20 MB e messaggi d'errore);
+  barra di avanzamento e pulsante Annulla ospitati nella barra di stato, pulsanti secondari
+  disattivati durante i lavori, gestione robusta se la finestra viene chiusa mentre si lavora.
+- **Sicurezza**: cifratura della mappa con PBKDF2-SHA256 a 600.000 iterazioni (decifratura
+  compatibile con i file legacy a 100.000), rifiuto delle password vuote, backup della mappa in
+  chiaro preesistente prima della decifratura, messaggio chiaro se `cryptography` manca;
+  `azzera_lotto` rimuove anche `rapporto_revisione.html` e non segue i collegamenti simbolici;
+  il filtro del backup mappa non tocca i backup delle tabelle; `testo_originale.txt` accoda le
+  nuove estrazioni senza sovrascrivere file illeggibili o oltre il limite; il bundle verifica
+  la dimensione reale UTF-8; rimozione di caratteri invisibili/bidirezionali da CSV, Excel e
+  risposta; surrogati e `\ufffe`/`\uffff` rimossi dall'XML; righe CSV malformate normalizzate;
+  creazione profilo ripulita in caso di errore; rimozione delle schede feedback di studenti non
+  più in tabella; numero fisso italiano riconosciuto oltre ai cellulari.
+- **Robustezza**: estensione controllata anche per il singolo file, output OCR oltre 20 MB
+  rifiutato, TSV Tesseract raggruppato per pagina con confidenza validata, `CREATE_NO_WINDOW`
+  per i comandi esterni su Windows, tab/interruzioni di riga nel DOCX, dialoghi con giustificazione
+  e percorsi protetti da input non validi, gestione `TclError` alla fine dei lavori.
+- **Manutenzione**: normalizzati i fine riga di `lotto.py`, rimossi import e funzioni inutilizzati,
+  `ruff check` pulito; 110 test verdi (91 di logica + 19 GUI).
+
 ## 0.40.2
 
 - **Sicurezza**: lettura limitata del file `.enc` della mappa (difesa da file enormi) e della mappa in chiaro durante la cifratura.

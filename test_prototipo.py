@@ -15,6 +15,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import comuni
 import excel
@@ -23,6 +24,12 @@ import profili
 import trascodifica
 from anonimizza import anonimizza
 from estrai_testo import estrai_testo
+
+try:
+    import cryptography  # noqa: F401
+    _HA_CRITTOGRAFIA = True
+except ImportError:  # pragma: no cover - dipende dall'ambiente
+    _HA_CRITTOGRAFIA = False
 
 PROVA_MARIO = """Nome: Mario Rossi
 Classe: 4^B
@@ -119,6 +126,28 @@ class TestComuni(unittest.TestCase):
         self.assertTrue(comuni.testo_sicuro_csv(" =SOMMA(A1)").startswith("'"))
         self.assertTrue(comuni.testo_sicuro_csv("  - nota").startswith("'"))
         self.assertEqual(comuni.testo_sicuro_csv("nota -1"), "nota -1")
+        # caratteri invisibili e di controllo non devono nascondere una formula
+        self.assertEqual(comuni.testo_sicuro_csv("ciao\u200bmondo"), "ciao mondo")
+        self.assertNotIn("\x00", comuni.testo_sicuro_csv("a\x00b"))
+        self.assertTrue(comuni.testo_sicuro_csv("\u202e=1+1").startswith("'"))
+
+    def test_lettura_csv_malformato(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "malformato.csv"
+            percorso.write_text("a;b;c\n1;2\n3;4;5;6\n", encoding="utf-8")
+            righe = comuni.leggi_righe_csv(percorso)
+            self.assertEqual(righe, [{"a": "1", "b": "2", "c": ""},
+                                     {"a": "3", "b": "4", "c": "5"}])
+
+    def test_bundle_chiede_voto_bom(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "bundle.md"
+            percorso.write_text("codice;errori;voto_proposto;motivazione_voto\n", encoding="utf-8-sig")
+            self.assertTrue(comuni.bundle_chiede_voto(percorso))
+            percorso.write_text("codice;errori\n", encoding="utf-8")
+            self.assertFalse(comuni.bundle_chiede_voto(percorso))
+            self.assertIsNone(comuni.bundle_chiede_voto(Path(tmp) / "manca.md"))
+            self.assertIsNone(comuni.bundle_chiede_voto(Path(tmp)))
 
     def test_scrittura_e_lettura_csv(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -220,6 +249,8 @@ class TestProfili(unittest.TestCase):
         self.assertEqual(profili.nome_profilo_sicuro("A/B:C"), "A_B_C")
         self.assertEqual(profili.nome_profilo_sicuro("   "), "profilo")
         self.assertLessEqual(len(profili.nome_profilo_sicuro("x" * 100)), 60)
+        self.assertEqual(profili.nome_profilo_sicuro(None), "profilo")
+        self.assertEqual(profili.nome_profilo_sicuro(123), "profilo")
 
     def test_elenco_profili_ignora_cartelle_non_valide(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -245,7 +276,19 @@ class TestProfili(unittest.TestCase):
                 profili.crea_profilo(tmp, "Tema italiano")
             with self.assertRaises(ValueError):
                 profili.percorsi_profilo(tmp, "../x")
+            with self.assertRaises(ValueError):
+                profili.percorsi_profilo(tmp, None)
+            with self.assertRaises(ValueError):
+                profili.percorsi_profilo(tmp, 123)
             self.assertEqual(profili.elenco_profili(Path(tmp) / "vuota"), [])
+
+    def test_crea_profilo_fallito_non_lascia_cartella(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with (mock.patch.object(profili, "scrivi_testo_sicuro",
+                                    side_effect=OSError("disco pieno")),
+                  self.assertRaises(OSError)):
+                profili.crea_profilo(tmp, "Rotto")
+            self.assertFalse((Path(tmp) / profili.CARTELLA_PROFILI / "Rotto").exists())
 
 
 class TestExcel(unittest.TestCase):
@@ -263,6 +306,19 @@ class TestExcel(unittest.TestCase):
                 for nome in pacchetto.namelist():
                     if nome.endswith((".xml", ".rels")):
                         ET.fromstring(pacchetto.read(nome))
+
+    def test_xlsx_caratteri_xml_non_validi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "invalidi.xlsx"
+            excel.scrivi_xlsx(percorso, ["a"],
+                              [{"a": "x\ufffey\uffffz"},
+                               {"a": "surrogato\ud800isolato"},
+                               {"a": "bidi\u202e=1+1"}])
+            with zipfile.ZipFile(percorso) as pacchetto:
+                foglio = pacchetto.read("xl/worksheets/sheet1.xml").decode("utf-8")
+                self.assertIn("x y z", foglio)
+                ET.fromstring(foglio)
+                self.assertNotIn("\ud800", foglio)
 
     def test_xlsx_vuoto_senza_filtro(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -395,12 +451,145 @@ class TestLotto(unittest.TestCase):
         backup = self.uscita / comuni.CARTELLA_BACKUP
         backup.mkdir()
         (backup / "tabella_vecchia.csv").write_text("x", encoding="utf-8")
+        html = lotto.esporta_rapporto_html(self.uscita)
+        self.assertTrue(html.is_file())
         eliminati = lotto.azzera_lotto(self.uscita)
         self.assertFalse(feedback.exists())
         self.assertFalse(backup.exists())
         self.assertIn(f"{comuni.CARTELLA_FEEDBACK}/Mario Rossi.txt", eliminati)
+        self.assertIn(lotto.FILE_RAPPORTO_HTML, eliminati)
+        self.assertFalse(html.exists())
         self.assertFalse((self.uscita / comuni.FILE_VALUTAZIONI_XLSX).exists())
         self.assertFalse((self.uscita / comuni.FILE_RICHIESTA_VOTO).exists())
+
+        solo_html = self.base / "solo-html"
+        solo_html.mkdir()
+        (solo_html / lotto.FILE_MAPPA).write_text("mappa", encoding="utf-8")
+        (solo_html / lotto.FILE_RAPPORTO_HTML).write_text("html", encoding="utf-8")
+        self.assertTrue(lotto.cartella_lotto_gestita(solo_html))
+
+    def test_testo_originale_conserva_estrazioni_precedenti(self):
+        self._elabora()
+        originale = self.uscita / "revisione" / "testo_originale.txt"
+        self.assertIn("a.txt", originale.read_text(encoding="utf-8"))
+        (self.base / "prove" / "c.txt").write_text(
+            "Nome: Luca Verdi\nTema: prova aggiunta.\n", encoding="utf-8")
+        self._elabora()
+        contenuto = originale.read_text(encoding="utf-8")
+        self.assertIn("a.txt", contenuto)
+        self.assertIn("b.txt", contenuto)
+        self.assertIn("c.txt", contenuto)
+
+    def test_testo_originale_non_sovrascritto_se_troppo_grande(self):
+        self._elabora()
+        originale = self.uscita / "revisione" / "testo_originale.txt"
+        originale.write_text("contenuto precedente\n", encoding="utf-8")
+        (self.base / "prove" / "c.txt").write_text(
+            "Nome: Luca Verdi\nTema: prova aggiunta.\n", encoding="utf-8")
+        messaggi = []
+        with mock.patch.object(lotto, "MAX_TESTO_BUNDLE", 30):
+            lotto.elabora_lotto(
+                self.base / "prove" / "c.txt", classe=self.base / "classe.txt",
+                uscita=self.uscita, log=messaggi.append)
+        self.assertEqual(originale.read_text(encoding="utf-8"), "contenuto precedente\n")
+        self.assertTrue(any("non aggiornato" in m for m in messaggi))
+
+    def test_backup_mappa_e_tabella_ruotano_separatamente(self):
+        cartella = self.base / "backup-misto"
+        cartella.mkdir()
+        prefisso_tabella = f"{Path(comuni.FILE_VALUTAZIONI).stem}_"
+        for indice in range(25):
+            mappa_bk = cartella / f"{lotto.FILE_MAPPA}.20260101_0000{indice:02d}.bak"
+            mappa_bk.write_text("m", encoding="utf-8")
+            os.utime(mappa_bk, (1000 + indice, 1000 + indice))
+            tabella_bk = cartella / f"{prefisso_tabella}{indice:02d}.csv"
+            tabella_bk.write_text("t", encoding="utf-8")
+            os.utime(tabella_bk, (1000 + indice, 1000 + indice))
+        altro = cartella / "altro.txt"
+        altro.write_text("altro", encoding="utf-8")
+        os.utime(altro, (1, 1))
+        lotto._pota_backup_mappa(cartella)
+        self.assertEqual(
+            len([p for p in cartella.iterdir() if p.name.startswith(lotto.FILE_MAPPA + ".")]), 20)
+        self.assertEqual(len([p for p in cartella.iterdir()
+                              if p.name.startswith(prefisso_tabella)]), 25)
+        self.assertTrue(altro.exists())
+        self.assertFalse((cartella / f"{lotto.FILE_MAPPA}.20260101_000000.bak").exists())
+        self.assertTrue((cartella / f"{lotto.FILE_MAPPA}.20260101_000024.bak").exists())
+
+        trascodifica._pota_backup(cartella, prefissi=(prefisso_tabella,))
+        self.assertEqual(len([p for p in cartella.iterdir()
+                              if p.name.startswith(prefisso_tabella)]), 20)
+        self.assertEqual(
+            len([p for p in cartella.iterdir() if p.name.startswith(lotto.FILE_MAPPA + ".")]), 20)
+        self.assertFalse((cartella / f"{prefisso_tabella}00.csv").exists())
+        self.assertTrue((cartella / f"{prefisso_tabella}24.csv").exists())
+        self.assertTrue(altro.exists())
+
+    def test_elenco_prove_ignora_file_non_supportato(self):
+        estraneo = self.base / "prove" / "foto.xyz"
+        estraneo.write_text("x", encoding="utf-8")
+        self.assertEqual(lotto.elenco_prove(estraneo), [])
+        self.assertEqual(lotto.elenco_prove(self.base / "prove" / "a.txt"),
+                         [self.base / "prove" / "a.txt"])
+
+    @unittest.skipUnless(_HA_CRITTOGRAFIA, "cryptography non installata")
+    def test_cifra_e_decifra_mappa(self):
+        uscita = self.base / "cifrata"
+        uscita.mkdir()
+        mappa = uscita / lotto.FILE_MAPPA
+        mappa.write_text("codice;studente\nABCDE;Mario Rossi\n", encoding="utf-8")
+        with self.assertRaises(RuntimeError):
+            lotto.cifra_mappa(uscita, "")
+        destinazione = lotto.cifra_mappa(uscita, "segreta")
+        self.assertTrue(destinazione.is_file())
+        mappa.unlink()
+        with self.assertRaises(RuntimeError):
+            lotto.decifra_mappa(uscita, "sbagliata")
+        ripristinata = lotto.decifra_mappa(uscita, "segreta")
+        self.assertIn("Mario Rossi", ripristinata.read_text(encoding="utf-8"))
+        self.assertFalse(destinazione.exists())
+        with self.assertRaises(RuntimeError):
+            lotto.decifra_mappa(uscita, "")
+
+    @unittest.skipUnless(_HA_CRITTOGRAFIA, "cryptography non installata")
+    def test_decifra_mappa_formato_legacy(self):
+        uscita = self.base / "legacy"
+        uscita.mkdir()
+        base64_mod, Fernet, _Invalid, hashes, PBKDF2HMAC = lotto._crittografia()
+        salt = os.urandom(16)
+        fernet = lotto._chiave_fernet(base64_mod, Fernet, hashes, PBKDF2HMAC, "vecchia",
+                                      salt, lotto.PBKDF2_ITERAZIONI_LEGACY)
+        chiaro = "codice;studente\nABCDE;Mario Rossi\n"
+        (uscita / (lotto.FILE_MAPPA + ".enc")).write_bytes(
+            salt + fernet.encrypt(chiaro.encode("utf-8")))
+        lotto.decifra_mappa(uscita, "vecchia")
+        self.assertEqual((uscita / lotto.FILE_MAPPA).read_text(encoding="utf-8"), chiaro)
+
+    @unittest.skipUnless(_HA_CRITTOGRAFIA, "cryptography non installata")
+    def test_decifra_mappa_fa_backup_del_chiaro_esistente(self):
+        uscita = self.base / "backup-decifra"
+        uscita.mkdir()
+        mappa = uscita / lotto.FILE_MAPPA
+        mappa.write_text("mappa originale\n", encoding="utf-8")
+        lotto.cifra_mappa(uscita, "pw")
+        mappa.write_text("mappa modificata\n", encoding="utf-8")
+        lotto.decifra_mappa(uscita, "pw")
+        backup = list((uscita / comuni.CARTELLA_BACKUP).glob(f"{lotto.FILE_MAPPA}.*.bak"))
+        self.assertEqual(len(backup), 1)
+        self.assertIn("mappa modificata", backup[0].read_text(encoding="utf-8"))
+
+    def test_crittografia_mancante_messaggio_chiaro(self):
+        originale = __import__
+
+        def senza_crittografia(nome, *args, **kwargs):
+            if nome == "cryptography" or nome.startswith("cryptography."):
+                raise ImportError("assente")
+            return originale(nome, *args, **kwargs)
+
+        with (mock.patch("builtins.__import__", side_effect=senza_crittografia),
+              self.assertRaisesRegex(RuntimeError, "cryptography")):
+            lotto._crittografia()
 
     def test_bundle_ignora_istruzioni_nelle_prove(self):
         self._elabora()
@@ -661,6 +850,11 @@ class TestTrascodifica(unittest.TestCase):
         self.assertEqual(trascodifica._normalizza_voto("nessuno"), "")
         self.assertEqual(trascodifica._normalizza_voto("12"), "")
         self.assertEqual(trascodifica._normalizza_voto(""), "")
+        self.assertEqual(trascodifica._normalizza_voto("1_0"), "1_0")
+        self.assertEqual(trascodifica._normalizza_voto("1e1"), "1e1")
+
+    def test_pulisci_rimuove_caratteri_invisibili(self):
+        self.assertEqual(trascodifica._pulisci("a\u200bb\u202ec\x00d"), "a b c d")
 
     def test_risposta_enorme_troncata(self):
         codice_mario = self.codici["Mario Rossi"]
@@ -675,6 +869,15 @@ class TestTrascodifica(unittest.TestCase):
             trascodifica.MAX_DIMENSIONE_RISPOSTA = originale
         self.assertEqual(risultato["esiti"], 0)
         self.assertEqual(len(risultato["mancanti"]), 2)
+        self.assertTrue(risultato["risposta_troncata"])
+
+    def test_risposta_normale_non_troncata(self):
+        codice_mario = self.codici["Mario Rossi"]
+        contenuto = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza\n"
+                     f"{codice_mario};e;o;p;f;bassa\n")
+        risultato = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        self.assertFalse(risultato["risposta_troncata"])
+        self.assertEqual(risultato["esiti"], 1)
 
     def test_cella_tra_virgolette(self):
         codice_mario = self.codici["Mario Rossi"]
@@ -707,6 +910,36 @@ class TestTrascodifica(unittest.TestCase):
         self.assertIn("Bravo: aggiungi la conclusione.", testo)
         self.assertIn("Voto: 7", testo)
         self.assertEqual(esito["cartella"].name, comuni.CARTELLA_FEEDBACK)
+
+    def test_feedback_rimuove_schede_orfane(self):
+        cartella = self.base / "feedback-orfane"
+        cartella.mkdir()
+        tabella = cartella / "tab.csv"
+        comuni.scrivi_righe_csv(
+            tabella, ["codice", "studente", "feedback_finale", "voto_docente"],
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "feedback_finale": "Bravo."},
+             {"codice": "FGHIJ", "studente": "Giulia Bianchi", "feedback_finale": "Bene."}])
+        esito = trascodifica.esporta_feedback(tabella)
+        self.assertEqual(esito["creati"], 2)
+        self.assertEqual(esito["rimossi"], 0)
+        personale = esito["cartella"] / "note_personali.txt"
+        personale.write_text("da non eliminare", encoding="utf-8")
+        comuni.scrivi_righe_csv(
+            tabella, ["codice", "studente", "feedback_finale", "voto_docente"],
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "feedback_finale": "Bravo."}])
+        esito2 = trascodifica.esporta_feedback(tabella)
+        self.assertEqual(esito2["creati"], 1)
+        self.assertEqual(esito2["rimossi"], 1)
+        self.assertTrue((esito2["cartella"] / "Mario Rossi.txt").is_file())
+        self.assertFalse((esito2["cartella"] / "Giulia Bianchi.txt").exists())
+        self.assertTrue(personale.is_file())
+        comuni.scrivi_righe_csv(
+            tabella, ["codice", "studente", "feedback_finale", "voto_docente"],
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "feedback_finale": ""}])
+        esito3 = trascodifica.esporta_feedback(tabella)
+        self.assertEqual(esito3["creati"], 0)
+        self.assertEqual(esito3["rimossi"], 1)
+        self.assertTrue(personale.is_file())
 
     def test_scheda_feedback_codice_insicuro(self):
         cartella = self.base / "feedback-codice"
@@ -963,6 +1196,35 @@ class TestEstrazione(unittest.TestCase):
                 self.assertEqual(len(immagini), 100)
             finally:
                 modulo._ha, modulo._esegui = originale_ha, originale_esegui
+
+    def test_ocr_tsv_raggruppa_righe_e_confidenza(self):
+        import estrai_testo as modulo
+        tsv = ("level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+               "5\t1\t1\t1\t1\t1\t0\t0\t10\t10\t90\tCiao\n"
+               "5\t1\t1\t1\t1\t2\t0\t0\t10\t10\t80\tmondo\n"
+               "5\t1\t1\t1\t2\t1\t0\t0\t10\t10\t70\tseconda\n"
+               "5\t1\t1\t1\t2\t2\t0\t0\t10\t10\t-1\t \n"
+               "5\t1\t1\t1\t2\t3\t0\t0\t10\t10\terrore\triga\n")
+
+        class Esito:
+            stdout = tsv
+            stderr = ""
+
+        originale_ha, originale_esegui = modulo._ha, modulo._esegui
+        originale_prepara = modulo._prepara_immagine
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "pagina.png"
+            percorso.write_bytes(b"x")
+            modulo._ha = lambda nome: nome == "tesseract"
+            modulo._esegui = lambda *a, **k: Esito()
+            modulo._prepara_immagine = lambda sorgente, destinazione: None
+            try:
+                testo, confidenza = modulo._ocr_immagine(percorso, "ita")
+            finally:
+                modulo._ha, modulo._esegui = originale_ha, originale_esegui
+                modulo._prepara_immagine = originale_prepara
+        self.assertEqual(testo, "Ciao mondo\nseconda riga")
+        self.assertAlmostEqual(confidenza, 80.0)
 
     def test_txt(self):
         with tempfile.TemporaryDirectory() as tmp:
