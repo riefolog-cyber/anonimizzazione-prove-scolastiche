@@ -2,6 +2,13 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.40.0
+
+- **Sicurezza**: cifratura opzionale della mappa identità con password (Fernet/PBKDF2) e decifratura.
+- **Qualità**: validazione della risposta dell'IA: avviso per voti fuori scala (0-10) oltre a codici sconosciuti e duplicati.
+- **Interfaccia**: finestra "Diff" che confronta testo originale e testo anonimizzato.
+- **Codice**: salvataggio del testo originale estratto durante l'anonimizzazione; ruff pulito; 93 test verdi.
+
 ## 0.39.0
 
 - **Prestazioni**: barra di avanzamento reale durante l'anonimizzazione (prove elaborate su totale) e pulsante "Annulla".

@@ -1423,6 +1423,12 @@ class App(tk.Tk):
                    command=self._esporta_rapporto_html).grid(row=0, column=4, padx=(6, 0))
         ttk.Button(testa, text="Sostituzioni", style="Secondario.TButton",
                    command=self._mostra_sostituzioni).grid(row=0, column=5, padx=(6, 0))
+        ttk.Button(testa, text="Cifra mappa", style="Secondario.TButton",
+                   command=self._cifra_mappa).grid(row=0, column=6, padx=(6, 0))
+        ttk.Button(testa, text="Decifra mappa", style="Secondario.TButton",
+                   command=self._decifra_mappa).grid(row=0, column=7, padx=(6, 0))
+        ttk.Button(testa, text="Diff", style="Secondario.TButton",
+                   command=self._mostra_diff).grid(row=0, column=8, padx=(6, 0))
 
         barra = ttk.Frame(corpo, style="Card.TFrame")
         barra.grid(row=0, column=0, sticky="ew", pady=(0, 6))
@@ -1701,6 +1707,58 @@ class App(tk.Tk):
         contenuto = "\n".join(righe) if righe else "(nessuna sostituzione registrata)"
         AnteprimaTesto(self, titolo="Sostituzioni", nome="sostituzioni.txt",
                        contenuto=contenuto)
+
+    def _cifra_mappa(self):
+        password = simpledialog.askstring("Cifra mappa", "Password per la mappa:", show="*")
+        if not password:
+            return
+        try:
+            destinazione = lotto.cifra_mappa(self._uscita(), password)
+        except (OSError, RuntimeError) as errore:
+            messagebox.showerror("Cifratura non riuscita", str(errore))
+            return
+        messagebox.showinfo("Mappa cifrata", f"File creato: {destinazione.name}\n"
+                            "Conserva la password: senza di essa non potrai decifrare la mappa.")
+
+    def _decifra_mappa(self):
+        password = simpledialog.askstring("Decifra mappa", "Password:", show="*")
+        if not password:
+            return
+        try:
+            destinazione = lotto.decifra_mappa(self._uscita(), password)
+        except (OSError, RuntimeError) as errore:
+            messagebox.showerror("Decifratura non riuscita", str(errore))
+            return
+        messagebox.showinfo("Mappa decifrata", f"File ripristinato: {destinazione.name}")
+
+    def _mostra_diff(self):
+        uscita = self._uscita()
+        originale = uscita / CARTELLA_REVISIONE / "testo_originale.txt"
+        if not originale.exists():
+            messagebox.showinfo("File mancante", "Esegui prima il punto 1) 'Anonimizza le prove'.")
+            return
+        cartella_rev = uscita / CARTELLA_REVISIONE
+        anonimi = sorted(p for p in cartella_rev.glob("*.txt")
+                         if p.name not in ("testo_originale.txt", "rapporto_revisione.txt")) if cartella_rev.exists() else []
+        testo_anon = "\n".join(leggi_testo_limitato(p, estrai_testo.MAX_TESTO_FILE, p.name) for p in anonimi)
+        testo_orig = leggi_testo_limitato(originale, estrai_testo.MAX_TESTO_FILE, "originale")
+        finestra = tk.Toplevel(self)
+        finestra.title("Diff: originale vs anonimizzato")
+        finestra.geometry("1000x600")
+        sinistra = tk.Frame(finestra)
+        destra = tk.Frame(finestra)
+        sinistra.pack(side="left", fill="both", expand=True)
+        destra.pack(side="right", fill="both", expand=True)
+        tk.Label(sinistra, text="Originale").pack()
+        tk.Label(destra, text="Anonimizzato").pack()
+        t1 = tk.Text(sinistra, wrap="word")
+        t2 = tk.Text(destra, wrap="word")
+        t1.pack(fill="both", expand=True)
+        t2.pack(fill="both", expand=True)
+        t1.insert("1.0", testo_orig)
+        t2.insert("1.0", testo_anon)
+        t1.configure(state="disabled")
+        t2.configure(state="disabled")
 
     def _copia_bundle(self):
         if not self._bundle().exists():
@@ -2433,6 +2491,12 @@ class App(tk.Tk):
                 "La risposta conteneva piu' volte gli stessi codici: "
                 + ", ".join(risultato["duplicati"])
                 + ".\nPer ognuno e' stata usata solo l'ultima riga: controlla la tabella.")
+        if risultato.get("voti_fuori"):
+            messagebox.showwarning(
+                "Voti fuori scala ignorati",
+                "La risposta conteneva voti non compresi tra 0 e 10 per i codici: "
+                + ", ".join(risultato["voti_fuori"])
+                + ".\nIl campo voto_proposto_ia e' stato lasciato vuoto per essi.")
 
     def _esporta_feedback(self):
         tabella = self._tabella()

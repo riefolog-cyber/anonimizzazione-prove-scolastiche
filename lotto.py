@@ -318,6 +318,54 @@ def esporta_rapporto_html(uscita):
     return destinazione
 
 
+def cifra_mappa(uscita, password):
+    """Cifra mappa_identita.csv in mappa_identita.csv.enc usando una password (Fernet)."""
+    import base64
+    import os
+
+    from cryptography.fernet import Fernet
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    uscita = Path(uscita)
+    mappa = uscita / FILE_MAPPA
+    if not mappa.exists():
+        raise RuntimeError("Mappa in chiaro non trovata.")
+    salt = os.urandom(16)
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=100000)
+    chiave = base64.urlsafe_b64encode(kdf.derive(password.encode("utf-8")))
+    fernet = Fernet(chiave)
+    dati = leggi_testo(mappa).encode("utf-8")
+    cifrato = salt + fernet.encrypt(dati)
+    destinazione = uscita / (FILE_MAPPA + ".enc")
+    destinazione.write_bytes(cifrato)
+    return destinazione
+
+
+def decifra_mappa(uscita, password):
+    """Ripristina mappa_identita.csv da mappa_identita.csv.enc."""
+    import base64
+
+    from cryptography.fernet import Fernet, InvalidToken
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    uscita = Path(uscita)
+    cifrato = uscita / (FILE_MAPPA + ".enc")
+    if not cifrato.exists():
+        raise RuntimeError("File cifrato non trovato.")
+    dati = cifrato.read_bytes()
+    salt, corpo = dati[:16], dati[16:]
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=100000)
+    chiave = base64.urlsafe_b64encode(kdf.derive(password.encode("utf-8")))
+    fernet = Fernet(chiave)
+    try:
+        chiaro = fernet.decrypt(corpo).decode("utf-8")
+    except InvalidToken:
+        raise RuntimeError("Password errata o file danneggiato.")
+    destinazione = uscita / FILE_MAPPA
+    scrivi_testo_sicuro(destinazione, chiaro)
+    return destinazione
+
+
 def scrivi_mappa(percorso, righe):
     scrivi_righe_csv(percorso, CAMPI_MAPPA, righe)
 
@@ -625,6 +673,20 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
             voce = da_estrarre[0]
             risultati = [(voce, _estrai_sicuro(voce[1], lingua_ocr))]
 
+    # Salvataggio del testo originale estratto, per il confronto (diff) successivo.
+    try:
+        cartella_revisione = Path(uscita) / CARTELLA_REVISIONE
+        cartella_revisione.mkdir(parents=True, exist_ok=True)
+        parti = []
+        for (indice, prova), (estrazione, errore) in risultati:
+            if errore:
+                continue
+            parti.append(f"===== {Path(prova).name} =====\n{estrazione}\n")
+        if parti:
+            scrivi_testo_sicuro(cartella_revisione / "testo_originale.txt", "\n".join(parti))
+    except OSError:
+        pass
+
     # Fase 2: codici, anonimizzazione e scritture, in ordine stabile come la cartella.
     for (indice, prova), (estrazione, errore) in risultati:
         if annulla is not None and annulla():
@@ -687,7 +749,7 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
         "revisione": revisione,
         "mappa": uscita / FILE_MAPPA,
         "rapporto": uscita / FILE_RAPPORTO,
-        "verificati": len(list(revisione.glob("*.txt"))),
+        "verificati": len([p for p in revisione.glob("*.txt") if p.name != "testo_originale.txt"]),
         "errori": [d for d in dettagli if not d.get("codice")],
         "bundle": None,
         "escluse": [],

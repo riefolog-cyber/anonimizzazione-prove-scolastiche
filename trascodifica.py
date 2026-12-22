@@ -127,6 +127,7 @@ def estrai_esiti(percorso, codici_validi):
     piu' di una volta: per ognuno resta solo l'ultima riga, quindi il docente deve saperlo.
     """
     esiti, sconosciute, duplicati = {}, [], set()
+    voti_fuori = []
     # Lettura limitata: un file enorme non viene caricato per intero in memoria.
     with percorso.open("rb") as file:
         dati = file.read(MAX_DIMENSIONE_RISPOSTA)
@@ -143,12 +144,16 @@ def estrai_esiti(percorso, codici_validi):
         valori = [c.strip().strip("\"'`") for c in celle[1:]]
         esito = {campo: _pulisci(valori[i] if i < len(valori) else "")
                  for i, campo in enumerate(CAMPI_RISPOSTA)}
-        esito["voto_proposto"] = _normalizza_voto(valori[5] if len(valori) > 5 else "")
+        voto_originale = (valori[5] if len(valori) > 5 else "").strip()
+        esito["voto_proposto"] = _normalizza_voto(voto_originale)
+        if (voto_originale and esito["voto_proposto"] == ""
+                and voto_originale.lower() not in ("nessuno", "nessuna", "n/d", "-")):
+            voti_fuori.append(codice)
         esito["motivazione_voto"] = _pulisci(valori[6] if len(valori) > 6 else "")
         if codice in esiti:
             duplicati.add(codice)
         esiti[codice] = esito
-    return esiti, sorted(set(sconosciute)), sorted(duplicati)
+    return esiti, sorted(set(sconosciute)), sorted(duplicati), sorted(set(voti_fuori))
 
 
 def _righe_tabella(mappa, esiti, precedenti=None):
@@ -274,7 +279,7 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
 
     mappa = leggi_mappa(percorso_mappa)
     codici_validi = {riga["codice"] for riga in mappa}
-    esiti, sconosciute, duplicati = estrai_esiti(percorso_risposta, codici_validi)
+    esiti, sconosciute, duplicati, voti_fuori = estrai_esiti(percorso_risposta, codici_validi)
     percorso_uscita = Path(uscita) if uscita else lotto_dir / FILE_VALUTAZIONI
     percorso_xlsx = percorso_uscita.with_suffix(".xlsx")
 
@@ -299,6 +304,7 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
         "esiti": len(esiti),
         "sconosciute": sconosciute,
         "duplicati": duplicati,
+        "voti_fuori": voti_fuori,
         "mancanti": mancanti,
         "uscita": percorso_uscita,
         "uscita_xlsx": percorso_xlsx,
