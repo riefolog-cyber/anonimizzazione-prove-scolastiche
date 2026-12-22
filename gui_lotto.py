@@ -1672,7 +1672,7 @@ class App(tk.Tk):
             return
         try:
             testo = trascodifica.testo_anteprima_tabella(tabella)
-        except (OSError, RuntimeError) as errore:
+        except (OSError, RuntimeError, csv.Error) as errore:
             messagebox.showerror("Lettura non riuscita", str(errore))
             return
         AnteprimaTesto(self, titolo="Anteprima tabella", nome=tabella.name, contenuto=testo)
@@ -1736,7 +1736,7 @@ class App(tk.Tk):
             menu.add_command(label="Escludi dal lotto",
                              command=self._cambia_esclusione)
         elif stato == "esclusa":
-            menu.add_command(label="Re includi nel lotto",
+            menu.add_command(label="Reincludi nel lotto",
                              command=self._cambia_esclusione)
         menu.add_separator()
         menu.add_command(label="Correggi studente...",
@@ -1756,7 +1756,7 @@ class App(tk.Tk):
             self._apri_editor(file_testo, titolo=f"Revisione prova {codice}")
         elif file_testo and stato == "esclusa":
             messagebox.showinfo("Prova esclusa",
-                                f"{codice} e' esclusa dal lotto: premi 'Re includi nel lotto' per riaprirla.")
+                                f"{codice} e' esclusa dal lotto: premi 'Reincludi nel lotto' per riaprirla.")
         else:
             messagebox.showinfo("Testo mancante", "Esegui prima il punto 1) 'Anonimizza le prove'.")
 
@@ -1777,7 +1777,12 @@ class App(tk.Tk):
                                        initialvalue=attuale, parent=self)
         if nuovo is None or not nuovo.strip():
             return
-        if not lotto.imposta_studente(self._uscita(), codice, nuovo):
+        try:
+            aggiornato = lotto.imposta_studente(self._uscita(), codice, nuovo)
+        except (OSError, RuntimeError) as errore:
+            messagebox.showerror("Mappa non aggiornata", str(errore))
+            return
+        if not aggiornato:
             messagebox.showwarning("Mappa non aggiornata", "Codice non trovato nella mappa locale.")
             return
         self._aggiorna_tabella(codice)
@@ -1789,12 +1794,17 @@ class App(tk.Tk):
             return
         uscita = self._uscita()
         revisione = uscita / CARTELLA_REVISIONE
-        if lotto.e_esclusa(revisione, codice):
-            if lotto.reintegra_prova(uscita, codice):
-                self._stato(f"{codice}: prova re inclusa nel lotto.")
-        else:
-            if lotto.escludi_prova(uscita, codice):
-                self._stato(f"{codice}: prova esclusa dal lotto (potrai reintegrarla).")
+        try:
+            if lotto.e_esclusa(revisione, codice):
+                if lotto.reintegra_prova(uscita, codice):
+                    self._stato(f"{codice}: prova reintegrata nel lotto.")
+            else:
+                if lotto.escludi_prova(uscita, codice):
+                    self._stato(f"{codice}: prova esclusa dal lotto (potrai reintegrarla).")
+        except OSError as errore:
+            messagebox.showerror("Esclusione non riuscita",
+                                 f"Il file non e' stato rinominato: {errore}")
+            return
         self._aggiorna_tabella(codice)
 
     def _ordina_per(self, colonna):
@@ -1935,7 +1945,7 @@ class App(tk.Tk):
         if stile_escludi != self._stile_escludi:
             self.btn_escludi.configure(style=stile_escludi)
             self._stile_escludi = stile_escludi
-        self.btn_escludi.configure(text="Re includi nel lotto" if esclusa else "Escludi dal lotto")
+        self.btn_escludi.configure(text="Reincludi nel lotto" if esclusa else "Escludi dal lotto")
         self.btn_studente.configure(state="normal")
 
     def _aggiorna_pulsanti(self):
@@ -2247,6 +2257,12 @@ class App(tk.Tk):
                 "Codici sconosciuti ignorati",
                 "La risposta conteneva codici non presenti in mappa: "
                 + ", ".join(risultato["sconosciute"]))
+        if risultato.get("duplicati"):
+            messagebox.showwarning(
+                "Codici ripetuti nella risposta",
+                "La risposta conteneva piu' volte gli stessi codici: "
+                + ", ".join(risultato["duplicati"])
+                + ".\nPer ognuno e' stata usata solo l'ultima riga: controlla la tabella.")
 
     def _esporta_feedback(self):
         tabella = self._tabella()

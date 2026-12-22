@@ -2,6 +2,17 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.37.0
+
+- **Dati**: la tabella finale segnala i codici ripetuti nella risposta dell'IA (vale solo
+  l'ultima riga), sia nella GUI sia da riga di comando; prima la riga precedente spariva
+  senza avviso.
+- **Robustezza**: esclusione/reinclusione di una prova e correzione dello studente mostrano
+  un messaggio chiaro se il file non si puo' rinominare o la mappa non si puo' scrivere;
+  l'anteprima della tabella gestisce anche un CSV malformato.
+- **Interfaccia**: testo del pulsante uniformato a "Reincludi nel lotto".
+- **Pulizia**: `ruff check` senza errori; 93 test verdi.
+
 ## 0.36.0
 
 - **Grafica**: nuovo tema moderno (slate + blu + verde smeraldo), palette più contrastata,

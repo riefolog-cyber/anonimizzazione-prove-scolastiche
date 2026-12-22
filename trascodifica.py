@@ -121,8 +121,12 @@ def _celle(riga):
 
 
 def estrai_esiti(percorso, codici_validi):
-    """Righe della risposta dell'agente, indicizzate per codice."""
-    esiti, sconosciute = {}, []
+    """Righe della risposta dell'agente, indicizzate per codice.
+
+    Restituisce (esiti, sconosciute, duplicati). duplicati elenca i codici presenti
+    piu' di una volta: per ognuno resta solo l'ultima riga, quindi il docente deve saperlo.
+    """
+    esiti, sconosciute, duplicati = {}, [], set()
     # Lettura limitata: un file enorme non viene caricato per intero in memoria.
     with percorso.open("rb") as file:
         dati = file.read(MAX_DIMENSIONE_RISPOSTA)
@@ -141,8 +145,10 @@ def estrai_esiti(percorso, codici_validi):
                  for i, campo in enumerate(CAMPI_RISPOSTA)}
         esito["voto_proposto"] = _normalizza_voto(valori[5] if len(valori) > 5 else "")
         esito["motivazione_voto"] = _pulisci(valori[6] if len(valori) > 6 else "")
+        if codice in esiti:
+            duplicati.add(codice)
         esiti[codice] = esito
-    return esiti, sorted(set(sconosciute))
+    return esiti, sorted(set(sconosciute)), sorted(duplicati)
 
 
 def _righe_tabella(mappa, esiti, precedenti=None):
@@ -268,7 +274,7 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
 
     mappa = leggi_mappa(percorso_mappa)
     codici_validi = {riga["codice"] for riga in mappa}
-    esiti, sconosciute = estrai_esiti(percorso_risposta, codici_validi)
+    esiti, sconosciute, duplicati = estrai_esiti(percorso_risposta, codici_validi)
     percorso_uscita = Path(uscita) if uscita else lotto_dir / FILE_VALUTAZIONI
     percorso_xlsx = percorso_uscita.with_suffix(".xlsx")
 
@@ -292,6 +298,7 @@ def esegui_trascodifica(risposta, lotto="uscita-classe", uscita=None):
         "mappa": mappa,
         "esiti": len(esiti),
         "sconosciute": sconosciute,
+        "duplicati": duplicati,
         "mancanti": mancanti,
         "uscita": percorso_uscita,
         "uscita_xlsx": percorso_xlsx,
@@ -419,6 +426,9 @@ def main():
     print(f"Prove in mappa: {len(risultato['mappa'])}; righe lette dalla risposta: {risultato['esiti']}")
     if risultato["sconosciute"]:
         print(f"Attenzione: codici sconosciuti ignorati: {', '.join(risultato['sconosciute'])}")
+    if risultato.get("duplicati"):
+        print(f"Attenzione: codici ripetuti nella risposta (vale solo l'ultima riga): "
+              f"{', '.join(risultato['duplicati'])}")
     if risultato["mancanti"]:
         print(f"Prove senza esito nella risposta (marcate {NESSUNA_RISPOSTA}):")
         for riga in risultato["mancanti"]:

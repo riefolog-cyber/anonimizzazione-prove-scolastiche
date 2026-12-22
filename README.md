@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.36.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.37.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -35,7 +35,7 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   Se riapri lo stesso file (anche con doppio clic ravvicinato), torna la finestra già aperta
   invece di crearne una seconda; la barra in basso con conteggio e pulsanti Salva/Chiudi
   resta visibile anche ridimensionando la finestra. I pulsanti
-  **Modifica testo**, **Escludi dal lotto / Re includi** (esclusione reversibile, file `.escluso`)
+  **Modifica testo**, **Escludi dal lotto / Reincludi** (esclusione reversibile, file `.escluso`)
   e **Studente…** per correggere l'abbinamento del codice selezionato (le righe `DA_ABBINARE`
   sono evidenziate e contate nel riquadro "da abbinare").
 - **2 - Crea il file da dare all'agente IA**: si abilita solo dopo aver spuntato
