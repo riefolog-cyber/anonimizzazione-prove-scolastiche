@@ -2,6 +2,15 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.38.0
+
+- **Sicurezza**: backup automatico della mappa identità in `backup/` con timestamp prima di
+  ogni nuova anonimizzazione o correzione studente.
+- **Interfaccia**: tooltip di aiuto sui pulsanti principali; auto-save dell'editor ogni 2
+  minuti con recupero all'apertura; notifica sonora a fine operazione.
+- **Prestazioni**: cache della mappa già basata su data e dimensione (nessuna modifica).
+- **Pulizia**: `ruff check` senza errori; 93 test verdi.
+
 ## 0.37.0
 
 - **Dati**: la tabella finale segnala i codici ripetuti nella risposta dell'IA (vale solo

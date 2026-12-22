@@ -328,7 +328,20 @@ class EditorTesto(_FinestraTesto):
         titolo_base = titolo or f"Modifica - {percorso.name}"
         contenuto = ""
         errore_lettura = None
-        if percorso.exists():
+        autosave = Path(str(percorso) + ".autosave")
+        ripristina_autosave = False
+        if autosave.exists() and (not percorso.exists() or autosave.stat().st_mtime > percorso.stat().st_mtime):
+            try:
+                contenuto_salvato = leggi_testo_limitato(autosave, estrai_testo.MAX_TESTO_FILE, "autosave")
+                if messagebox.askyesno(
+                        "Recupero automatico",
+                        f"Esiste una copia di sicurezza piu' recente per {percorso.name}.\nRipristinarla?",
+                        parent=genitore):
+                    contenuto = contenuto_salvato
+                    ripristina_autosave = True
+            except (OSError, RuntimeError):
+                pass
+        if not ripristina_autosave and percorso.exists():
             try:
                 contenuto = leggi_testo_limitato(percorso, estrai_testo.MAX_TESTO_FILE,
                                                  "testo da modificare")
@@ -347,6 +360,8 @@ class EditorTesto(_FinestraTesto):
             self.etichetta_stato.configure(text=f"Lettura non riuscita: {errore_lettura}")
         self.testo.edit_modified(False)
         self.testo.bind("<<Modified>>", self._testo_modificato)
+        self._timer_autosave = None
+        self._pianifica_autosave()
 
         ttk.Button(self.barra, text="Chiudi", style="Secondario.TButton",
                    command=self._chiudi).pack(side="right")
@@ -369,6 +384,35 @@ class EditorTesto(_FinestraTesto):
     def _modificato(self):
         return self.testo.get("1.0", "end-1c") != self._contenuto_iniziale
 
+    def _pianifica_autosave(self):
+        """Salva una copia di sicurezza ogni 2 minuti se ci sono modifiche non salvate."""
+        if getattr(self, "_timer_autosave", None) is not None:
+            try:
+                self.after_cancel(self._timer_autosave)
+            except tk.TclError:
+                pass
+        try:
+            self._timer_autosave = self.after(120000, self._autosave)
+        except tk.TclError:
+            self._timer_autosave = None
+
+    def _autosave(self):
+        self._timer_autosave = None
+        try:
+            if not self.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        if not self._modificato():
+            self._pianifica_autosave()
+            return
+        try:
+            autosave = Path(str(self.percorso) + ".autosave")
+            scrivi_testo_sicuro(autosave, self.testo.get("1.0", "end-1c"))
+        except OSError:
+            pass
+        self._pianifica_autosave()
+
     def _chiudi(self):
         timer = getattr(self, "_timer_conteggio", None)
         if timer is not None:
@@ -377,6 +421,13 @@ class EditorTesto(_FinestraTesto):
             except tk.TclError:
                 pass
             self._timer_conteggio = None
+        timer2 = getattr(self, "_timer_autosave", None)
+        if timer2 is not None:
+            try:
+                self.after_cancel(timer2)
+            except tk.TclError:
+                pass
+            self._timer_autosave = None
         if self._modificato() and not messagebox.askyesno(
                 "Modifiche non salvate", "Chiudere senza salvare le modifiche?", parent=self):
             return
@@ -430,6 +481,12 @@ class EditorTesto(_FinestraTesto):
             return
         try:
             scrivi_testo_sicuro(self.percorso, da_scrivere)
+            try:
+                autosave = Path(str(self.percorso) + ".autosave")
+                if autosave.exists():
+                    autosave.unlink()
+            except OSError:
+                pass
         except OSError as errore:
             messagebox.showerror("Salvataggio non riuscito", str(errore), parent=self)
             return
@@ -496,6 +553,42 @@ class AnteprimaTesto(_FinestraTesto):
         if self.var_cerca.get():
             self._cerca(da_inizio=True)
         self.etichetta_stato.configure(text="Contenuto ricaricato dal file.")
+
+
+class _Tooltip:
+    """Piccolo fumetto di aiuto al passaggio del mouse (tkinter non lo offre nativo)."""
+
+    def __init__(self, widget, testo):
+        self.widget = widget
+        self.testo = testo
+        self.finestra = None
+        widget.bind("<Enter>", self._mostra, add="+")
+        widget.bind("<Leave>", self._nascondi, add="+")
+        widget.bind("<Destroy>", self._nascondi, add="+")
+
+    def _mostra(self, _evento=None):
+        if self.finestra is not None:
+            return
+        try:
+            x = self.widget.winfo_rootx() + 10
+            y = self.widget.winfo_rooty() + self.widget.winfo_height() + 4
+        except tk.TclError:
+            return
+        self.finestra = tw = tk.Toplevel(self.widget)
+        tw.wm_overrideredirect(True)
+        tw.wm_geometry(f"+{x}+{y}")
+        etichetta = tk.Label(tw, text=self.testo, bg=COLORI["primario_scuro"],
+                             fg="#FFFFFF", font=FONT_PICCOLO, padx=8, pady=4,
+                             justify="left", wraplength=260)
+        etichetta.pack()
+
+    def _nascondi(self, _evento=None):
+        if self.finestra is not None:
+            try:
+                self.finestra.destroy()
+            except tk.TclError:
+                pass
+            self.finestra = None
 
 
 class App(tk.Tk):
@@ -1462,6 +1555,9 @@ class App(tk.Tk):
         barra2.grid(row=2, column=0, sticky="ew", pady=(8, 0))
         self.btn3 = ttk.Button(barra2, text="3) Crea la tabella finale", style="Primario.TButton", command=self._passo3)
         self.btn3.pack(side="left")
+        _Tooltip(self.btn1, "Anonimizza le prove: estrae il testo, maschera i nomi e crea i file in revisione/.")
+        _Tooltip(self.btn2, "Crea il file da dare all'agente IA, dopo aver corretto i testi in revisione/.")
+        _Tooltip(self.btn3, "Unisce la risposta dell'IA ai codici originali e crea la tabella finale.")
         ttk.Button(barra2, text="Apri tabella (Excel)", style="Secondario.TButton",
                    command=self._apri_tabella).pack(side="left", padx=(8, 0))
         ttk.Button(barra2, text="Anteprima tabella", style="Secondario.TButton",
@@ -2060,6 +2156,10 @@ class App(tk.Tk):
             messagebox.showerror("Operazione non riuscita", str(errore))
             return
         self._stato("Pronto")
+        try:
+            self.bell()
+        except tk.TclError:
+            pass
         dopo(esito)
 
     # --- i tre passi --------------------------------------------------------

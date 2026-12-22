@@ -20,8 +20,10 @@ import argparse
 import os
 import re
 import secrets
+import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 
 from anonimizza import (
@@ -273,6 +275,21 @@ def leggi_mappa(percorso):
     return righe
 
 
+def _backup_mappa(uscita, percorso):
+    """Copia la mappa esistente in backup/ con timestamp, prima di sovrascriverla."""
+    percorso = Path(percorso)
+    if not percorso.exists():
+        return
+    cartella_backup = Path(uscita) / CARTELLA_BACKUP
+    try:
+        cartella_backup.mkdir(parents=True, exist_ok=True)
+        momento = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
+        destinazione = cartella_backup / f"{percorso.name}.{momento}.bak"
+        shutil.copy2(percorso, destinazione)
+    except OSError:
+        pass
+
+
 def scrivi_mappa(percorso, righe):
     scrivi_righe_csv(percorso, CAMPI_MAPPA, righe)
 
@@ -288,6 +305,7 @@ def imposta_studente(uscita, codice, studente):
     for riga in righe.values():
         if riga["codice"] == codice:
             riga["studente"] = studente
+            _backup_mappa(Path(uscita), percorso)
             scrivi_mappa(percorso, list(righe.values()))
             return True
     return False
@@ -624,6 +642,7 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
 
     dettagli = [voce for voce in voci_report if voce is not None]
     _correggi_duplicati(mappa)
+    _backup_mappa(uscita, uscita / FILE_MAPPA)
     scrivi_mappa(uscita / FILE_MAPPA, list(mappa.values()))
     scrivi_rapporto(uscita / FILE_RAPPORTO, dettagli, mappa)
 

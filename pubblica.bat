@@ -15,8 +15,8 @@ if errorlevel 1 goto test_falliti
 echo.
 echo Salvataggio e pubblicazione...
 git add -A
-git commit -m "Versione 0.37.0: codici duplicati nella risposta, robustezza esclusione e mappa"
-git tag v0.37.0
+git commit -m "Versione 0.38.0: backup mappa, tooltip, auto-save editor, notifica"
+git tag v0.38.0
 git push
 git push --tags
 echo.
