@@ -2,6 +2,21 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.6
+
+- **Compatibilità PDF senza Poppler**: nuovo lettore PDF interno (solo libreria standard:
+  `zlib` + parser dei flussi di contenuto) usato quando `pdftotext` non è installato.
+  Gestisce flussi `FlateDecode`, stringhe letterali con escape e ottali, stringhe
+  esadecimali (anche UTF-16 con BOM), operatori `Tj`/`TJ`/`'`/`"` e a capo da `Td`/`TD`/`T*`,
+  ignorando immagini, font, indici e oggetti compressi. Poppler resta preferito quando c'è
+  ed è comunque necessario per l'OCR dei PDF scansionati (`pdftoppm`).
+- **Indicatori**: il chip PDF ora riflette la disponibilità di `pdftoppm` (OCR dei PDF
+  scansionati), perché la lettura dei PDF con testo è sempre disponibile; la guida spiega
+  la differenza.
+- **Test**: 138 test verdi (112 di logica + 26 GUI); `ruff check .` pulito. Nuovi test per
+  flussi compressi e non, esclusione delle immagini, escape/stringhe esadecimali, PDF non
+  valido, fallback senza Poppler e lettura del PDF di esempio.
+
 ## 0.41.5
 
 - **Sicurezza**: "Cifra mappa" ora rimuove la mappa in chiaro dopo aver creato il file cifrato

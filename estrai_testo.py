@@ -2,7 +2,8 @@
 """Estrazione locale del testo da TXT, DOCX, ODT, PDF e immagini.
 
 - DOCX/ODT: solo zip + XML interno (nessuna libreria esterna).
-- PDF con testo incorporato: usa `pdftotext` (Poppler), se disponibile.
+- PDF con testo incorporato: usa `pdftotext` (Poppler) se disponibile, altrimenti un
+  lettore PDF nativo minimale (solo stdlib: zlib + parser dei flussi di contenuto).
 - PDF scansionati e immagini: renderizza/prepara le pagine in locale e usa
   Tesseract OCR. Nessuna chiamata di rete.
 - Le pagine di un PDF scansionato vengono OCR-izzate in parallelo (fino a 4
@@ -25,6 +26,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -102,11 +104,15 @@ def ricontrolla_strumenti():
 
 
 def strumenti_disponibili() -> dict[str, bool]:
-    """Stato di OCR e PDF, usato dalla GUI per mostrare gli indicatori."""
+    """Stato di OCR e PDF, usato dalla GUI per mostrare gli indicatori.
+
+    La lettura dei PDF con testo incorporato funziona sempre (lettore nativo);
+    "pdf" indica la disponibilita' di pdftoppm per OCR-izzare i PDF scansionati.
+    """
     aggiungi_percorsi_comuni()
     return {
         "ocr": _ha("tesseract"),
-        "pdf": _ha("pdftotext") and _ha("pdftoppm"),
+        "pdf": _ha("pdftoppm"),
     }
 
 
@@ -312,9 +318,223 @@ def _testo_odt(percorso: Path) -> str:
     return "\n".join(righe).strip()
 
 
+_RE_PDF_STREAM = re.compile(rb"(?<!end)stream\r?\n")
+_RE_PDF_OGGETTO = re.compile(rb"\d+\s+\d+\s+obj\b")
+_SPAZI_PDF = b" \t\r\n\f\x00"
+_DELIMITATORI_PDF = b"()<>[]{}/%"
+
+
+def _pdf_letterale(corpo, inizio):
+    """Legge una stringa letterale PDF (...) gestendo escape e parentesi annidate."""
+    pezzi = []
+    profondita = 1
+    i = inizio
+    while i < len(corpo):
+        carattere = corpo[i:i + 1]
+        if carattere == b"\\":
+            prossimo = corpo[i + 1:i + 2]
+            if prossimo in (b"n", b"r", b"t", b"b", b"f"):
+                pezzi.append({b"n": b"\n", b"r": b"\r", b"t": b"\t",
+                              b"b": b"\b", b"f": b"\f"}[prossimo])
+                i += 2
+            elif prossimo in (b"(", b")", b"\\"):
+                pezzi.append(prossimo)
+                i += 2
+            elif prossimo == b"\r":
+                i += 3 if corpo[i + 2:i + 3] == b"\n" else 2
+            elif prossimo == b"\n":
+                i += 2
+            elif prossimo.isdigit():
+                ottale = b""
+                j = i + 1
+                while j < len(corpo) and len(ottale) < 3 and corpo[j:j + 1] in b"01234567":
+                    ottale += corpo[j:j + 1]
+                    j += 1
+                pezzi.append(bytes([int(ottale, 8) & 0xFF]))
+                i = j
+            else:
+                pezzi.append(prossimo)
+                i += 2
+        elif carattere == b"(":
+            profondita += 1
+            pezzi.append(carattere)
+            i += 1
+        elif carattere == b")":
+            profondita -= 1
+            if profondita == 0:
+                return b"".join(pezzi), i + 1
+            pezzi.append(carattere)
+            i += 1
+        else:
+            pezzi.append(carattere)
+            i += 1
+    return b"".join(pezzi), i
+
+
+def _pdf_esadecimale(corpo, inizio):
+    """Legge una stringa esadecimale PDF <...> e restituisce (bytes, posizione)."""
+    fine = corpo.find(b">", inizio)
+    grezzo = re.sub(rb"[^0-9A-Fa-f]", b"",
+                    corpo[inizio:fine if fine >= 0 else len(corpo)])
+    if len(grezzo) % 2:
+        grezzo += b"0"
+    return bytes.fromhex(grezzo.decode("ascii")), (fine + 1 if fine >= 0 else len(corpo))
+
+
+def _pdf_testo_stringa(valore):
+    """Decodifica una stringa PDF: UTF-16 con BOM, UTF-8 valido oppure cp1252."""
+    if valore.startswith(b"\xfe\xff"):
+        return valore[2:].decode("utf-16-be", errors="replace")
+    try:
+        return valore.decode("utf-8")
+    except UnicodeDecodeError:
+        return valore.decode("cp1252", errors="replace")
+
+
+def _pdf_testo_flusso(corpo):
+    """Testo mostrato dagli operatori Tj/TJ/'/\" di un flusso di contenuto PDF."""
+    pezzi = []
+    operandi = []
+    i = 0
+    while i < len(corpo):
+        carattere = corpo[i:i + 1]
+        if carattere == b"%":
+            fine = corpo.find(b"\n", i)
+            i = len(corpo) if fine < 0 else fine + 1
+        elif carattere in _SPAZI_PDF:
+            i += 1
+        elif carattere == b"(":
+            valore, i = _pdf_letterale(corpo, i + 1)
+            operandi.append(("stringa", valore))
+        elif carattere == b"<" and corpo[i:i + 2] != b"<<":
+            valore, i = _pdf_esadecimale(corpo, i + 1)
+            operandi.append(("stringa", valore))
+        elif carattere == b"[":
+            operandi.append(("array-inizio", None))
+            i += 1
+        elif carattere == b"]":
+            elementi = []
+            while operandi and operandi[-1][0] != "array-inizio":
+                elementi.append(operandi.pop())
+            if operandi:
+                operandi.pop()
+            elementi.reverse()
+            operandi.append(("array", elementi))
+            i += 1
+        elif carattere == b"/":
+            j = i + 1
+            while j < len(corpo) and corpo[j:j + 1] not in _SPAZI_PDF + _DELIMITATORI_PDF:
+                j += 1
+            operandi.append(("nome", corpo[i + 1:j]))
+            i = j
+        elif carattere in b"+-.0123456789":
+            j = i + 1
+            while j < len(corpo) and corpo[j:j + 1] in b"0123456789+-.eE":
+                j += 1
+            operandi.append(("numero", corpo[i:j]))
+            i = j
+        else:
+            j = i
+            while j < len(corpo) and corpo[j:j + 1] not in _SPAZI_PDF + _DELIMITATORI_PDF:
+                j += 1
+            operatore = corpo[i:j]
+            i = max(j, i + 1)
+            if operatore in (b"Tj", b"'", b'"'):
+                if operatore != b"Tj":
+                    pezzi.append("\n")
+                for tipo, valore in reversed(operandi):
+                    if tipo == "stringa":
+                        pezzi.append(_pdf_testo_stringa(valore))
+                        break
+            elif operatore == b"TJ":
+                for tipo, valore in reversed(operandi):
+                    if tipo == "array":
+                        for elemento_tipo, elemento in valore:
+                            if elemento_tipo == "stringa":
+                                pezzi.append(_pdf_testo_stringa(elemento))
+                            elif elemento_tipo == "numero":
+                                with contextlib.suppress(ValueError):
+                                    # kern negativo ampio: nel PDF e' uno spazio
+                                    if float(elemento) < -180:
+                                        pezzi.append(" ")
+                        break
+            elif operatore in (b"Td", b"TD", b"T*"):
+                pezzi.append("\n")
+            operandi = []
+    return "".join(pezzi)
+
+
+def _pdf_flussi_testo(dati):
+    """Flussi di contenuto decodificati da cui ha senso estrarre testo.
+
+    Esclude immagini, font, indici e oggetti compressi; decompressione solo
+    FlateDecode (la piu' comune), con zlib della libreria standard.
+    """
+    flussi = []
+    oggetti = list(_RE_PDF_OGGETTO.finditer(dati))
+    for indice, oggetto in enumerate(oggetti):
+        inizio_corpo = oggetto.end()
+        fine_corpo = oggetti[indice + 1].start() if indice + 1 < len(oggetti) else len(dati)
+        corpo_oggetto = dati[inizio_corpo:fine_corpo]
+        corrispondenza = _RE_PDF_STREAM.search(corpo_oggetto)
+        if not corrispondenza:
+            continue
+        dizionario = corpo_oggetto[:corrispondenza.start()]
+        if any(re.search(marcatore, dizionario) for marcatore in (
+                rb"/Subtype\s*/Image\b", rb"/Type\s*/Font\b", rb"/FontFile\d?\b",
+                rb"/Type\s*/ObjStm\b", rb"/Type\s*/XRef\b", rb"/Subtype\s*/XML\b")):
+            continue
+        inizio = inizio_corpo + corrispondenza.end()
+        lunghezza = re.search(rb"/Length\s+(\d+)\b(?!\s+\d+\s+R)", dizionario)
+        if lunghezza:
+            fine = inizio + int(lunghezza.group(1))
+            if fine > len(dati):
+                continue
+        else:
+            fine = dati.find(b"endstream", inizio)
+            if fine < 0:
+                continue
+        corpo = dati[inizio:fine].rstrip(b"\r\n")
+        filtro = re.search(rb"/Filter\s*(\[[^\]]*\]|/\w+)", dizionario)
+        if filtro:
+            if b"FlateDecode" not in filtro.group(1):
+                continue
+            try:
+                corpo = zlib.decompress(corpo)
+            except zlib.error:
+                continue
+        if b"BT" not in corpo and b"Tj" not in corpo and b"TJ" not in corpo:
+            continue
+        flussi.append(corpo)
+    return flussi
+
+
+def _testo_pdf_puro(percorso: Path) -> str:
+    """Lettore PDF minimale senza librerie esterne: testo dei flussi FlateDecode.
+
+    Non sostituisce Poppler (niente font complessi, crittografia o rendering), ma
+    permette di leggere i PDF con testo anche quando Poppler non e' installato.
+    """
+    try:
+        dati = leggi_bytes_limitato(percorso, MAX_TESTO_FILE, "PDF")
+    except RuntimeError as errore:
+        raise RuntimeError(
+            f"PDF troppo grande per il lettore interno (limite {MAX_TESTO_FILE} byte): "
+            f"{percorso.name}. Installa Poppler per leggerlo.") from errore
+    if b"%PDF" not in dati[:1024]:
+        raise RuntimeError(f"PDF non valido ({percorso.name}): intestazione mancante")
+    pezzi = []
+    for flusso in _pdf_flussi_testo(dati):
+        testo = _pdf_testo_flusso(flusso)
+        if testo.strip():
+            pezzi.append(testo)
+    return "\n".join(pezzi)
+
+
 def _testo_pdf_incorporato(percorso: Path) -> str:
     if not _ha("pdftotext"):
-        return ""
+        # Compatibilita' PDF senza Poppler: lettore nativo minimale.
+        return _testo_pdf_puro(percorso)
     with tempfile.TemporaryDirectory(prefix="pdf-prova-") as tmp:
         uscita = Path(tmp) / "testo.txt"
         _esegui(["pdftotext", "-layout", str(percorso), str(uscita)])

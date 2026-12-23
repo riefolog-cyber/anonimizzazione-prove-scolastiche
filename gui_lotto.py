@@ -1178,10 +1178,11 @@ class App(tk.Tk):
         messagebox.showinfo(
             "Strumenti OCR e PDF",
             f"OCR immagini (Tesseract): {stato_ocr}\n"
-            f"PDF (Poppler): {stato_pdf}\n\n"
-            "Senza OCR funzionano i file .txt, .docx e .odt.\n"
-            "Senza Poppler i PDF vengono segnalati nel rapporto di revisione, senza\n"
-            "bloccare il resto del lotto.\n\n"
+            f"PDF (Poppler per l'OCR delle pagine): {stato_pdf}\n\n"
+            "I PDF con testo vengono sempre letti: con Poppler se installato, altrimenti\n"
+            "con il lettore PDF interno. Poppler serve per i PDF scansionati da OCR-izzare;\n"
+            "senza, vengono segnalati nel rapporto di revisione senza bloccare il resto\n"
+            "del lotto. Senza OCR funzionano i file .txt, .docx, .odt e i PDF con testo.\n\n"
             "Windows: installa Tesseract (UB Mannheim) e Poppler for Windows.\n"
             "Linux: sudo apt install tesseract-ocr tesseract-ocr-ita poppler-utils\n"
             "macOS: brew install tesseract tesseract-lang poppler\n\n"

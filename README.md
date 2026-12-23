@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.5** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.6** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -171,14 +171,17 @@ Il file `DA_CONDIVIDERE_con_agente.md` è in parte **universale** e in parte **a
   Per cifrare/decifrare la mappa identità serve la libreria opzionale `cryptography`
   (`pip install cryptography`); senza di essa il resto del programma funziona normalmente.
 - **Tesseract OCR** con italiano (per immagini e PDF scansionati).
-- **Poppler** (`pdftotext`, `pdftoppm`) solo per i PDF.
+- **Poppler** (`pdftotext`, `pdftoppm`) facoltativo: i PDF con testo si leggono anche
+  senza, con il lettore PDF interno (solo libreria standard); `pdftotext` migliora
+  l'estrazione e `pdftoppm` serve per l'OCR dei PDF scansionati.
   - Linux: `sudo apt install tesseract-ocr tesseract-ocr-ita poppler-utils`
   - macOS: `brew install tesseract tesseract-lang poppler`
   - Windows: installer Tesseract (UB Mannheim) e Poppler for Windows; `avvia_gui.bat` li
     cerca nelle posizioni più comuni, altrimenti aggiungili al PATH.
 
-Senza Tesseract funzionano comunque i `.txt`; senza Poppler i PDF vengono segnalati come
-errore nel rapporto **senza bloccare il lotto**.
+Senza Tesseract funzionano comunque i `.txt`, i `.docx`, gli `.odt` e i PDF con testo;
+senza Poppler i PDF scansionati vengono segnalati come errore nel rapporto **senza
+bloccare il lotto**.
 
 ## Demo pronta
 
@@ -282,7 +285,8 @@ file (con le correzioni del docente) invece di rigenerarlo.
 - **Limiti difensivi**: la risposta dell'IA e i file di risposta letti dalla GUI vengono
   letti al massimo per 2 MB (oltre: troncati) senza caricare file enormi in memoria; ogni
   comando esterno (Tesseract/Poppler) ha un timeout di 300 secondi e `stdin` chiuso;
-  i `.txt`, i CSV e il testo estratto dai PDF oltre 20 MB vengono rifiutati con un messaggio
+  i `.txt`, i CSV, il PDF letto dal lettore interno e il testo estratto dai PDF oltre 20 MB
+  vengono rifiutati con un messaggio
   chiaro; gli XML interni di `.docx`/`.odt` oltre 20 MB vengono rifiutati e la lettura XML è
   limitata anche se l'intestazione zip dichiara una dimensione falsa; gli XML con DTD o
   entità vengono rifiutati; le immagini oltre 80 megapixel o non leggibili producono un
@@ -361,7 +365,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `excel.py` | scrittura del file `.xlsx` leggibile (testo a capo, larghezze, prima riga fissa) |
 | `profili.py` | profili di valutazione (cartelle con consegna/griglia/istruzioni) |
 | `anonimizza.py` | regole di rilevamento: pattern strutturati + termini dell'elenco locale |
-| `estrai_testo.py` | estrazione locale: TXT, PDF (Poppler), immagini e scansioni (Tesseract) |
+| `estrai_testo.py` | estrazione locale: TXT, DOCX, ODT, PDF (Poppler o lettore interno), immagini e scansioni (Tesseract) |
 | `comuni.py` | nomi file condivisi, scritture atomiche, CSV sicuri, protezione formule |
 | `test_prototipo.py` | test automatici (solo libreria standard) |
 | `test_gui.py` | test automatici dell'interfaccia grafica (finestra nascosta) |
@@ -392,7 +396,7 @@ python -m unittest test_gui -v          # 22 test dell'interfaccia (finestra nas
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-107 test di logica (pochi secondi) + 26 test GUI (saltati se non c'è un desktop):
+112 test di logica (pochi secondi) + 26 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -433,7 +437,9 @@ incorporato, azzeramento con mappa cifrata, limite del file cifrato, palette del
 HTML, cache degli indicatori OCR/PDF, statistiche del riepilogo tabella (medie,
 distribuzione, voti non validi, conferme/modifiche) e ripristino della tabella da backup
 (con o senza `.xlsx`, rifiuto di file estranei), dati personali residui nel testo e
-registro voti (CSV/XLSX con nomi e anonimo).
+registro voti (CSV/XLSX con nomi e anonimo), lettore PDF interno (flussi compressi e non,
+immagini escluse, escape e stringhe esadecimali, PDF non valido, fallback senza Poppler e
+lettura del PDF di esempio).
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,

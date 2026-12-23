@@ -1515,6 +1515,77 @@ class TestEstrazione(unittest.TestCase):
         self.assertEqual(testo, "Ciao mondo\nseconda riga")
         self.assertAlmostEqual(confidenza, 80.0)
 
+    @staticmethod
+    def _pdf_con_flussi(flussi):
+        """PDF minimale (senza xref) con i flussi indicati: (dizionario, dati)."""
+        parti = [b"%PDF-1.4\n"]
+        for indice, (dizionario, dati) in enumerate(flussi, start=1):
+            parti.append(f"{indice} 0 obj\n".encode("ascii"))
+            parti.append(dizionario + b"\nstream\n" + dati + b"\nendstream\nendobj\n")
+        parti.append(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n")
+        return b"".join(parti)
+
+    def test_pdf_nativo_senza_poppler(self):
+        import zlib
+
+        import estrai_testo as modulo
+        contenuto = b"BT /F1 12 Tf 72 720 Td (Ciao mondo) Tj ET"
+        flate = zlib.compress(b"BT /F1 12 Tf 72 720 Td [(Seconda) -250 (riga)] TJ ET")
+        dati = self._pdf_con_flussi([
+            (b"<< /Length " + str(len(contenuto)).encode("ascii") + b" >>", contenuto),
+            (b"<< /Filter /FlateDecode >>", flate),
+            # immagine: esclusa anche se i byte contengono "Tj"
+            (b"<< /Subtype /Image /Filter /DCTDecode >>", b"binari\x00Tj"),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "prova.pdf"
+            percorso.write_bytes(dati)
+            testo = modulo._testo_pdf_puro(percorso)
+        self.assertIn("Ciao mondo", testo)
+        self.assertIn("Seconda riga", testo)
+        self.assertNotIn("binari", testo)
+
+    def test_pdf_nativo_escape_e_hex(self):
+        import estrai_testo as modulo
+        contenuto = (b"BT (Niccol\\362 \\(docente\\)) Tj <4369616F> Tj "
+                     b"(riga\\nnuova) ' ET")
+        dati = self._pdf_con_flussi([(b"<< >>", contenuto)])
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "escape.pdf"
+            percorso.write_bytes(dati)
+            testo = modulo._testo_pdf_puro(percorso)
+        self.assertIn("Niccolò (docente)", testo)
+        self.assertIn("Ciao", testo)
+        self.assertIn("riga\nnuova", testo)
+
+    def test_pdf_nativo_non_valido(self):
+        import estrai_testo as modulo
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "finto.pdf"
+            percorso.write_bytes(b"non sono un pdf")
+            with self.assertRaisesRegex(RuntimeError, "intestazione mancante"):
+                modulo._testo_pdf_puro(percorso)
+
+    def test_pdf_incorporato_usa_il_lettore_nativo_senza_poppler(self):
+        import estrai_testo as modulo
+        percorso = Path("prova.pdf")
+        originale_ha = modulo._ha
+        modulo._ha = lambda _nome: False
+        try:
+            with mock.patch.object(modulo, "_testo_pdf_puro",
+                                   return_value="Testo nativo") as nativo:
+                self.assertEqual(modulo._testo_pdf_incorporato(percorso), "Testo nativo")
+                nativo.assert_called_once_with(percorso)
+        finally:
+            modulo._ha = originale_ha
+
+    def test_pdf_nativo_legge_il_pdf_di_esempio(self):
+        import estrai_testo as modulo
+        percorso = Path(__file__).resolve().parent / "esempio" / "prova_sintetica_testo.pdf"
+        testo = modulo._testo_pdf_puro(percorso)
+        self.assertIn("Mario Rossi", testo)
+        self.assertIn("silenzio", testo)
+
     def test_txt(self):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "prova.txt"
