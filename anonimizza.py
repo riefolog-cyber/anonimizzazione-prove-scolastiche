@@ -127,6 +127,26 @@ def righe_da_ricontrollare(testo_anonimizzato):
     return trovate
 
 
+CATEGORIE_IDENTIFICATIVE = ("EMAIL", "TELEFONO", "CODICE_FISCALE")
+
+
+def dati_personali_residui(testo):
+    """Valori identificativi ancora riconoscibili nel testo (email, telefono, codice fiscale).
+
+    Controllo di difesa in profondita' prima di condividere un file che dovrebbe
+    essere gia' anonimizzato: restituisce coppie (categoria, valore) senza duplicati.
+    """
+    trovati = []
+    for categoria, pattern in PATTERN:
+        if categoria not in CATEGORIE_IDENTIFICATIVE:
+            continue
+        for corrispondenza in pattern.finditer(testo or ""):
+            valore = corrispondenza.group(0).strip()
+            if valore and (categoria, valore) not in trovati:
+                trovati.append((categoria, valore))
+    return trovati
+
+
 def _leggi_contesto(percorso, predefinito, etichetta):
     """Legge un file di contesto opzionale (consegna, griglia) con errore chiaro."""
     if not percorso:

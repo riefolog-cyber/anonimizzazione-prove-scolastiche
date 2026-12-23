@@ -32,6 +32,8 @@ from comuni import (
     CARTELLA_FEEDBACK,
     FILE_BUNDLE,
     FILE_MAPPA,
+    FILE_REGISTRO,
+    FILE_REGISTRO_ANONIMO,
     FILE_VALUTAZIONI,
     FILE_VALUTAZIONI_XLSX,
     MAX_FILE_CSV,
@@ -539,6 +541,43 @@ def _rimuovi_schede_orfane(cartella, nomi_attuali):
     return rimossi
 
 
+CAMPI_REGISTRO = ["studente", "codice", "voto_proposto_ia", "voto_docente",
+                  "decisione_docente", "note_docente"]
+
+
+def esporta_registro(uscita, con_nomi=True):
+    """Esporta in CSV e XLSX il registro delle sole righe compilate dal docente.
+
+    con_nomi=False produce un registro anonimo (solo codici), utile per condividerlo
+    senza dati personali. I file restano in locale (prefisso NON_CONDIVIDERE).
+    """
+    uscita = Path(uscita)
+    tabella = uscita / FILE_VALUTAZIONI
+    if not tabella.is_file():
+        raise FileNotFoundError(f"Tabella non trovata: {tabella}")
+    righe = []
+    for riga in leggi_righe_csv(tabella):
+        voce = {
+            "studente": " ".join((riga.get("studente") or "").split()),
+            "codice": (riga.get("codice") or "").strip(),
+            "voto_proposto_ia": _ripristina_cella(riga.get("voto_proposto_ia")).strip(),
+            "voto_docente": _ripristina_cella(riga.get("voto_docente")).strip(),
+            "decisione_docente": _ripristina_cella(riga.get("decisione_docente")).strip(),
+            "note_docente": _ripristina_cella(riga.get("note_docente")).strip(),
+        }
+        if not (voce["voto_docente"] or voce["decisione_docente"] or voce["note_docente"]):
+            continue
+        righe.append(voce)
+    righe.sort(key=lambda voce: (voce["studente"].casefold(), voce["codice"]))
+    campi = list(CAMPI_REGISTRO if con_nomi else CAMPI_REGISTRO[1:])
+    percorso_csv = uscita / (FILE_REGISTRO if con_nomi else FILE_REGISTRO_ANONIMO)
+    percorso_xlsx = percorso_csv.with_suffix(".xlsx")
+    scrivi_righe_csv(percorso_csv, campi, righe)
+    scrivi_xlsx(percorso_xlsx, campi, righe, LARGHEZZE_COLONNE, nome_foglio="Registro")
+    return {"csv": percorso_csv, "xlsx": percorso_xlsx,
+            "righe": len(righe), "con_nomi": con_nomi}
+
+
 def riepilogo_tabella(righe):
     """Conteggi e statistiche della tabella per anteprima e barra di stato."""
     riepilogo = {
@@ -554,10 +593,14 @@ def riepilogo_tabella(righe):
         "voti_ia_non_validi": 0,
         "confermati": 0,
         "modificati": 0,
+        "decisione_senza_voto": 0,
+        "voto_senza_decisione": 0,
     }
     for riga in righe:
+        # Ogni cella viene ripristinata una sola volta: i valori servono a piu' conteggi.
         grezzo_docente = _ripristina_cella(riga.get("voto_docente")).strip()
         grezzo_ia = _ripristina_cella(riga.get("voto_proposto_ia")).strip()
+        ha_decisione = bool(_ripristina_cella(riga.get("decisione_docente")).strip())
         docente = _voto_numerico(grezzo_docente) if grezzo_docente else None
         ia = _voto_numerico(grezzo_ia) if grezzo_ia else None
         if grezzo_docente:
@@ -577,8 +620,12 @@ def riepilogo_tabella(righe):
                 riepilogo["confermati"] += 1
             else:
                 riepilogo["modificati"] += 1
-        if _ripristina_cella(riga.get("decisione_docente")).strip():
+        if ha_decisione:
             riepilogo["con_decisione"] += 1
+            if not grezzo_docente:
+                riepilogo["decisione_senza_voto"] += 1
+        elif grezzo_docente:
+            riepilogo["voto_senza_decisione"] += 1
         if _ripristina_cella(riga.get("note_docente")).strip():
             riepilogo["con_note"] += 1
         if _ripristina_cella(riga.get("feedback_finale")).strip():
@@ -634,6 +681,13 @@ def _righe_riepilogo(riepilogo):
         voci.append(f"{riepilogo['con_feedback']} feedback")
     if voci:
         righe.append("Compilazione docente: " + ", ".join(voci) + ".")
+    controlli = []
+    if riepilogo["decisione_senza_voto"]:
+        controlli.append(f"{riepilogo['decisione_senza_voto']} con decisione ma senza voto")
+    if riepilogo["voto_senza_decisione"]:
+        controlli.append(f"{riepilogo['voto_senza_decisione']} con voto ma senza decisione")
+    if controlli:
+        righe.append("Da completare: " + ", ".join(controlli) + ".")
     return righe
 
 

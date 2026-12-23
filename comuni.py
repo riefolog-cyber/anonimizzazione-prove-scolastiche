@@ -27,9 +27,11 @@ FILE_VALUTAZIONI = "NON_CONDIVIDERE_valutazioni_da_confermare.csv"
 FILE_VALUTAZIONI_XLSX = "NON_CONDIVIDERE_valutazioni_da_confermare.xlsx"
 FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
+FILE_REGISTRO = "NON_CONDIVIDERE_registro_voti.csv"
+FILE_REGISTRO_ANONIMO = "NON_CONDIVIDERE_registro_voti_anonimo.csv"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.41.4"
+VERSIONE = "0.41.5"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 

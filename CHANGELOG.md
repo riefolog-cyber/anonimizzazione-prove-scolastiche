@@ -2,6 +2,28 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.5
+
+- **Sicurezza**: "Cifra mappa" ora rimuove la mappa in chiaro dopo aver creato il file cifrato
+  (prima restava su disco e la protezione era solo apparente), con messaggio chiaro se la
+  rimozione non riesce. Il controllo prima di aprire o copiare il file per l'IA legge il file
+  una sola volta e segnala anche email, telefoni e codici fiscali residui
+  (`anonimizza.dati_personali_residui`), oltre ai nomi della classe.
+- **Nuova funzione: registro voti**: dal menu File (o con `trascodifica.esporta_registro`)
+  esporti in CSV e XLSX un registro compatto delle sole righe compilate dal docente
+  (studente, codice, voto IA, voto docente, decisione, note), ordinato per studente; il
+  registro anonimo contiene solo i codici. I file `NON_CONDIVIDERE_registro_voti*` restano in
+  locale e vengono rimossi da "Svuota lotto".
+- **Controlli di coerenza**: il riepilogo della tabella (F5 e anteprima) segnala anche le
+  righe con decisione ma senza voto e quelle con voto ma senza decisione; il calcolo
+  ripristina ogni cella una sola volta (meno lavoro per riga).
+- **Pulizia**: costante `MAX_BACKUP_MAPP` rinominata `MAX_BACKUP_MAPPA`; il testo estratto
+  dai PDF viene letto con l'helper condiviso `leggi_bytes_limitato`.
+- **Test**: 133 test verdi (107 di logica + 26 GUI); `ruff check .` pulito. Nuovi test per
+  dati personali residui, registro voti (CSV/XLSX e versione anonima), esportazione del
+  registro dalla GUI, conferma con dati residui, cifratura che rimuove il chiaro e
+  azzeramento che rimuove i registri.
+
 ## 0.41.4
 
 - **Nuova funzione: ripristino tabella da backup**: nel menu **File** c'è "Ripristina

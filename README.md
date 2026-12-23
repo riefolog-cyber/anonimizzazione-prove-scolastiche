@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.4** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.5** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -80,7 +80,10 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   schede rimaste da studenti non più presenti in tabella (senza toccare altri file). Se il file per
   l'IA chiedeva la proposta di voto e la risposta non la contiene, la GUI mostra un avviso
   e prepara `richiesta_voto.txt` (istruzioni + file per l'IA) da copiare negli appunti con
-  un clic per chiedere di nuovo le due colonne.
+  un clic per chiedere di nuovo le due colonne. Dal menu **File → Esporta registro voti…**
+  salvi un registro compatto (CSV + XLSX) delle sole righe compilate dal docente, ordinato per
+  studente: con i nomi oppure anonimo (soli codici). I registri restano in locale e vengono
+  rimossi da "Svuota lotto".
 - **Grafica rinnovata**: palette **carta e bordeaux**, con fondo avorio, superfici
   bianche, **testata prugna scura** con marchio esagonale oro "PA", pillola versione e
   sottotitolo; subito sotto una **striscia gradiente** oro → rosa → prugna e la **barra
@@ -109,7 +112,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   proteggere `NON_CONDIVIDERE_mappa_identita.csv` con una password (Fernet + PBKDF2-SHA256,
   600.000 iterazioni; i file creati dalle versioni precedenti con 100.000 iterazioni restano
   decifrabili). Serve la libreria opzionale `cryptography`; se manca il programma spiega
-  come installarla. Se esiste già una mappa in chiaro viene salvata in `backup/` prima di
+  come installarla. Dopo la cifratura la mappa in chiaro viene rimossa; se esiste già una
+  mappa in chiaro al momento della decifratura viene salvata in `backup/` prima di
   ripristinarla.
 - Il pulsante **Svuota lotto…** azzera solo cartelle create dal programma (con conferma).
 - Il `.bat` aggiunge automaticamente Tesseract al PATH se è in `C:\Program Files\Tesseract-OCR`
@@ -119,10 +123,11 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   del mouse): se lo schermo è piccolo o il zoom di Windows è alto, le sezioni in basso non
   vengono tagliate ma si raggiungono scorrendo.
 - Barra dei menu **File** (Aggiorna elenco con **F5**, apri cartelle uscita/revisione/feedback/
-  backup/profili, **Ripristina tabella da backup…**, svuota lotto, esci) e **Guida** (Come si
-  usa, **Guida rapida (file)**, **Diagnostica**, Informazioni con versione e link al
-  repository). Con **F5** la barra di stato riporta anche righe con voto del docente,
-  decisioni, note, feedback e voti non numerici.
+  backup/profili, **Ripristina tabella da backup…**, **Esporta registro voti…**, svuota lotto,
+  esci) e **Guida** (Come si usa, **Guida rapida (file)**, **Diagnostica**, Informazioni con
+  versione e link al repository). Con **F5** la barra di stato riporta anche righe con voto
+  del docente, decisioni, note, feedback, voti non numerici e righe incomplete
+  (decisione senza voto o voto senza decisione).
 
 ### Cosa condividere e cosa no
 
@@ -241,8 +246,9 @@ file (con le correzioni del docente) invece di rigenerarlo.
 - **Revisione obbligatoria**: il file per l'IA si crea solo con conferma esplicita
   (casella nella GUI, `--conferma-revisione` da terminale).
 - **Controllo di fuga prima dell'invio**: aprendo o copiando il file per l'IA, il programma
-  cerca i nomi di `classe.txt` nel contenuto e, se ne trova, chiede conferma (risposta
-  predefinita: no) ricordando di controllare i testi in `revisione/` e rigenerare il file.
+  cerca i nomi di `classe.txt` nel contenuto e i dati personali riconoscibili rimasti
+  (email, telefoni, codici fiscali) e, se ne trova, chiede conferma (risposta predefinita:
+  no) ricordando di controllare i testi in `revisione/` e rigenerare il file.
 - **Modifiche esterne**: se un file aperto nell'editor cambia sul disco, il salvataggio chiede
   conferma (risposta predefinita: no) prima di sovrascriverlo.
 - **Esclusione reversibile**: "Escludi dal lotto" rinomina il testo in `.escluso`; i rilanci
@@ -336,9 +342,10 @@ file (con le correzioni del docente) invece di rigenerarlo.
   con testo incorporato; i pulsanti secondari della GUI sono individuati una sola volta e
   filtrati se distrutti; gli indicatori OCR/PDF non vengono riconfigurati se lo stato non
   cambia; il bundle non fa una `stat()` ridondante prima di leggere ogni testo revisionato;
-  la lettura dei CSV passa dall'helper condiviso `leggi_bytes_limitato` (un solo punto per
-  il limite di dimensione) e il riepilogo della tabella calcola in un'unica passata medie,
-  distribuzione e confronto con le proposte IA.
+  la lettura dei CSV e del testo estratto dai PDF passa dall'helper condiviso
+  `leggi_bytes_limitato` (un solo punto per il limite di dimensione) e il riepilogo della
+  tabella calcola in un'unica passata medie, distribuzione e confronto con le proposte IA,
+  ripristinando ogni cella una sola volta.
 
 ## Struttura del progetto
 
@@ -370,6 +377,7 @@ confronto Diff), `NON_CONDIVIDERE_mappa_identita.csv`,
 `NON_CONDIVIDERE_rapporto_revisione.md`, `rapporto_revisione.html` (se esportato),
 `DA_CONDIVIDERE_con_agente.md`, `risposta_agente.txt` (salvata dalla GUI),
 `richiesta_voto.txt` (se serve richiedere di nuovo la proposta di voto all'IA),
+`NON_CONDIVIDERE_registro_voti.csv`/`.xlsx` (registro esportato, anche nella versione anonima),
 `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `.xlsx`, `backup/` (copie con data/ora
 della mappa e delle tabelle precedenti, se ricalcolate; restano le 20 più recenti per
 ciascun tipo), `NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate),
@@ -384,7 +392,7 @@ python -m unittest test_gui -v          # 22 test dell'interfaccia (finestra nas
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-105 test di logica (pochi secondi) + 24 test GUI (saltati se non c'è un desktop):
+107 test di logica (pochi secondi) + 26 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -424,7 +432,8 @@ sconosciuto con lettera accentata, lingua OCR non interrogata per TXT e PDF con 
 incorporato, azzeramento con mappa cifrata, limite del file cifrato, palette del rapporto
 HTML, cache degli indicatori OCR/PDF, statistiche del riepilogo tabella (medie,
 distribuzione, voti non validi, conferme/modifiche) e ripristino della tabella da backup
-(con o senza `.xlsx`, rifiuto di file estranei).
+(con o senza `.xlsx`, rifiuto di file estranei), dati personali residui nel testo e
+registro voti (CSV/XLSX con nomi e anonimo).
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
@@ -433,7 +442,8 @@ già aperta, che si può riaprire dopo la chiusura), profilo/preferenze, diagnos
 controllo di fuga dei nomi nel file per l'IA, gestione dell'errore senza console (pythonw),
 controllo della proposta di voto nel file per l'IA, riepilogo voti della tabella (F5),
 riepilogo dettagliato con decisioni/note/feedback e voti non numerici, ripristino della
-tabella da backup dal menu File, riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scartate con
+tabella da backup dal menu File, esportazione del registro voti, conferma con dati
+personali residui nel file per l'IA, riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scartate con
 avviso), percorsi inesistenti che bloccano i passi, avviso di modifica esterna prima del
 salvataggio nell'editor, guida agli strumenti OCR/PDF, filtro per stato, posizione del cursore,
 anteprima tabella, salvataggio della risposta, annulla/ripeti nell'editor, blocco del

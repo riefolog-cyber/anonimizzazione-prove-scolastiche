@@ -535,7 +535,55 @@ class TestGui(unittest.TestCase):
             app.var_uscita.set(str(uscita))
             app._riepiloga_tabella()
             self.assertEqual(app.lbl_stato.cget("text"),
-                             "Tabella: 2 righe, 1 con voto del docente compilato.")
+                             "Tabella: 2 righe, 1 con voto del docente compilato. - "
+                             "1 con voto ma senza decisione.")
+        finally:
+            app.destroy()
+
+    def test_esporta_registro_voti_gui(self):
+        uscita = self.tmp / "uscita-registro-gui"
+        uscita.mkdir(exist_ok=True)
+        comuni.scrivi_righe_csv(
+            uscita / lotto.FILE_VALUTAZIONI,
+            ["codice", "studente", "voto_docente", "decisione_docente"],
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "voto_docente": "7",
+              "decisione_docente": "CONFERMO"}])
+        app = self._nuova_app()
+        try:
+            app.var_uscita.set(str(uscita))
+            with (mock.patch.object(messagebox, "askyesnocancel", return_value=True),
+                  mock.patch.object(messagebox, "askyesno", return_value=False)):
+                app._esporta_registro_voti()
+            self.assertTrue((uscita / comuni.FILE_REGISTRO).exists())
+            self.assertIn("Registro voti (1 righe)", app.lbl_stato.cget("text"))
+            with (mock.patch.object(messagebox, "askyesnocancel", return_value=None),
+                  mock.patch.object(messagebox, "askyesno", return_value=False)):
+                app._esporta_registro_voti()
+            self.assertFalse((uscita / comuni.FILE_REGISTRO_ANONIMO).exists())
+        finally:
+            app.destroy()
+
+    def test_controllo_dati_residui_nel_bundle(self):
+        app = self._nuova_app()
+        try:
+            uscita = self.tmp / "uscita-residui"
+            uscita.mkdir(exist_ok=True)
+            app.var_uscita.set(str(uscita))
+            app.var_classe.set("")
+            (uscita / lotto.FILE_BUNDLE).write_text(
+                "Contatta mario.rossi@esempio.it\n", encoding="utf-8")
+            domande = []
+            originale = messagebox.askyesno
+            messagebox.askyesno = lambda *argomenti, **opzioni: (
+                domande.append(argomenti), False)[1]
+            try:
+                self.assertFalse(app._conferma_nomi_nel_bundle("Copiare?"))
+            finally:
+                messagebox.askyesno = originale
+            self.assertTrue(domande)
+            messaggio = " ".join(str(argomento) for argomento in domande[0])
+            self.assertIn("mario.rossi@esempio.it", messaggio)
+            self.assertIn("EMAIL", messaggio)
         finally:
             app.destroy()
 

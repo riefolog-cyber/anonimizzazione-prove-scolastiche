@@ -29,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from comuni import leggi_testo_limitato
+from comuni import leggi_bytes_limitato, leggi_testo_limitato
 
 ESTENSIONI_IMMAGINE = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"}
 ESTENSIONI_DOCUMENTO = {".docx", ".odt"}
@@ -319,13 +319,12 @@ def _testo_pdf_incorporato(percorso: Path) -> str:
         uscita = Path(tmp) / "testo.txt"
         _esegui(["pdftotext", "-layout", str(percorso), str(uscita)])
         try:
-            with uscita.open("rb") as file:
-                dati = file.read(MAX_TESTO_FILE + 1)
+            dati = leggi_bytes_limitato(uscita, MAX_TESTO_FILE, "testo del PDF")
+        except RuntimeError as errore:
+            raise RuntimeError(
+                f"Testo del PDF troppo grande (limite {MAX_TESTO_FILE} byte): {percorso.name}") from errore
         except OSError as errore:
             raise RuntimeError(f"Testo del PDF non leggibile ({percorso.name}): {errore}") from errore
-        if len(dati) > MAX_TESTO_FILE:
-            raise RuntimeError(
-                f"Testo del PDF troppo grande (limite {MAX_TESTO_FILE} byte): {percorso.name}")
         return dati.decode("utf-8", errors="replace")
 
 

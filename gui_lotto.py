@@ -21,6 +21,7 @@ import traceback
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+import anonimizza
 import estrai_testo
 import lotto
 import profili
@@ -1201,6 +1202,8 @@ class App(tk.Tk):
                               command=lambda: self._apri(self._uscita() / CARTELLA_BACKUP))
         menu_file.add_command(label="Ripristina tabella da backup...",
                               command=self._ripristina_backup_tabella)
+        menu_file.add_command(label="Esporta registro voti...",
+                              command=self._esporta_registro_voti)
         menu_file.add_command(label="Apri cartella profili",
                               command=lambda: self._apri(BASE / profili.CARTELLA_PROFILI))
         menu_file.add_separator()
@@ -1246,6 +1249,10 @@ class App(tk.Tk):
             extra.append(f"{riepilogo['con_note']} con note")
         if riepilogo["con_feedback"]:
             extra.append(f"{riepilogo['con_feedback']} con feedback")
+        if riepilogo["decisione_senza_voto"]:
+            extra.append(f"{riepilogo['decisione_senza_voto']} con decisione ma senza voto")
+        if riepilogo["voto_senza_decisione"]:
+            extra.append(f"{riepilogo['voto_senza_decisione']} con voto ma senza decisione")
         if riepilogo["voti_docente_non_validi"]:
             extra.append(f"{riepilogo['voti_docente_non_validi']} voti non numerici")
         if extra:
@@ -1988,33 +1995,54 @@ class App(tk.Tk):
             return
         AnteprimaTesto(self, bundle, titolo="Anteprima file per l'IA")
 
-    def _nomi_nel_bundle(self):
-        """Controllo di fuga: nomi della classe trovati nel file per l'IA (dovrebbe essere vuoto)."""
+    def _testo_bundle(self):
+        """Contenuto del file per l'IA (stringa vuota se manca o non e' leggibile)."""
         bundle = self._bundle()
+        if not bundle.is_file():
+            return ""
+        try:
+            return leggi_testo_limitato(bundle, lotto.MAX_TESTO_BUNDLE, "file per l'IA")
+        except (OSError, RuntimeError):
+            return ""
+
+    def _nomi_nel_bundle(self, testo=None):
+        """Controllo di fuga: nomi della classe trovati nel file per l'IA (dovrebbe essere vuoto)."""
         classe = self.var_classe.get().strip()
-        if not bundle.is_file() or not classe:
+        if not classe:
             return []
         try:
             if not Path(classe).is_file():
                 return []
         except (OSError, ValueError):
             return []
+        if testo is None:
+            testo = self._testo_bundle()
+        if not testo:
+            return []
         try:
             nomi = lotto.carica_classe(classe)
-            testo = leggi_testo_limitato(bundle, lotto.MAX_TESTO_BUNDLE, "file per l'IA")
         except (OSError, RuntimeError):
             return []
         return lotto.trova_studenti(testo, nomi)
 
     def _conferma_nomi_nel_bundle(self, domanda):
-        """True se si puo' procedere: avvisa se nel file per l'IA ci sono nomi della classe."""
-        trovati = self._nomi_nel_bundle()
-        if not trovati:
+        """True se si puo' procedere: avvisa per nomi della classe o dati personali residui."""
+        testo = self._testo_bundle()
+        nomi = self._nomi_nel_bundle(testo)
+        residui = anonimizza.dati_personali_residui(testo)
+        if not nomi and not residui:
             return True
+        parti = []
+        if nomi:
+            parti.append("Nel file per l'IA compaiono nomi della classe: " + ", ".join(nomi) + ".")
+        if residui:
+            esempi = ", ".join(f"{categoria}: {valore}" for categoria, valore in residui[:5])
+            altro = f" (e altri {len(residui) - 5})" if len(residui) > 5 else ""
+            parti.append("Restano dati personali riconoscibili: " + esempi + altro + ".")
+        parti.append("Controlla i testi in revisione/ e rigenera il file (punto 2).")
         return bool(messagebox.askyesno(
-            "Nomi nel file per l'IA",
-            "Nel file per l'IA compaiono nomi della classe: " + ", ".join(trovati) +
-            ".\nControlla i testi in revisione/ e rigenera il file (punto 2).\n" + domanda,
+            "Dati personali nel file per l'IA",
+            "\n".join(parti) + "\n" + domanda,
             default=messagebox.NO))
 
     def _apri_bundle(self):
@@ -2069,6 +2097,30 @@ class App(tk.Tk):
             text=f"Tabella ripristinata da backup: {esito['backup_scelto'].name}")
         self._stato(f"Tabella ripristinata dal backup {esito['backup_scelto'].name}.")
 
+    def _esporta_registro_voti(self):
+        """Registro compatto dei voti (CSV e XLSX), con nomi oppure anonimo."""
+        if not self._tabella().exists():
+            messagebox.showinfo("File mancante", "Premi prima '3) Crea la tabella finale'.")
+            return
+        con_nomi = messagebox.askyesnocancel(
+            "Registro voti",
+            "Includere nomi e cognomi nel registro?\n\n"
+            "Si: registro completo, resta in locale.\n"
+            "No: registro anonimo con i soli codici.")
+        if con_nomi is None:
+            return
+        try:
+            esito = trascodifica.esporta_registro(self._uscita(), con_nomi=con_nomi)
+        except (OSError, RuntimeError) as errore:
+            messagebox.showerror("Registro non creato", str(errore))
+            return
+        self._stato(f"Registro voti ({esito['righe']} righe) salvato in {esito['csv'].name}.")
+        if messagebox.askyesno(
+                "Registro creato",
+                f"Registro voti con {esito['righe']} righe:\n"
+                f"{esito['csv'].name}\n{esito['xlsx'].name}\n\nAprirlo ora?"):
+            self._apri(esito["xlsx"])
+
     def _esporta_rapporto_html(self):
         try:
             destinazione = lotto.esporta_rapporto_html(self._uscita())
@@ -2105,6 +2157,7 @@ class App(tk.Tk):
             messagebox.showerror("Cifratura non riuscita", str(errore))
             return
         messagebox.showinfo("Mappa cifrata", f"File creato: {destinazione.name}\n"
+                            "La mappa in chiaro e' stata rimossa.\n"
                             "Conserva la password: senza di essa non potrai decifrare la mappa.")
 
     def _decifra_mappa(self):

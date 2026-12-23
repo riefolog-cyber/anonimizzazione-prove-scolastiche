@@ -40,6 +40,8 @@ from comuni import (
     FILE_MAPPA,
     FILE_MAPPA_CIFRATA,
     FILE_RAPPORTO,
+    FILE_REGISTRO,
+    FILE_REGISTRO_ANONIMO,
     FILE_RICHIESTA_VOTO,
     FILE_RISPOSTA,
     FILE_VALUTAZIONI,
@@ -159,8 +161,8 @@ def cartella_lotto_gestita(uscita):
         return True
     nomi_ammessi = {FILE_MAPPA, FILE_MAPPA_CIFRATA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
                     FILE_VALUTAZIONI, FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA,
-                    FILE_RICHIESTA_VOTO, FILE_MARCATORE, CARTELLA_REVISIONE,
-                    CARTELLA_FEEDBACK, CARTELLA_BACKUP}
+                    FILE_RICHIESTA_VOTO, FILE_REGISTRO, FILE_REGISTRO_ANONIMO,
+                    FILE_MARCATORE, CARTELLA_REVISIONE, CARTELLA_FEEDBACK, CARTELLA_BACKUP}
     try:
         voci = {voce.name for voce in uscita.iterdir()}
     except OSError:
@@ -199,7 +201,7 @@ def azzera_lotto(uscita):
                 percorso_cartella.rmdir()
     for nome in (FILE_MAPPA, FILE_MAPPA_CIFRATA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
                  FILE_VALUTAZIONI, FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA,
-                 FILE_RICHIESTA_VOTO, FILE_MARCATORE):
+                 FILE_RICHIESTA_VOTO, FILE_REGISTRO, FILE_REGISTRO_ANONIMO, FILE_MARCATORE):
         percorso = uscita / nome
         try:
             presente = percorso.exists() or percorso.is_symlink()
@@ -322,10 +324,10 @@ def _backup_mappa(uscita, percorso):
     except OSError:
         pass
 
-MAX_BACKUP_MAPP = 20  # quanti backup della mappa conservare
+MAX_BACKUP_MAPPA = 20  # quanti backup della mappa conservare
 
 
-def _pota_backup_mappa(cartella, massimo=MAX_BACKUP_MAPP):
+def _pota_backup_mappa(cartella, massimo=MAX_BACKUP_MAPPA):
     """Mantiene solo i backup piu' recenti della mappa, senza toccare gli altri backup."""
     cartella = Path(cartella)
     if not cartella.is_dir():
@@ -418,6 +420,14 @@ def cifra_mappa(uscita, password):
     cifrato = salt + fernet.encrypt(dati)
     destinazione = uscita / FILE_MAPPA_CIFRATA
     scrivi_bytes_sicuro(destinazione, cifrato)
+    # Dopo la cifratura la mappa in chiaro non serve piu': lasciarla su disco
+    # annullerebbe la protezione appena creata.
+    try:
+        mappa.unlink()
+    except OSError as errore:
+        raise RuntimeError(
+            f"Mappa cifrata creata ({destinazione.name}) ma la mappa in chiaro non e' stata "
+            f"rimossa ({mappa}): cancellala a mano. {errore}") from errore
     return destinazione
 
 

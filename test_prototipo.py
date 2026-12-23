@@ -22,7 +22,7 @@ import excel
 import lotto
 import profili
 import trascodifica
-from anonimizza import anonimizza
+from anonimizza import anonimizza, dati_personali_residui
 from estrai_testo import estrai_testo
 
 try:
@@ -89,6 +89,18 @@ class TestAnonimizza(unittest.TestCase):
         self.assertNotIn("Niccolo", testo)
         self.assertNotIn("Verdi", testo)
         self.assertIn("TERMINE_ELENCO", conteggi)
+
+    def test_dati_personali_residui(self):
+        testo = ("Scrivi a mario.rossi@esempio.it oppure chiama 333 1234567; "
+                 "codice fiscale RSSMRA85T10A562S.")
+        trovati = dati_personali_residui(testo)
+        categorie = [categoria for categoria, _ in trovati]
+        self.assertIn("EMAIL", categorie)
+        self.assertIn("TELEFONO", categorie)
+        self.assertIn("CODICE_FISCALE", categorie)
+        self.assertEqual(len(trovati), len(set(trovati)))
+        self.assertEqual(dati_personali_residui("Nessun dato qui."), [])
+        self.assertEqual(dati_personali_residui(""), [])
 
     def test_schema_termini_riusato(self):
         import anonimizza as modulo_anonimizza
@@ -459,6 +471,8 @@ class TestLotto(unittest.TestCase):
         (feedback / "Mario Rossi.txt").write_text("scheda", encoding="utf-8")
         (self.uscita / comuni.FILE_VALUTAZIONI_XLSX).write_bytes(b"x")
         (self.uscita / comuni.FILE_RICHIESTA_VOTO).write_text("testo", encoding="utf-8")
+        (self.uscita / comuni.FILE_REGISTRO).write_text("registro", encoding="utf-8")
+        (self.uscita / comuni.FILE_REGISTRO_ANONIMO).write_text("registro", encoding="utf-8")
         backup = self.uscita / comuni.CARTELLA_BACKUP
         backup.mkdir()
         (backup / "tabella_vecchia.csv").write_text("x", encoding="utf-8")
@@ -478,6 +492,8 @@ class TestLotto(unittest.TestCase):
         self.assertFalse(html.exists())
         self.assertFalse((self.uscita / comuni.FILE_VALUTAZIONI_XLSX).exists())
         self.assertFalse((self.uscita / comuni.FILE_RICHIESTA_VOTO).exists())
+        self.assertFalse((self.uscita / comuni.FILE_REGISTRO).exists())
+        self.assertFalse((self.uscita / comuni.FILE_REGISTRO_ANONIMO).exists())
 
         solo_html = self.base / "solo-html"
         solo_html.mkdir()
@@ -605,7 +621,8 @@ class TestLotto(unittest.TestCase):
             lotto.cifra_mappa(uscita, "")
         destinazione = lotto.cifra_mappa(uscita, "segreta")
         self.assertTrue(destinazione.is_file())
-        mappa.unlink()
+        # Dopo la cifratura la mappa in chiaro non resta su disco.
+        self.assertFalse(mappa.exists())
         with self.assertRaises(RuntimeError):
             lotto.decifra_mappa(uscita, "sbagliata")
         ripristinata = lotto.decifra_mappa(uscita, "segreta")
@@ -986,6 +1003,38 @@ class TestTrascodifica(unittest.TestCase):
         self.assertIn("Voto: 7", testo)
         self.assertEqual(esito["cartella"].name, comuni.CARTELLA_FEEDBACK)
 
+    def test_esporta_registro(self):
+        cartella = self.base / "registro"
+        cartella.mkdir()
+        tabella = cartella / comuni.FILE_VALUTAZIONI
+        comuni.scrivi_righe_csv(
+            tabella, trascodifica.CAMPI_TABELLA,
+            [{"codice": "ABCDE", "studente": "  Mario   Rossi ", "voto_proposto_ia": "6,5",
+              "voto_docente": "7", "decisione_docente": "MODIFICO", "note_docente": "bene"},
+             {"codice": "FGHIJ", "studente": "Giulia Bianchi", "voto_proposto_ia": "5"},
+             {"codice": "KLMNO", "studente": "Luca Verdi", "decisione_docente": "CONFERMO"}])
+        esito = trascodifica.esporta_registro(cartella, con_nomi=True)
+        self.assertEqual(esito["righe"], 2)
+        self.assertEqual(esito["csv"].name, comuni.FILE_REGISTRO)
+        righe = comuni.leggi_righe_csv(esito["csv"])
+        self.assertEqual([r["studente"] for r in righe], ["Luca Verdi", "Mario Rossi"])
+        self.assertEqual(righe[1]["voto_docente"], "7")
+        self.assertEqual(righe[1]["note_docente"], "bene")
+        self.assertTrue(esito["xlsx"].exists())
+        with zipfile.ZipFile(esito["xlsx"]) as pacchetto:
+            self.assertIsNone(pacchetto.testzip())
+            foglio = pacchetto.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            self.assertIn("Mario Rossi", foglio)
+            self.assertIn("MODIFICO", foglio)
+        anonimo = trascodifica.esporta_registro(cartella, con_nomi=False)
+        self.assertEqual(anonimo["csv"].name, comuni.FILE_REGISTRO_ANONIMO)
+        contenuto = anonimo["csv"].read_text(encoding="utf-8-sig")
+        self.assertNotIn("studente", contenuto.splitlines()[0])
+        self.assertNotIn("Mario Rossi", contenuto)
+        self.assertIn("ABCDE", contenuto)
+        with self.assertRaises(FileNotFoundError):
+            trascodifica.esporta_registro(self.base / "senza-tabella")
+
     def test_feedback_rimuove_schede_orfane(self):
         cartella = self.base / "feedback-orfane"
         cartella.mkdir()
@@ -1208,7 +1257,8 @@ class TestTrascodifica(unittest.TestCase):
             trascodifica._righe_riepilogo(trascodifica.riepilogo_tabella(
                 [{"voto_docente": "non un voto"}])),
             ["Voti docente non validi: 1.",
-             "Confronto IA/docente: 0 confermate, 0 modificate, 1 senza voto IA valido."])
+             "Confronto IA/docente: 0 confermate, 0 modificate, 1 senza voto IA valido.",
+             "Da completare: 1 con voto ma senza decisione."])
 
     def test_ripristina_backup_tabella(self):
         codice_mario = self.codici["Mario Rossi"]
