@@ -715,6 +715,51 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_colonna_voto_elenco(self):
+        app = self._nuova_app()
+        try:
+            uscita = self.tmp / "uscita-voti-elenco"
+            app.var_prove.set(str(self.tmp / "prove"))
+            app.var_classe.set(str(self.tmp / "classe.txt"))
+            app.var_uscita.set(str(uscita))
+            app.var_consegna.set("")
+            app.var_griglia.set("")
+            app.var_istruzioni.set("")
+            app.var_elenco.set("")
+            app._passo1()
+            mappa = lotto.leggi_mappa(uscita / lotto.FILE_MAPPA)
+            codice = next(r["codice"] for r in mappa.values() if r["studente"] == "Mario Rossi")
+            comuni.scrivi_righe_csv(
+                uscita / lotto.FILE_VALUTAZIONI, ["codice", "studente", "voto_docente"],
+                [{"codice": codice, "studente": "Mario Rossi", "voto_docente": "8"}])
+            app._aggiorna_tabella()
+            voti = {app.tree.item(i, "values")[0]: app.tree.item(i, "values")[4]
+                    for i in app.tree.get_children()}
+            self.assertEqual(voti[codice], "8")
+            app._ordina_per("voto")
+            self.assertEqual(len(app.tree.get_children()), 2)
+            self.assertEqual(app.tree.heading("voto", "text"), "Voto docente \u25b2")
+        finally:
+            app.destroy()
+
+    def test_verifica_bundle(self):
+        app = self._nuova_app()
+        try:
+            uscita = self.tmp / "uscita-verifica"
+            uscita.mkdir(exist_ok=True)
+            app.var_uscita.set(str(uscita))
+            app.var_classe.set(str(self.tmp / "classe.txt"))
+            (uscita / lotto.FILE_BUNDLE).write_text(
+                "Testo con Mario Rossi e contatti mario.rossi@esempio.it\n", encoding="utf-8")
+            with mock.patch.object(self.gui, "AnteprimaTesto") as anteprima:
+                app._verifica_bundle()
+            contenuto = anteprima.call_args.kwargs["contenuto"]
+            self.assertIn("Mario Rossi", contenuto)
+            self.assertIn("EMAIL", contenuto)
+            self.assertIn("mario.rossi@esempio.it", contenuto)
+        finally:
+            app.destroy()
+
     def test_cartella_dentro_e_cartella_uscita(self):
         app = self._nuova_app()
         try:

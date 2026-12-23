@@ -127,7 +127,21 @@ COLONNE_ELENCO = (
     ("studente", "Studente", 210),
     ("file", "File di partenza", 210),
     ("stato", "Stato del testo", 240),
+    ("voto", "Voto docente", 100),
 )
+
+
+def _mano_sui_pulsanti(widget):
+    """Cursore a mano su tutti i pulsanti (ttk non lo imposta da solo)."""
+    try:
+        figli = widget.winfo_children()
+    except tk.TclError:
+        return
+    for figlio in figli:
+        if isinstance(figlio, (ttk.Button, tk.Button)):
+            with contextlib.suppress(tk.TclError):
+                figlio.configure(cursor="hand2")
+        _mano_sui_pulsanti(figlio)
 
 
 def _abilita_dpi():
@@ -344,6 +358,7 @@ class _FinestraTesto(tk.Toplevel):
         x = genitore.winfo_rootx() + max(0, (genitore.winfo_width() - larghezza) // 2)
         y = genitore.winfo_rooty() + max(0, (genitore.winfo_height() - altezza) // 2)
         self.geometry(f"{larghezza}x{altezza}+{max(0, x)}+{max(0, y)}")
+        self.after_idle(lambda: _mano_sui_pulsanti(self))
         self.testo.focus_set()
 
     def _cambia_zoom(self, passo, assoluto=False):
@@ -438,6 +453,11 @@ class _FinestraTesto(tk.Toplevel):
             self._timer_cerca = None
 
     def _cerca_programmata(self):
+        # Se invocata a mano mentre un timer e' ancora pendente, annullalo:
+        # altrimenti scarterebbe dopo la chiusura della finestra (errore Tcl).
+        with contextlib.suppress(tk.TclError):
+            if self._timer_cerca is not None:
+                self.after_cancel(self._timer_cerca)
         self._timer_cerca = None
         self._cerca(da_inizio=True)
 
@@ -1017,6 +1037,7 @@ class FinestraStatistiche(tk.Toplevel):
         else:
             dati = [("Nessun voto del docente", 0)]
         self._disegna_barre(self.canvas_voti, dati, COLORI["primario"])
+        _mano_sui_pulsanti(self)
 
     def _bundle(self):
         return self.uscita / lotto.FILE_BUNDLE
@@ -1092,6 +1113,7 @@ class FinestraBackup(tk.Toplevel):
                                       fg=COLORI["testo_tenue"], font=FONT_PICCOLO)
         self.lbl_conteggio.pack(side="right", padx=(0, 12))
         self._carica()
+        _mano_sui_pulsanti(self)
 
     def _carica(self):
         """Rilegge backup/ e riempie l'elenco (dal piu' recente)."""
@@ -1234,6 +1256,7 @@ class App(tk.Tk):
         self._timer_filtro = None
         self._ordinamento = ("codice", False)
         self._cache_mappa = (None, {})
+        self._cache_voti = (None, {})
         self._cache_pulsanti_secondari = None
         self._stato_chip = None
         self._stati_correnti = {}
@@ -1259,6 +1282,7 @@ class App(tk.Tk):
         self._carica_risposta_precedente()
         self._aggiorna_stato_bundle()
         self._riepiloga_cartella_prove()
+        _mano_sui_pulsanti(self)
 
     # --- impostazioni -----------------------------------------------------
 
@@ -1613,6 +1637,8 @@ class App(tk.Tk):
                               command=self._esporta_registro_voti)
         menu_file.add_command(label="Statistiche del lotto...",
                               command=self._mostra_statistiche)
+        menu_file.add_command(label="Verifica file per l'IA...",
+                              command=self._verifica_bundle)
         menu_file.add_command(label="Apri cartella profili",
                               command=lambda: self._apri(BASE / profili.CARTELLA_PROFILI))
         menu_file.add_separator()
@@ -1633,6 +1659,7 @@ class App(tk.Tk):
     def _aggiorna_tutto(self):
         """F5: rilegge gli strumenti e ricarica l'elenco delle prove (mappa riletta da disco)."""
         self._cache_mappa = (None, {})
+        self._cache_voti = (None, {})
         estrai_testo.ricontrolla_strumenti()
         self._aggiorna_chip()
         self._aggiorna_tabella()
@@ -2522,6 +2549,30 @@ class App(tk.Tk):
         finestra = FinestraStatistiche(self, self._uscita())
         finestra.focus_set()
 
+    def _verifica_bundle(self):
+        """Controllo su richiesta del file per l'IA: nomi della classe e dati personali residui."""
+        bundle = self._bundle()
+        if not bundle.is_file():
+            messagebox.showinfo("File mancante", "Premi prima '2) Crea il file per l'agente IA'.")
+            return
+        testo = self._testo_bundle()
+        nomi = self._nomi_nel_bundle(testo)
+        residui = anonimizza.dati_personali_residui(testo)
+        righe = [f"File: {bundle.name}",
+                 f"Dimensione: {len(testo.encode('utf-8'))} byte",
+                 "",
+                 "Nomi della classe trovati: " + (", ".join(nomi) if nomi else "nessuno")]
+        if residui:
+            righe.append("Dati personali riconoscibili:")
+            righe += [f"- {categoria}: {valore}" for categoria, valore in residui]
+        else:
+            righe.append("Dati personali riconoscibili: nessuno")
+        righe += ["",
+                  "Controllo automatico: se qualcosa compare, correggi i testi in revisione/",
+                  "e rigenera il file con il punto 2."]
+        AnteprimaTesto(self, titolo="Verifica file per l'IA", nome="verifica_file_ia.txt",
+                       contenuto="\n".join(righe))
+
     def _esporta_rapporto_html(self):
         try:
             destinazione = lotto.esporta_rapporto_html(self._uscita())
@@ -2861,6 +2912,29 @@ class App(tk.Tk):
         self._cache_mappa = (firma, righe)
         return righe
 
+    def _voti_tabella(self, percorso):
+        """Voti del docente per codice, riletti solo se la tabella cambia (colonna elenco)."""
+        try:
+            stato = percorso.stat()
+        except OSError:
+            self._cache_voti = (None, {})
+            return {}
+        firma = (str(percorso), stato.st_mtime_ns, stato.st_size)
+        if firma == self._cache_voti[0]:
+            return self._cache_voti[1]
+        try:
+            righe = leggi_righe_csv(percorso)
+        except (OSError, RuntimeError, csv.Error):
+            righe = []
+        voti = {}
+        for riga in righe:
+            codice = (riga.get("codice") or "").strip()
+            if codice:
+                # Cella sempre breve e su una riga: la colonna resta leggibile.
+                voti[codice] = " ".join((riga.get("voto_docente") or "").split())[:40]
+        self._cache_voti = (firma, voti)
+        return voti
+
     def _filtra_per_stato(self, stato):
         """Clic sul riepilogo: mostra solo quello stato; un secondo clic toglie il filtro."""
         self._filtro_stato = None if self._filtro_stato == stato else stato
@@ -2881,6 +2955,7 @@ class App(tk.Tk):
         filtro = senza_accenti(self.var_filtro.get().strip()).casefold()
         stati = lotto.stati_prove(revisione, [riga["codice"] for riga in righe.values()])
         self._stati_correnti = stati
+        voti = self._voti_tabella(uscita / lotto.FILE_VALUTAZIONI)
         tutte_voci = []
         for riga in righe.values():
             codice = riga["codice"]
@@ -2895,11 +2970,12 @@ class App(tk.Tk):
             else:
                 stato, etichetta = "manca il testo: esegui il punto 1", "attenzione"
             # Normalizza una sola volta per riga: filtro e ordinamento riusano queste chiavi.
-            campi = (codice, riga["studente"], riga["file_originale"], stato)
+            campi = (codice, riga["studente"], riga["file_originale"], stato,
+                     voti.get(codice, ""))
             chiavi = tuple(senza_accenti(str(campo)).casefold() for campo in campi)
             tutte_voci.append((*campi, etichetta, chiavi))
         pronte = da_controllare = escluse = 0
-        for _codice, studente, _file, _stato, etichetta, _chiavi in tutte_voci:
+        for _codice, studente, _file, _stato, _voto, etichetta, _chiavi in tutte_voci:
             if etichetta == "esclusa":
                 escluse += 1
             elif etichetta == "pronta" and studente != "DA_ABBINARE":
@@ -2908,7 +2984,7 @@ class App(tk.Tk):
                 da_controllare += 1
         voci = []
         for voce in tutte_voci:
-            codice, studente, file_originale, _stato, etichetta, chiavi = voce
+            codice, studente, file_originale, _stato, voto, etichetta, chiavi = voce
             pronta = etichetta == "pronta" and studente != "DA_ABBINARE"
             if filtro and not any(filtro in chiave for chiave in chiavi[:3]):
                 continue
@@ -2920,17 +2996,17 @@ class App(tk.Tk):
                 continue
             voci.append(voce)
         colonna, inverso = self._ordinamento
-        indice = {"codice": 0, "studente": 1, "file": 2, "stato": 3}.get(colonna, 0)
-        voci.sort(key=lambda voce: voce[5][indice], reverse=inverso)
+        indice = {"codice": 0, "studente": 1, "file": 2, "stato": 3, "voto": 4}.get(colonna, 0)
+        voci.sort(key=lambda voce: voce[6][indice], reverse=inverso)
         da_abbinare = sum(1 for voce in voci if voce[1] == "DA_ABBINARE")
         for posizione, voce in enumerate(voci):
-            codice, studente, file_originale, stato, etichetta = voce[:5]
+            codice, studente, file_originale, stato, voto, etichetta = voce[:6]
             # DA_ABBINARE resta sempre in ambra, senza mescolare tag di colore diversi.
             etichette = ["attenzione"] if studente == "DA_ABBINARE" else [etichetta]
             if posizione % 2:
                 etichette.append("dispari")
             elemento = self.tree.insert("", "end",
-                                        values=(codice, studente, file_originale, stato),
+                                        values=(codice, studente, file_originale, stato, voto),
                                         tags=tuple(etichette))
             if codice == codice_selezionato:
                 self.tree.selection_set(elemento)

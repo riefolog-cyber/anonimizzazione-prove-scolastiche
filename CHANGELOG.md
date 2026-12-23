@@ -2,6 +2,22 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.10
+
+- **Grafica, quarto passaggio**: marchio e spaziature della testata delle finestre secondarie
+  rivisti, fumetti di aiuto sui chip OCR/PDF, cursore a mano su tutti i pulsanti (GUI e
+  finestre), bordo della card attiva sincronizzato con lo stepper.
+- **Nuova funzione: colonna "Voto docente" nell'elenco prove**: ogni riga mostra il voto
+  preso dalla tabella (colonna ordinabile, letta con cache sul file: nessun rallentamento
+  finché la tabella non cambia).
+- **Nuova funzione: Verifica file per l'IA** (menu File): esegue su richiesta i controlli di
+  fuga (nomi della classe) e di dati personali residui (email, telefoni, codici fiscali) e
+  mostra il rapporto in una finestra, con dimensione del file.
+- **Correzione**: il timer della ricerca dell'editor (debounce) non resta più pendente
+  quando la finestra viene chiusa, evitando un errore Tcl nell'event loop.
+- **Test**: 142 test verdi (112 di logica + 30 GUI); `ruff check .` pulito anche con regole
+  estese.
+
 ## 0.41.9
 
 - **Grafica, terzo passaggio**: marchio più grande e spaziature riviste nella testata di

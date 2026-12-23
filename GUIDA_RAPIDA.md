@@ -26,6 +26,8 @@
    rileggi i testi prima di premere 2). → usa **Anteprima** (barra in basso con Copia testo/Ricarica/Chiudi sempre visibile)
    / **Copia per la chat** e incollalo in una chat IA.
    Se mancano consegna o griglia il programma chiede conferma (feedback generico).
+   Per un controllo in più: menu **File → Verifica file per l'IA…** (nomi e dati personali
+   residui nel rapporto).
 5. **3) Crea la tabella finale**: incolla la risposta dell'IA (puoi conservarla con **Salva
    risposta**), premi il pulsante e apri l'`.xlsx` oppure guarda **Anteprima tabella** senza
    aprire Excel (con pulsante **Ricarica** per rileggere il file; in testa trovi media,

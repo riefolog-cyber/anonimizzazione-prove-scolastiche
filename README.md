@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.9** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.10** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -22,7 +22,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   Scegliendo la cartella prove la barra di stato dice subito **quanti file supportati** contiene
   (`.txt`, `.docx`, `.odt`, `.pdf`, immagini) o perché non ne trova.
   I percorsi scelti (e il profilo selezionato) vengono **ricordati** (`impostazioni_gui.json`).
-- **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file e stato;
+- **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file, stato
+  e **colonna con il voto del docente** (dalla tabella, se già compilato);
   filtro di ricerca (**Ctrl+F** per raggiungerlo, **Esc** per svuotarlo) con conteggio
   ("3 di 25 prove") e righe alternate; **clic sugli indicatori Pronte / Da controllare /
   Escluse** filtra l'elenco per stato (secondo clic: filtro tolto); **clic sulle intestazioni
@@ -56,6 +57,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   tabella DEVE avere 8 colonne") e include una riga di esempio.
   **"Apri file per l'IA" e "Copia per la chat" eseguono anche un controllo di fuga**: se nel
   file compaiono nomi della classe (da `classe.txt`) chiedono conferma prima di procedere.
+  Dal menu **File → Verifica file per l'IA…** gli stessi controlli (nomi, email, telefoni,
+  codici fiscali residui) si eseguono su richiesta e si leggono in un rapporto.
 - **3 - Risposta dell'agente IA e tabella finale**: all'avvio la GUI ricarica l'ultima risposta
   da `risposta_agente.txt` se presente; incolla la risposta (o "Carica risposta
   da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)" o **"Anteprima
@@ -128,7 +131,7 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   vengono tagliate ma si raggiungono scorrendo.
 - Barra dei menu **File** (Aggiorna elenco con **F5**, apri cartelle uscita/revisione/feedback/
   backup/profili, **Ripristina tabella da backup…**, **Esporta registro voti…**, **Statistiche
-  del lotto…**, svuota lotto, esci) e **Guida** (Come si usa, **Guida rapida (file)**,
+  del lotto…**, **Verifica file per l'IA…**, svuota lotto, esci) e **Guida** (Come si usa, **Guida rapida (file)**,
   **Diagnostica**, Informazioni con versione e link al repository). Con **F5** la barra di
   stato riporta anche righe con voto del docente, decisioni, note, feedback, voti non
   numerici e righe incomplete (decisione senza voto o voto senza decisione).
@@ -408,7 +411,7 @@ python -m unittest test_gui -v          # 22 test dell'interfaccia (finestra nas
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-112 test di logica (pochi secondi) + 28 test GUI (saltati se non c'è un desktop):
+112 test di logica (pochi secondi) + 30 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -457,7 +460,8 @@ I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anon
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
 ricerca, modifica, salvataggio), editor unico per file (un secondo clic riusa la finestra
 già aperta, che si può riaprire dopo la chiusura), profilo/preferenze, diagnostica,
-controllo di fuga dei nomi nel file per l'IA, gestione dell'errore senza console (pythonw),
+controllo di fuga dei nomi nel file per l'IA, verifica su richiesta del file per l'IA (nomi e
+dati personali residui), colonna del voto nell'elenco prove, gestione dell'errore senza console (pythonw),
 controllo della proposta di voto nel file per l'IA, riepilogo voti della tabella (F5),
 riepilogo dettagliato con decisioni/note/feedback e voti non numerici, ripristino della
 tabella da backup dal menu File, esportazione del registro voti, conferma con dati
