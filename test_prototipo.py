@@ -183,6 +183,15 @@ class TestComuni(unittest.TestCase):
                     comuni.leggi_righe_csv(percorso)
             finally:
                 comuni.MAX_FILE_CSV = originale
+
+    def test_lettura_csv_cella_molto_lunga(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "cella_lunga.csv"
+            lunga = "x" * 200_000
+            percorso.write_text(f"codice;nota\nABCDE;{lunga}\n", encoding="utf-8-sig")
+            righe = comuni.leggi_righe_csv(percorso)
+            self.assertEqual(len(righe[0]["nota"]), len(lunga))
+
     def test_lettura_csv_in_ansi(self):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "ansi.csv"
@@ -468,6 +477,36 @@ class TestLotto(unittest.TestCase):
         (solo_html / lotto.FILE_MAPPA).write_text("mappa", encoding="utf-8")
         (solo_html / lotto.FILE_RAPPORTO_HTML).write_text("html", encoding="utf-8")
         self.assertTrue(lotto.cartella_lotto_gestita(solo_html))
+
+    def test_azzeramento_continua_se_un_file_non_si_rimuove(self):
+        self._elabora()
+        revisione = self.uscita / "revisione"
+        bloccato = min(revisione.glob("*.txt"))
+        unlink_originale = Path.unlink
+
+        def unlink_parziale(percorso, *argomenti, **opzioni):
+            if percorso == bloccato:
+                raise PermissionError("file bloccato")
+            return unlink_originale(percorso, *argomenti, **opzioni)
+
+        with mock.patch.object(Path, "unlink", new=unlink_parziale):
+            eliminati = lotto.azzera_lotto(self.uscita)
+        self.assertTrue(bloccato.exists())
+        self.assertNotIn(f"revisione/{bloccato.name}", eliminati)
+        self.assertFalse((self.uscita / lotto.FILE_MAPPA).exists())
+        self.assertFalse((self.uscita / lotto.FILE_RAPPORTO).exists())
+        self.assertEqual(list(revisione.glob("*.txt")), [bloccato])
+
+    def test_backup_mappa_nomi_univoci_stesso_istante(self):
+        self._elabora()
+        mappa = self.uscita / lotto.FILE_MAPPA
+        finto = mock.MagicMock()
+        finto.now.return_value.astimezone.return_value.strftime.return_value = "20260101_000000_000000"
+        with mock.patch.object(lotto, "datetime", finto):
+            lotto._backup_mappa(self.uscita, mappa)
+            lotto._backup_mappa(self.uscita, mappa)
+        backup = sorted((self.uscita / comuni.CARTELLA_BACKUP).glob(f"{lotto.FILE_MAPPA}.*.bak"))
+        self.assertEqual(len(backup), 2)
 
     def test_testo_originale_conserva_estrazioni_precedenti(self):
         self._elabora()
@@ -795,6 +834,7 @@ class TestTrascodifica(unittest.TestCase):
             "codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza",
             f"{codice_mario};=SOMMA(A1:A2);nessuna;buona tesi;Cita il testo;bassa",
             "ZZZZZ;a;b;c;d;bassa",
+            "àbcde;a;b;c;d;bassa",  # lettera accentata: non e' un codice valido
             "```",
             f"| {codice_giulia} | lessico | introduzione | esempio | riformula | media |",
         ])
@@ -1108,6 +1148,19 @@ class TestTrascodifica(unittest.TestCase):
         self.assertEqual(len(rimasti), 20)
         self.assertNotIn("vecchio_00.csv", rimasti)
         self.assertIn("vecchio_24.csv", rimasti)
+
+    def test_backup_tabella_nomi_univoci_stesso_istante(self):
+        tabella = self.base / "tabella.csv"
+        tabella.write_text("codice\nABCDE\n", encoding="utf-8")
+        finto = mock.MagicMock()
+        finto.now.return_value.astimezone.return_value.strftime.return_value = "20260101-000000-000000"
+        with mock.patch.object(trascodifica, "datetime", finto):
+            primo = trascodifica._backup_tabella([tabella])
+            secondo = trascodifica._backup_tabella([tabella])
+        self.assertEqual((len(primo), len(secondo)), (1, 1))
+        self.assertNotEqual(primo[0], secondo[0])
+        cartella = self.base / comuni.CARTELLA_BACKUP
+        self.assertEqual(len(list(cartella.glob("tabella_*.csv"))), 2)
 
 
 class TestEstrazione(unittest.TestCase):

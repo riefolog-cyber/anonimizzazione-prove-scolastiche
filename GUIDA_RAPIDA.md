@@ -2,7 +2,7 @@
 
 1. **Avvia**: doppio clic su `avvia_gui.bat`. La barra in alto (Percorsi · 1 · 2 · 3)
    mostra con ✓ le sezioni pronte e porta a quella scelta con un clic (sotto la testata
-   blu notte con il marchio PA e la striscia colorata). Con il tasto destro
+   prugna scura con il marchio oro PA e la striscia gradiente). Con il tasto destro
    su un percorso lo copi o apri la sua cartella.
 2. **Prepara** (una volta): metti le prove in una cartella (`.txt`, `.docx`, `.odt`, `.pdf`,
    immagini; le sottocartelle non vengono lette) e crea `classe.txt` (un nome e cognome per

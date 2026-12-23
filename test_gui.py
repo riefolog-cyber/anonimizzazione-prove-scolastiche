@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import comuni
 import lotto
@@ -539,6 +540,31 @@ class TestGui(unittest.TestCase):
         finally:
             messagebox.showwarning = originale
             app.destroy()
+
+    def test_apri_solo_cartelle_e_formati_noti(self):
+        app = self._nuova_app()
+        note = []
+        originale_info = messagebox.showinfo
+        messagebox.showinfo = lambda *argomenti, **opzioni: note.append(
+            " ".join(str(argomento) for argomento in argomenti))
+        try:
+            eseguibile = self.tmp / "pericoloso.exe"
+            eseguibile.write_text("x", encoding="utf-8")
+            nota_md = self.tmp / "nota.MD"
+            nota_md.write_text("x", encoding="utf-8")
+            with mock.patch.object(self.gui.os, "startfile", create=True) as avvia:
+                app._apri(eseguibile)
+                avvia.assert_not_called()
+                app._apri(self.tmp / "prove")
+                avvia.assert_called_once()
+                avvia.reset_mock()
+                app._apri(nota_md)
+                avvia.assert_called_once()
+        finally:
+            messagebox.showinfo = originale_info
+            app.destroy()
+        self.assertIn("Apertura non consentita", " ".join(note))
+        self.assertIn("pericoloso.exe", " ".join(note))
 
 
     def test_diff_e_filtro_accenti(self):

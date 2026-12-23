@@ -77,23 +77,24 @@ def _testo_pulito(valore) -> str:
 
 
 def _riga_xml(numero, valori, stile, altezza=None):
+    """Riga XML; valori gia' ripuliti da _testo_pulito."""
     attributi = f' r="{numero}"'
     if altezza:
         attributi += f' ht="{altezza}" customHeight="1"'
     celle = []
-    for indice, valore in enumerate(valori, start=1):
+    for indice, testo in enumerate(valori, start=1):
         riferimento = f"{_lettera_colonna(indice)}{numero}"
-        testo = escape(_testo_pulito(valore))
         celle.append(f'<c r="{riferimento}" s="{stile}" t="inlineStr"><is>'
-                     f'<t xml:space="preserve">{testo}</t></is></c>')
+                     f'<t xml:space="preserve">{escape(testo)}</t></is></c>')
     return f"<row{attributi}>{''.join(celle)}</row>"
 
 
 def _altezza_riga(valori, larghezze) -> int:
+    """Altezza stimata per il testo a capo; valori gia' ripuliti da _testo_pulito."""
     righe = 1
     for valore, larghezza in zip(valori, larghezze, strict=True):
         caratteri_per_riga = max(8, int(larghezza * 1.05))
-        lunghezza = len(_testo_pulito(valore))
+        lunghezza = len(valore)
         righe = max(righe, math.ceil(lunghezza / caratteri_per_riga) if lunghezza else 1)
     return int(min(409, max(17, 15 * righe + 2)))
 
@@ -105,9 +106,10 @@ def scrivi_xlsx(percorso, campi, righe, larghezze=None, nome_foglio="Valutazioni
     colonne_xml = "".join(
         f'<col min="{indice}" max="{indice}" width="{larghezza:g}" customWidth="1"/>'
         for indice, larghezza in enumerate(elenco_larghezze, start=1))
-    righe_xml = [_riga_xml(1, campi, stile=1)]
+    righe_xml = [_riga_xml(1, [_testo_pulito(campo) for campo in campi], stile=1)]
     for numero, riga in enumerate(righe, start=2):
-        valori = [riga.get(campo, "") for campo in campi]
+        # Ripulisci una sola volta per cella: la stessa stringa serve per XML e altezza.
+        valori = [_testo_pulito(riga.get(campo, "")) for campo in campi]
         righe_xml.append(_riga_xml(numero, valori, stile=2,
                                    altezza=_altezza_riga(valori, elenco_larghezze)))
     ultima_riga = len(righe) + 1

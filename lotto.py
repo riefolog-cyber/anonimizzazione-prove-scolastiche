@@ -184,19 +184,29 @@ def azzera_lotto(uscita):
                 pass
             continue
         if percorso_cartella.is_dir():
-            for file in sorted(percorso_cartella.iterdir()):
+            try:
+                voci_cartella = sorted(percorso_cartella.iterdir())
+            except OSError:
+                voci_cartella = []
+            for file in voci_cartella:
                 if file.is_file():
-                    file.unlink()
-                    eliminati.append(f"{cartella}/{file.name}")
+                    with contextlib.suppress(OSError):
+                        file.unlink()
+                        eliminati.append(f"{cartella}/{file.name}")
             with contextlib.suppress(OSError):
                 percorso_cartella.rmdir()
     for nome in (FILE_MAPPA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
                  FILE_VALUTAZIONI, FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA,
                  FILE_RICHIESTA_VOTO, FILE_MARCATORE):
         percorso = uscita / nome
-        if percorso.exists() or percorso.is_symlink():
-            percorso.unlink()
-            eliminati.append(nome)
+        try:
+            presente = percorso.exists() or percorso.is_symlink()
+        except OSError:
+            presente = False
+        if presente:
+            with contextlib.suppress(OSError):
+                percorso.unlink()
+                eliminati.append(nome)
     return eliminati
 
 
@@ -296,8 +306,15 @@ def _backup_mappa(uscita, percorso):
     cartella_backup = Path(uscita) / CARTELLA_BACKUP
     try:
         cartella_backup.mkdir(parents=True, exist_ok=True)
-        momento = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
-        destinazione = cartella_backup / f"{percorso.name}.{momento}.bak"
+        # Microsecondi nel nome e controllo di collisione: due backup ravvicinati
+        # nella stessa cartella non si sovrascrivono mai.
+        momento = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S_%f")
+        base_nome = f"{percorso.name}.{momento}"
+        destinazione = cartella_backup / f"{base_nome}.bak"
+        contatore = 1
+        while destinazione.exists():
+            destinazione = cartella_backup / f"{base_nome}_{contatore}.bak"
+            contatore += 1
         shutil.copy2(percorso, destinazione)
         _pota_backup_mappa(cartella_backup)
     except OSError:
@@ -497,7 +514,10 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False,
     for riga in sorted(mappa.values(), key=lambda r: r["codice"]):
         file_testo = _file_revisione(revisione, riga["codice"])
         if not file_testo.exists():
-            motivo = ("esclusa dal docente" if e_esclusa(revisione, riga["codice"])
+            # Sappiamo gia' che il testo manca: controlliamo solo il suffisso .escluso
+            # senza rifare lo stat del testo tramite e_esclusa().
+            escluso = Path(revisione) / f"{riga['codice']}.txt{SUFFISSO_ESCLUSO}"
+            motivo = ("esclusa dal docente" if escluso.exists()
                       else "file mancante in revisione/")
             escluse.append({"codice": riga["codice"],
                             "file_originale": riga["file_originale"],
@@ -597,11 +617,12 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False,
         righe.append(testo)
         righe.append("")
     contenuto_bundle = "\n".join(righe) + "\n"
-    if len(contenuto_bundle.encode("utf-8")) > MAX_TESTO_BUNDLE:
+    contenuto_bytes = contenuto_bundle.encode("utf-8")
+    if len(contenuto_bytes) > MAX_TESTO_BUNDLE:
         raise RuntimeError(
             f"Testi in revisione troppo grandi per un solo file per l'IA "
             f"(oltre {MAX_TESTO_BUNDLE} byte): dividi le prove in piu' lotti.")
-    scrivi_testo_sicuro(uscita / FILE_BUNDLE, contenuto_bundle)
+    scrivi_bytes_sicuro(uscita / FILE_BUNDLE, contenuto_bytes)
     return {"incluse": len(presenti), "escluse": escluse}
 
 
@@ -808,6 +829,7 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
         riga = mappa.get(percorso_prova.name)
         testo = estrazione.testo
         if riga:
+            # L'abbinamento gia' presente (anche corretto a mano) viene mantenuto.
             codice, nota = riga["codice"], riga["nota_abbinamento"]
         else:
             codice = nuovo_codice(codici_usati)

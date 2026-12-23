@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.1** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.2** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -76,16 +76,17 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   l'IA chiedeva la proposta di voto e la risposta non la contiene, la GUI mostra un avviso
   e prepara `richiesta_voto.txt` (istruzioni + file per l'IA) da copiare negli appunti con
   un clic per chiedere di nuovo le due colonne.
-- **Grafica rinnovata**: palette **indaco/viola con accento ambra**, testata blu notte con
-  marchio esagonale "PA", pillola versione e sottotitolo; subito sotto una **striscia
-  gradiente** e la **barra di avanzamento cliccabile** (Percorsi · 1 Anonimizza · 2 File
-  per l'IA · 3 Tabella) che mostra con ✓ quali file esistono e porta alla sezione scelta.
+- **Grafica rinnovata**: palette **carta e bordeaux**, con fondo avorio, superfici
+  bianche, **testata prugna scura** con marchio esagonale oro "PA", pillola versione e
+  sottotitolo; subito sotto una **striscia gradiente** oro → rosa → prugna e la **barra
+  di avanzamento cliccabile** (Percorsi · 1 Anonimizza · 2 File per l'IA · 3 Tabella) che
+  mostra con ✓ quali file esistono e porta alla sezione scelta.
   Le card hanno bordo, filo di accento in alto, testata con badge numerato disegnato su
   Canvas (o rombo per Percorsi) e ombra leggera; i pulsanti secondari rispondono al
   passaggio del mouse; l'elenco prove ha righe più alte e intestazioni più nette, colori
   di stato (verde "pronta", grigio "esclusa", ambra "da controllare") e tre indicatori
   di riepilogo (Pronte, Da controllare, Escluse) aggiornati con filtro e ordinamento.
-  La barra di stato è blu notte con indicatore "Solo locale", riporta l'esito di ogni
+  La barra di stato è prugna scura con indicatore "Solo locale", riporta l'esito di ogni
   operazione e ospita **barra di avanzamento e pulsante Annulla** durante i lavori (i
   pulsanti secondari sono disattivati finché l'operazione non finisce). In alto due
   indicatori cliccabili mostrano se OCR immagini e PDF sono disponibili e aprono una guida
@@ -246,6 +247,9 @@ file (con le correzioni del docente) invece di rigenerarlo.
   lunghe troncate prima di scrivere la tabella. Anche il file `.xlsx` elimina caratteri di
   controllo, bidirezionali, BOM e surrogati non validi per XML. Il nome del foglio Excel
   viene ripulito e limitato a 31 caratteri.
+- **Apertura sicura**: il programma apre solo cartelle e file di tipo noto (`.md`, `.txt`,
+  `.csv`, `.xlsx`, `.html`, `.pdf`); eseguibili e formati sconosciuti vengono bloccati con
+  un messaggio.
 - **Cifratura opzionale della mappa**: `NON_CONDIVIDERE_mappa_identita.csv` può essere
   cifrata con password (Fernet + PBKDF2-HMAC-SHA256 a 600.000 iterazioni; decifratura
   compatibile con i file a 100.000 iterazioni delle versioni precedenti). Password vuota
@@ -293,7 +297,10 @@ file (con le correzioni del docente) invece di rigenerarlo.
   precedenti senza sovrascrivere un file illeggibile o troppo grande; il limite del file per
   l'IA è calcolato sul testo realmente codificato in UTF-8; `leggi_righe_csv` ignora le
   colonne in eccesso; gli output OCR oltre 20 MB vengono rifiutati. Su Windows i comandi
-  esterni non aprono finestre console (`CREATE_NO_WINDOW`).
+  esterni non aprono finestre console (`CREATE_NO_WINDOW`). I backup della mappa e delle
+  tabelle usano nomi univoci anche nello stesso istante; l'azzeramento del lotto continua
+  anche se un singolo file non è rimovibile; una cella CSV molto lunga (ma entro il limite
+  del file) viene letta correttamente.
 - **Scritture atomiche con `fsync`**: i file vengono scritti in un temporaneo nella stessa
   cartella, sincronizzati su disco e poi sostituiti, per ridurre il rischio di file troncati.
 - **Prestazioni**: i termini dell'elenco sono sostituiti con un'unica espressione regolare
@@ -312,7 +319,11 @@ file (con le correzioni del docente) invece di rigenerarlo.
   nell'editor evidenzia al massimo 3000 corrispondenze per non bloccare testi enormi; il
   conteggio di parole e caratteri si aggiorna al massimo ogni mezzo secondo mentre si digita;
   la risposta dell'IA viene letta con un byte in più per segnalare il troncamento senza
-  caricare il file intero.
+  caricare il file intero; il gradiente della GUI viene ridisegnato solo quando cambiano
+  dimensione o colori; l'hover sullo stepper usa una cache (nessuna lettura dal disco);
+  filtro e ordinamento precalcolano una sola volta le chiavi senza accenti; la finestra
+  Diff inserisce il testo a blocchi; l'Excel ripulisce ogni cella una sola volta per XML e
+  altezza riga; la scansione DTD XML lavora sui byte (meno memoria).
 
 ## Struttura del progetto
 
@@ -352,13 +363,13 @@ marcatore `.lotto-docente`.
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 94 test di logica
-python -m unittest test_gui -v          # 19 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 98 test di logica
+python -m unittest test_gui -v          # 20 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-94 test di logica (pochi secondi) + 19 test GUI (saltati se non c'è un desktop):
+98 test di logica (pochi secondi) + 20 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -392,7 +403,9 @@ supportato, limite complessivo del file per l'IA, stringhe non valide per XML (s
 malformate, filtro backup mappa vs tabelle, rimozione schede feedback orfane, cifratura e
 decifratura mappa (formato legacy, password errata/vuota, backup del chiaro, libreria
 `cryptography` mancante), risposta troncata, conservazione di `testo_originale.txt` e
-estrazione OCR da TSV.
+estrazione OCR da TSV, azzeramento che continua con un file bloccato, backup della mappa e
+della tabella con nomi univoci nello stesso istante, cella CSV molto lunga e codice
+sconosciuto con lettera accentata.
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
@@ -406,7 +419,8 @@ salvataggio nell'editor, guida agli strumenti OCR/PDF, filtro per stato, posizio
 anteprima tabella, salvataggio della risposta, annulla/ripeti nell'editor, blocco del
 salvataggio se il file non è stato letto e ricarica dell'anteprima; barra di avanzamento
 con ✓ dopo i passi; cartella di uscita dentro la cartella prove bloccata; filtro senza
-accenti e finestra Diff con originale/anonimizzato.
+accenti e finestra Diff con originale/anonimizzato; apertura consentita solo per cartelle
+e formati noti (eseguibili bloccati).
 
 ## Limiti
 

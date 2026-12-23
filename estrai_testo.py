@@ -69,16 +69,16 @@ def aggiungi_percorsi_comuni():
         return
     _percorsi_aggiunti = True
     candidati = [
-        Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Tesseract-OCR",
-        Path(os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)")) / "Tesseract-OCR",
-        Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Programs" / "Tesseract-OCR",
+        Path(os.environ.get("PROGRAMFILES") or r"C:\Program Files") / "Tesseract-OCR",
+        Path(os.environ.get("PROGRAMFILES(X86)") or r"C:\Program Files (x86)") / "Tesseract-OCR",
+        Path(os.environ.get("LOCALAPPDATA") or str(Path.home())) / "Programs" / "Tesseract-OCR",
     ]
-    for base in (Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")),
+    for base in (Path(os.environ.get("PROGRAMFILES") or r"C:\Program Files"),
                  Path(r"C:\tools"),
-                 Path(os.environ.get("USERPROFILE", str(Path.home()))) / "scoop" / "apps"):
+                 Path(os.environ.get("USERPROFILE") or str(Path.home())) / "scoop" / "apps"):
         with contextlib.suppress(OSError):
             candidati.extend(cartella / "Library" / "bin" for cartella in base.glob("poppler*"))
-    voci_path = {os.path.normcase(str(Path(voce)))
+    voci_path = {os.path.normcase(str(Path(voce.strip().strip('"'))))
                  for voce in os.environ.get("PATH", "").split(os.pathsep) if voce.strip()}
     aggiunti = False
     for cartella in candidati:
@@ -216,8 +216,7 @@ def _ocr_immagine(percorso: Path, lingua: str) -> tuple[str, float | None]:
             "Windows: installer UB Mannheim) e riprova."
         )
     with tempfile.TemporaryDirectory(prefix="ocr-prova-") as tmp:
-        preparata = Path(tmp) / "pagina.png"
-        preparata = _prepara_immagine(percorso, preparata) or preparata
+        preparata = _prepara_immagine(percorso, Path(tmp) / "pagina.png")
         # TSV per ricavare testo e confidenza media per parola.
         out = _esegui(["tesseract", str(preparata), "stdout", "-l", lingua, "--psm", "6",
                        "--dpi", "300", "tsv"]).stdout
@@ -265,10 +264,10 @@ def _leggi_xml(archivio: zipfile.ZipFile, nome: str, etichetta: str) -> bytes:
         raise RuntimeError(
             f"{etichetta}: {nome} troppo grande (limite {MAX_XML_DOCUMENTO})")
     # Controllo su tutto il contenuto: un DTD o un'entita' potrebbero comparire
-    # dopo un lungo commento iniziale, oltre i primi 64 KB. La scansione latin-1
+    # dopo un lungo commento iniziale, oltre i primi 64 KB. La scansione in byte
     # senza NUL copre UTF-8 e UTF-16 (con o senza BOM) prima di passare a Expat.
-    testo_scansione = contenuto.decode("latin-1").replace("\x00", "").lower()
-    if "<!doctype" in testo_scansione or "<!entity" in testo_scansione:
+    contenuto_scansione = contenuto.replace(b"\x00", b"").lower()
+    if b"<!doctype" in contenuto_scansione or b"<!entity" in contenuto_scansione:
         raise RuntimeError(f"{etichetta}: {nome} contiene DTD o entita' non ammessi")
     return contenuto
 

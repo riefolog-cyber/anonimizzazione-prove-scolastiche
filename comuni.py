@@ -28,7 +28,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.41.1"
+VERSIONE = "0.41.2"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 
@@ -122,17 +122,25 @@ def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):
     if len(dati) > MAX_FILE_CSV:
         raise RuntimeError(
             f"File CSV troppo grande (limite {MAX_FILE_CSV} byte): {percorso}")
+    # Il limite predefinito di csv (128 KB per cella) rifiuterebbe una cella molto lunga
+    # pur entro il limite del file: alzalo (una sola volta) fino a MAX_FILE_CSV.
+    if csv.field_size_limit() < MAX_FILE_CSV:
+        csv.field_size_limit(MAX_FILE_CSV)
     try:
         testo = dati.decode("utf-8-sig")
     except UnicodeDecodeError:
         # file modificato a mano e salvato in ANSI (es. Blocco note su Windows)
         testo = dati.decode("cp1252", errors="replace")
     # Righe malformate (colonne in eccesso o mancanti): niente chiave None o valori None
-    return [
-        {chiave: (valore if valore is not None else "")
-         for chiave, valore in riga.items() if chiave is not None}
-        for riga in csv.DictReader(io.StringIO(testo, newline=""), delimiter=delimiter)
-    ]
+    try:
+        lettore = csv.DictReader(io.StringIO(testo, newline=""), delimiter=delimiter)
+        return [
+            {chiave: (valore if valore is not None else "")
+             for chiave, valore in riga.items() if chiave is not None}
+            for riga in lettore
+        ]
+    except csv.Error as errore:
+        raise RuntimeError(f"CSV non leggibile ({percorso}): {errore}") from errore
 
 
 def bundle_chiede_voto(percorso, limite=262_144):

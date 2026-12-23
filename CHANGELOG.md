@@ -2,6 +2,31 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.2
+
+- **Grafica**: nuovo tema **"carta e bordeaux"** (fondo avorio, superfici bianche, testata
+  prugna scura, accento oro, gradiente oro → rosa → prugna); aggiornati tutti i colori
+  residui di testata, chip, stepper, barra di stato, editor, anteprime, finestra Diff e
+  risposta; i testi di modifica usano superfici bianche e colori diff dedicati.
+- **Sicurezza**: il pulsante di apertura apre solo cartelle e file di tipo noto (`.md`,
+  `.txt`, `.csv`, `.xlsx`, `.html`, `.pdf`), bloccando eseguibili ed estensioni sconosciute.
+- **Prestazioni**: il gradiente viene ridisegnato solo al cambio di dimensione/colori;
+  l'hover sullo stepper usa una cache (nessun accesso al disco); filtro e ordinamento
+  precalcolano una sola volta le chiavi senza accenti/maiuscole; la finestra Diff inserisce
+  il testo a blocchi; la coda di avanzamento è limitata; l'Excel ripulisce ogni cella una
+  sola volta per XML e altezza riga; il bundle converte in UTF-8 una sola volta; la
+  scansione DTD XML lavora sui byte (meno memoria rispetto alla decodifica latin-1); la
+  lettura CSV alza il limite di cella a quello del file; il timer dei tooltip non viene
+  sovrascritto e quello di autosave/filtro viene annullato in modo sicuro.
+- **Robustezza**: azzeramento del lotto che continua anche se un file non è rimovibile;
+  backup di mappa e tabella con nomi univoci anche nello stesso istante (microsecondi +
+  contatore); `leggi_righe_csv` segnala gli errori CSV con un messaggio chiaro; i `.bat`
+  usano `py -3` se `python` manca, aggiornano il PATH in modo sicuro e `pubblica.bat`
+  controlla commit, tag e push.
+- **Manutenzione e test**: rimossi parametri/assegnazioni inutilizzati, `contextlib.suppress`
+  e commenti mirati; 118 test verdi (98 di logica + 20 GUI), ruff pulito anche con regole
+  estese.
+
 ## 0.41.1
 
 - **Sicurezza**: scansione DTD/entita' XML anche per contenuti UTF-16 senza BOM (prima il

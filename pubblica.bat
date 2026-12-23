@@ -5,22 +5,32 @@ title Pubblica su GitHub (test + commit + push)
 
 where git >nul 2>nul
 if errorlevel 1 goto senza_git
-where python >nul 2>nul
-if errorlevel 1 goto senza_python
 
+set "PY=python"
+where python >nul 2>nul
+if not errorlevel 1 goto python_ok
+where py >nul 2>nul
+if errorlevel 1 goto senza_python
+set "PY=py -3"
+
+:python_ok
 echo Esecuzione dei test...
-python -m unittest test_prototipo test_gui
+%PY% -m unittest test_prototipo test_gui
 if errorlevel 1 goto test_falliti
 
 echo.
 echo Salvataggio e pubblicazione...
-for /f "usebackq delims=" %%v in (`python -c "import comuni; print(comuni.VERSIONE)"`) do set "VERSIONE=%%v"
+for /f "usebackq delims=" %%v in (`%PY% -c "import comuni; print(comuni.VERSIONE)"`) do set "VERSIONE=%%v"
 if not defined VERSIONE goto versione_non_letta
 git add -A
 git commit -m "Versione %VERSIONE%"
+if errorlevel 1 goto commit_fallito
 git tag "v%VERSIONE%"
+if errorlevel 1 goto tag_fallito
 git push
+if errorlevel 1 goto push_fallito
 git push --tags
+if errorlevel 1 goto push_fallito
 echo.
 echo Pubblicazione completata: controlla il repository su GitHub.
 echo.
@@ -51,6 +61,27 @@ exit /b 1
 :test_falliti
 echo.
 echo Alcuni test NON sono passati: pubblicazione annullata, leggi i messaggi sopra.
+echo.
+pause
+exit /b 1
+
+:commit_fallito
+echo.
+echo Commit non riuscito: pubblicazione annullata.
+echo.
+pause
+exit /b 1
+
+:tag_fallito
+echo.
+echo Creazione del tag non riuscita (tag gia' esistente?): pubblicazione annullata.
+echo.
+pause
+exit /b 1
+
+:push_fallito
+echo.
+echo Push non riuscito: controlla la connessione e riprova.
 echo.
 pause
 exit /b 1

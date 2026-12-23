@@ -149,7 +149,7 @@ def estrai_esiti(percorso, codici_validi):
             continue
         codice = celle[0].strip("*`\"' ").upper()
         if codice not in codici_validi:
-            if len(codice) == 5 and codice.isalnum() and codice.upper() == codice:
+            if codice_valido(codice):
                 sconosciute.append(codice)
             continue
         valori = [c.strip().strip("\"'`") for c in celle[1:]]
@@ -265,7 +265,12 @@ def _backup_tabella(percorsi):
         if percorso.exists():
             cartella = percorso.parent / CARTELLA_BACKUP
             cartella.mkdir(parents=True, exist_ok=True)
-            destinazione = cartella / f"{percorso.stem}_{marca}{percorso.suffix}"
+            base_nome = f"{percorso.stem}_{marca}"
+            destinazione = cartella / f"{base_nome}{percorso.suffix}"
+            contatore = 1
+            while destinazione.exists():
+                destinazione = cartella / f"{base_nome}_{contatore}{percorso.suffix}"
+                contatore += 1
             # copyfile (non copy2): la data del backup deve essere "adesso", cosi' la
             # rotazione ordina correttamente per eta' reale dei salvataggi
             shutil.copyfile(percorso, destinazione)
