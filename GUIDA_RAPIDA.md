@@ -31,7 +31,8 @@
    aprire Excel (con pulsante **Ricarica** per rileggere il file; in testa trovi media,
    distribuzione dei voti, confronto con le proposte IA e voti non numerici). Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
    tuo**. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`);
-   dal menu **File → Ripristina tabella da backup…** puoi recuperare una copia precedente e
+   dal menu **File → Ripristina tabella da backup…** puoi recuperare una copia precedente
+   (con anteprima) e
    con **File → Esporta registro voti…** salvare un registro compatto (con nomi o anonimo).
    Il menu **File → Statistiche del lotto…** mostra grafici di stati, voti e proposte IA;
    nell'editor **Ctrl+rotella** (o Ctrl+più/Ctrl+meno) ingrandisce il testo.

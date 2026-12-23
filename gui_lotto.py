@@ -211,14 +211,14 @@ def _testata_finestra(finestra, titolo, sottotitolo, etichetta=None, colore_etic
     testata = tk.Frame(finestra, bg=COLORI["primario_scuro"])
     testata.pack(fill="x")
     interno = tk.Frame(testata, bg=COLORI["primario_scuro"])
-    interno.pack(fill="x", padx=22, pady=(14, 13))
-    marchio = tk.Canvas(interno, width=36, height=36, bg=COLORI["primario_scuro"],
+    interno.pack(fill="x", padx=24, pady=(15, 14))
+    marchio = tk.Canvas(interno, width=40, height=40, bg=COLORI["primario_scuro"],
                         highlightthickness=0, bd=0)
-    marchio.pack(side="left", padx=(0, 12))
-    marchio.create_polygon(8, 2, 28, 2, 34, 8, 34, 28, 28, 34, 8, 34, 2, 28, 2, 8,
+    marchio.pack(side="left", padx=(0, 13))
+    marchio.create_polygon(9, 2, 31, 2, 38, 9, 38, 31, 31, 38, 9, 38, 2, 31, 2, 9,
                            fill=COLORI["accento"], outline=COLORI["testata_accento"],
                            width=1, smooth=True, splinesteps=12)
-    marchio.create_text(18, 18, text="PA", fill=COLORI["primario_scuro"], font=FONT_CHIP)
+    marchio.create_text(20, 20, text="PA", fill=COLORI["primario_scuro"], font=FONT_BADGE)
     testo = tk.Frame(interno, bg=COLORI["primario_scuro"])
     testo.pack(side="left", fill="x", expand=True)
     riga = tk.Frame(testo, bg=COLORI["primario_scuro"])
@@ -304,7 +304,7 @@ class _FinestraTesto(tk.Toplevel):
         contenitore.pack(fill="both", expand=True)
         self.testo = tk.Text(
             contenitore, wrap="word", font=FONT_TESTO, relief="flat", undo=modificabile,
-            height=14, bg="#FFFFFF", fg=COLORI["testo"], padx=16, pady=14,
+            height=14, bg="#FFFFFF", fg=COLORI["testo"], padx=16, pady=14, spacing2=2,
             insertbackground=COLORI["primario"], insertwidth=2,
             selectbackground=COLORI["selezione"], selectforeground=COLORI["testo"],
             highlightthickness=1, highlightbackground=COLORI["bordo"],
@@ -1012,7 +1012,7 @@ class FinestraStatistiche(tk.Toplevel):
         voti = riepilogo["voti_docente"] if riepilogo else []
         gruppi = self._gruppi_voti(voti)
         if gruppi:
-            dati = [(f"voto {voto:g}".replace(".", ","), numero)
+            dati = [(f"voto {trascodifica._formatta_voto(voto)}", numero)
                     for voto, numero in sorted(gruppi.items())]
         else:
             dati = [("Nessun voto del docente", 0)]
@@ -1025,7 +1025,135 @@ class FinestraStatistiche(tk.Toplevel):
     def _media(voti):
         if not voti:
             return "-"
-        return f"{sum(voti) / len(voti):.2f}".replace(".", ",")
+        return trascodifica._formatta_voto(sum(voti) / len(voti))
+
+
+def _dimensione_leggibile(byte):
+    """Dimensione file breve e leggibile (es. 812 byte, 12 KB, 1,4 MB)."""
+    if byte >= 1_000_000:
+        return f"{byte / 1_000_000:.1f} MB".replace(".", ",")
+    if byte >= 1_000:
+        return f"{byte / 1_000:.0f} KB"
+    return f"{byte} byte"
+
+
+class FinestraBackup(tk.Toplevel):
+    """Elenco dei backup della tabella con anteprima e ripristino in un clic."""
+
+    def __init__(self, genitore, uscita, al_ripristino=None):
+        super().__init__(genitore)
+        self.title("Backup della tabella")
+        self.minsize(780, 520)
+        self.configure(bg=COLORI["sfondo"])
+        self.transient(genitore)
+        self.uscita = Path(uscita)
+        self.al_ripristino = al_ripristino
+        self._backup = []
+        _testata_finestra(
+            self, "Backup della tabella",
+            "Copie salvate in backup/ prima di ogni ricalcolo o ripristino",
+            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+
+        esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
+        esterno.pack(fill="both", expand=True)
+        self.tree = ttk.Treeview(
+            esterno, columns=("file", "data", "dimensione"),
+            show="headings", height=7, selectmode="browse")
+        for colonna, titolo, larghezza in (
+                ("file", "File di backup", 380), ("data", "Data e ora", 160),
+                ("dimensione", "Dimensione", 100)):
+            self.tree.heading(colonna, text=titolo)
+            self.tree.column(colonna, width=larghezza, anchor="w")
+        self.tree.pack(fill="both", expand=True)
+        self.tree.bind("<<TreeviewSelect>>", lambda _evento: self._mostra_anteprima())
+        self.tree.bind("<Double-1>", lambda _evento: self._ripristina())
+
+        anteprima = ttk.Frame(esterno, style="Card.TFrame")
+        anteprima.pack(fill="both", expand=True, pady=(10, 10))
+        self.testo = tk.Text(
+            anteprima, height=10, wrap="word", font=FONT_PICCOLO, relief="flat",
+            bg="#FFFFFF", fg=COLORI["testo"], padx=12, pady=10, state="disabled",
+            selectbackground=COLORI["selezione"], selectforeground=COLORI["testo"],
+            highlightthickness=1, highlightbackground=COLORI["bordo"])
+        scorri = ttk.Scrollbar(anteprima, command=self.testo.yview)
+        self.testo.configure(yscrollcommand=scorri.set)
+        self.testo.pack(side="left", fill="both", expand=True)
+        scorri.pack(side="right", fill="y")
+
+        barra = ttk.Frame(esterno)
+        barra.pack(fill="x")
+        ttk.Button(barra, text="Ripristina selezionato", style="Primario.TButton",
+                   command=self._ripristina).pack(side="left")
+        ttk.Button(barra, text="Aggiorna elenco", style="Secondario.TButton",
+                   command=self._carica).pack(side="left", padx=(8, 0))
+        ttk.Button(barra, text="Chiudi", style="Secondario.TButton",
+                   command=self.destroy).pack(side="right")
+        self.lbl_conteggio = tk.Label(barra, text="", bg=COLORI["sfondo"],
+                                      fg=COLORI["testo_tenue"], font=FONT_PICCOLO)
+        self.lbl_conteggio.pack(side="right", padx=(0, 12))
+        self._carica()
+
+    def _carica(self):
+        """Rilegge backup/ e riempie l'elenco (dal piu' recente)."""
+        for elemento in self.tree.get_children():
+            self.tree.delete(elemento)
+        self._backup = []
+        for percorso in trascodifica.elenco_backup_tabella(self.uscita):
+            try:
+                stato = percorso.stat()
+            except OSError:
+                continue
+            self._backup.append(percorso)
+            self.tree.insert(
+                "", "end",
+                values=(percorso.name,
+                        time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(stato.st_mtime)),
+                        _dimensione_leggibile(stato.st_size)))
+        figli = self.tree.get_children()
+        if figli:
+            self.tree.selection_set(figli[0])
+            self.tree.focus(figli[0])
+        self.lbl_conteggio.configure(text=f"Backup disponibili: {len(self._backup)}")
+
+    def _percorso_scelto(self):
+        selezione = self.tree.selection()
+        if not selezione:
+            return None
+        indice = self.tree.index(selezione[0])
+        return self._backup[indice] if 0 <= indice < len(self._backup) else None
+
+    def _mostra_anteprima(self):
+        percorso = self._percorso_scelto()
+        self.testo.configure(state="normal")
+        self.testo.delete("1.0", "end")
+        if percorso is not None:
+            try:
+                contenuto = trascodifica.testo_anteprima_tabella(percorso, massimo_righe=20)
+            except (OSError, RuntimeError, ValueError) as errore:
+                contenuto = f"(backup non leggibile: {errore})"
+            self.testo.insert("1.0", contenuto)
+        self.testo.configure(state="disabled")
+
+    def _ripristina(self):
+        """Ripristina il backup scelto (la tabella attuale viene prima salvata)."""
+        percorso = self._percorso_scelto()
+        if percorso is None:
+            messagebox.showinfo("Backup", "Scegli un backup dall'elenco.", parent=self)
+            return
+        if not messagebox.askyesno(
+                "Ripristina tabella da backup",
+                f"Ripristinare la tabella da:\n{percorso.name}?\n\n"
+                "La tabella attuale verra' prima salvata in backup/.",
+                parent=self):
+            return
+        try:
+            esito = trascodifica.ripristina_backup_tabella(self.uscita, percorso)
+        except (OSError, RuntimeError, ValueError) as errore:
+            messagebox.showerror("Ripristino non riuscito", str(errore), parent=self)
+            return
+        if self.al_ripristino:
+            self.al_ripristino(esito)
+        self.destroy()
 
 
 class _Tooltip:
@@ -1328,11 +1456,13 @@ class App(tk.Tk):
                                  highlightbackground=COLORI["testata_bordo"])
         self.chip_ocr.grid(row=0, column=2, padx=(0, 6), pady=15)
         self.chip_ocr.bind("<Button-1>", self._mostra_guida_strumenti)
+        _Tooltip(self.chip_ocr, "Clicca: stato e installazione di OCR e PDF")
         self.chip_pdf = tk.Label(testata, text="", font=FONT_CHIP, padx=12, pady=6,
                                  fg="#FFFFFF", cursor="hand2", bd=0, highlightthickness=1,
                                  highlightbackground=COLORI["testata_bordo"])
         self.chip_pdf.grid(row=0, column=3, padx=(0, 8), pady=15)
         self.chip_pdf.bind("<Button-1>", self._mostra_guida_strumenti)
+        _Tooltip(self.chip_pdf, "Clicca: stato e installazione di OCR e PDF")
         tk.Button(testata, text="?", command=self._mostra_aiuto, font=FONT_PULSANTE,
                   bg=COLORI["testata_pillola"], fg="#FFFFFF",
                   activebackground=COLORI["primario"],
@@ -1411,6 +1541,10 @@ class App(tk.Tk):
         for nome, etichetta in self._lbl_stepper.items():
             etichetta.configure(
                 bg=COLORI["primario"] if nome == chiave else COLORI["stepper"])
+        for nome, cornice_card in self._card_frames.items():
+            with contextlib.suppress(tk.TclError):
+                cornice_card.configure(
+                    highlightbackground=COLORI["primario"] if nome == chiave else COLORI["bordo"])
         self.update_idletasks()
         regione = self.tela.bbox("all")
         if not regione:
@@ -2069,6 +2203,7 @@ class App(tk.Tk):
         self.tree.configure(yscrollcommand=scorri.set)
         scorri.grid(row=0, column=1, sticky="ns")
         self.tree.bind("<Double-1>", self._apri_da_tabella)
+        self.tree.bind("<Return>", self._apri_da_tabella)
         self.tree.bind("<<TreeviewSelect>>", lambda _evento: self._selezione_cambiata())
         self.tree.bind("<Button-3>", self._menu_riga_tabella)
         self.lbl_vuoto = ttk.Label(corpo, text="", style="Tenue.TLabel")
@@ -2343,30 +2478,15 @@ class App(tk.Tk):
         self._apri(xlsx if xlsx.exists() else self._tabella())
 
     def _ripristina_backup_tabella(self):
-        """Ripristina la tabella da un backup in backup/, salvando prima quella attuale."""
+        """Apre l'elenco dei backup della tabella con anteprima e ripristino."""
         uscita = self._uscita()
-        backups = trascodifica.elenco_backup_tabella(uscita)
-        if not backups:
+        if not trascodifica.elenco_backup_tabella(uscita):
             messagebox.showinfo("Backup tabella", "Nessun backup della tabella in backup/.")
             return
-        scelto = filedialog.askopenfilename(
-            title="Scegli il backup della tabella da ripristinare",
-            initialdir=str(uscita / CARTELLA_BACKUP),
-            initialfile=backups[0].name,
-            filetypes=[("Backup tabella (CSV)", "*.csv")])
-        if not scelto:
-            return
-        percorso = Path(scelto)
-        if not messagebox.askyesno(
-                "Ripristina tabella da backup",
-                f"Ripristinare la tabella da:\n{percorso.name}?\n\n"
-                "La tabella attuale verra' prima salvata in backup/."):
-            return
-        try:
-            esito = trascodifica.ripristina_backup_tabella(uscita, percorso)
-        except (OSError, RuntimeError, ValueError) as errore:
-            messagebox.showerror("Ripristino non riuscito", str(errore))
-            return
+        finestra = FinestraBackup(self, uscita, al_ripristino=self._dopo_ripristino_backup)
+        finestra.focus_set()
+
+    def _dopo_ripristino_backup(self, esito):
         self._aggiorna_tabella()
         self._aggiorna_stepper()
         self.lbl_esito.configure(

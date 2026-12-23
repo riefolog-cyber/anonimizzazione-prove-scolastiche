@@ -639,9 +639,17 @@ class TestGui(unittest.TestCase):
         app = self._nuova_app()
         try:
             app.var_uscita.set(str(uscita))
-            with mock.patch.object(self.gui.filedialog, "askopenfilename",
-                                   return_value=str(backup)):
-                app._ripristina_backup_tabella()
+            finestra = self.gui.FinestraBackup(app, uscita, al_ripristino=app._dopo_ripristino_backup)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                self.assertEqual(len(finestra.tree.get_children()), 1)
+                self.assertIn("Backup disponibili: 1", finestra.lbl_conteggio.cget("text"))
+                self.assertIn("Tabella: 1 righe", finestra.testo.get("1.0", "end-1c"))
+                finestra._ripristina()
+            finally:
+                if finestra.winfo_exists():
+                    finestra.destroy()
             self.assertEqual(comuni.leggi_righe_csv(tabella)[0]["voto_docente"], "6")
             self.assertIn("Tabella ripristinata da backup:", app.lbl_esito.cget("text"))
             self.assertIn("Tabella ripristinata dal backup",

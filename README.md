@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.8** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.9** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -27,7 +27,7 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   ("3 di 25 prove") e righe alternate; **clic sugli indicatori Pronte / Da controllare /
   Escluse** filtra l'elenco per stato (secondo clic: filtro tolto); **clic sulle intestazioni
   ordina** (Codice, Studente, File, Stato; secondo clic: ordine inverso, freccia ▲▼); **doppio
-  clic** apre il testo anonimizzato in un editor integrato (Ctrl+S per salvare, Ctrl+F per
+  clic** (o **Invio**) apre il testo anonimizzato in un editor integrato (Ctrl+S per salvare, Ctrl+F per
   cercare con evidenziazione e contatore, **Ctrl+Z** annulla e **Ctrl+Y** ripete, **trova e
   sostituisci** con "Sostituisci"/"Sostituisci tutti" annullabili, **Ctrl+più/meno o Ctrl+rotella**
   per lo zoom del testo, riga corrente evidenziata, conteggio
@@ -71,9 +71,11 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   data e ora e i valori già inseriti dal docente (`voto_docente`, `decisione_docente`,
   `note_docente`) vengono **conservati** per codice, insieme a un eventuale `feedback_finale`
   modificato a mano (se diverso da `feedback_proposto`). Dal menu **File → Ripristina tabella
-  da backup…** puoi tornare a una copia precedente (CSV e `.xlsx` abbinato): il programma
-  controlla che il file scelto sia davvero nella cartella `backup/` del lotto, salva prima la
-  tabella attuale e rimuove l'eventuale `.xlsx` disallineato se il backup non lo contiene.
+  da backup…** si apre l'elenco dei backup con data, dimensione e anteprima della tabella:
+  il ripristino (doppio clic o pulsante) controlla che il file sia davvero nella cartella
+  `backup/` del lotto, salva prima la tabella attuale e ripristina CSV e `.xlsx` abbinato
+  (se il backup non contiene l'Excel, quello attuale viene rimosso per evitare
+  disallineamenti).
   La tabella riporta,
   oltre alle segnalazioni, `voto_proposto_ia` e `motivazione_voto` dell'IA e le tre colonne
   vuote del docente: `voto_docente`, `decisione_docente`, `note_docente`. Il pulsante

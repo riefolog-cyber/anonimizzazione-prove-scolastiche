@@ -2,6 +2,24 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.9
+
+- **Grafica, terzo passaggio**: marchio più grande e spaziature riviste nella testata di
+  editor, anteprime e Diff; interlinea più leggibile nel testo; fumetti di aiuto sui chip
+  OCR/PDF; nello stepper la sezione raggiunta resta evidenziata e anche la card
+  corrispondente mostra il bordo in colore.
+- **Nuova funzione: finestra Backup della tabella** (menu File → Ripristina tabella da
+  backup…): elenco dei backup con data, dimensione, anteprima della tabella e ripristino con
+  doppio clic o pulsante. Sostituisce il selettore di file (non si può scegliere per errore un
+  file estraneo) e salva prima la tabella attuale.
+- **Accessibilità**: con Invio nell'elenco delle prove si apre la prova selezionata (oltre al
+  doppio clic).
+- **Pulizia**: la finestra Statistiche usa il formattatore di voti condiviso
+  (`trascodifica._formatta_voto`) invece di duplicarlo; l'elenco dei backup è indicizzato sui
+  soli file leggibili.
+- **Test**: 140 test verdi (112 di logica + 28 GUI); `ruff check .` pulito anche con regole
+  estese.
+
 ## 0.41.8
 
 - **Grafica, secondo passaggio**: chip OCR/PDF ridisegnati come pillole scure con punto colorato
