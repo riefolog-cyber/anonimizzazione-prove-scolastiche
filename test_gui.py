@@ -56,8 +56,8 @@ class TestGui(unittest.TestCase):
         gui_lotto.DEMO = cls.tmp / "demo"
         gui_lotto.FILE_IMPOSTAZIONI = "impostazioni_gui_test.json"
         for nome in ("showwarning", "showerror", "showinfo"):
-            setattr(messagebox, nome, lambda *a, **k: None)
-        messagebox.askyesno = lambda *a, **k: True
+            setattr(messagebox, nome, lambda *_a, **_k: None)
+        messagebox.askyesno = lambda *_a, **_k: True
 
     @classmethod
     def tearDownClass(cls):
@@ -73,7 +73,11 @@ class TestGui(unittest.TestCase):
             self.skipTest(f"interfaccia non disponibile: {errore}")
         app.withdraw()
         app.update()
-        app._in_background = lambda azione, dopo, _m=None, progresso=False: dopo(azione())
+        def in_background(azione, dopo, _m=None, progresso=False):
+            del progresso  # firma compatibile con App._in_background (chiamata per keyword)
+            dopo(azione())
+
+        app._in_background = in_background
         return app
 
     def test_flusso_completo(self):
@@ -117,7 +121,7 @@ class TestGui(unittest.TestCase):
             app._selezione_cambiata()
             self.assertEqual(str(app.btn_studente.cget("state")), "normal")
             salva_ask = self.gui.simpledialog.askstring
-            self.gui.simpledialog.askstring = lambda *a, **k: "Nome Corretto"
+            self.gui.simpledialog.askstring = lambda *_a, **_k: "Nome Corretto"
             try:
                 app._correggi_studente()
             finally:
@@ -274,7 +278,7 @@ class TestGui(unittest.TestCase):
             editor.testo.insert("end", "aggiunta locale\n")
             originale_ask = messagebox.askyesno
             domande = []
-            messagebox.askyesno = lambda *a, **k: (domande.append(a), False)[1]
+            messagebox.askyesno = lambda *_a, **_k: (domande.append(_a), False)[1]
             try:
                 editor.salva()
             finally:
@@ -283,7 +287,7 @@ class TestGui(unittest.TestCase):
             self.assertEqual(percorso.read_text(encoding="utf-8"),
                              "modificato da altro programma\n")
             self.assertIn("cambiato su disco", editor.etichetta_stato.cget("text"))
-            messagebox.askyesno = lambda *a, **k: True
+            messagebox.askyesno = lambda *_a, **_k: True
             try:
                 editor.salva()
             finally:
@@ -391,7 +395,7 @@ class TestGui(unittest.TestCase):
         (self.gui.BASE / self.gui.FILE_IMPOSTAZIONI).write_text(json.dumps(dati), encoding="utf-8")
         avvisi = []
         originale = messagebox.showwarning
-        messagebox.showwarning = lambda *argomenti, **opzioni: avvisi.append(
+        messagebox.showwarning = lambda *argomenti, **_opzioni: avvisi.append(
             " ".join(str(argomento) for argomento in argomenti))
         try:
             app = self._nuova_app()
@@ -415,7 +419,7 @@ class TestGui(unittest.TestCase):
         app = self._nuova_app()
         avvisi = []
         originale = messagebox.showwarning
-        messagebox.showwarning = lambda *a, **k: avvisi.append(a)
+        messagebox.showwarning = lambda *_a, **_k: avvisi.append(_a)
         try:
             app.var_prove.set(str(self.tmp / "prove"))
             app.var_uscita.set(str(self.tmp / "uscita"))
@@ -450,7 +454,7 @@ class TestGui(unittest.TestCase):
             self.assertEqual(app._nomi_nel_bundle(), ["Mario Rossi"])
             domande = []
             originale = messagebox.askyesno
-            messagebox.askyesno = lambda *argomenti, **opzioni: (domande.append(argomenti), False)[1]
+            messagebox.askyesno = lambda *argomenti, **_opzioni: (domande.append(argomenti), False)[1]
             try:
                 self.assertFalse(app._conferma_nomi_nel_bundle("Aprire comunque?"))
             finally:
@@ -574,7 +578,7 @@ class TestGui(unittest.TestCase):
                 "Contatta mario.rossi@esempio.it\n", encoding="utf-8")
             domande = []
             originale = messagebox.askyesno
-            messagebox.askyesno = lambda *argomenti, **opzioni: (
+            messagebox.askyesno = lambda *argomenti, **_opzioni: (
                 domande.append(argomenti), False)[1]
             try:
                 self.assertFalse(app._conferma_nomi_nel_bundle("Copiare?"))
@@ -639,6 +643,59 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_zoom_editor(self):
+        app = self._nuova_app()
+        try:
+            percorso = self.tmp / "zoom.txt"
+            percorso.write_text("Testo da ingrandire.\n", encoding="utf-8")
+            editor = self.gui.EditorTesto(app, percorso, titolo="Zoom")
+            editor.withdraw()
+            editor.update()
+            iniziale = editor.testo.cget("font")
+            editor._cambia_zoom(+3)
+            ingrandito = editor.testo.cget("font")
+            self.assertNotEqual(ingrandito, iniziale)
+            editor._cambia_zoom(-1)
+            self.assertNotEqual(editor.testo.cget("font"), ingrandito)
+            editor._cambia_zoom(0, assoluto=True)
+            self.assertEqual(editor.testo.cget("font"), iniziale)
+            editor.destroy()
+        finally:
+            app.destroy()
+
+    def test_finestra_statistiche(self):
+        app = self._nuova_app()
+        try:
+            uscita = self.tmp / "uscita-statistiche"
+            app.var_prove.set(str(self.tmp / "prove"))
+            app.var_classe.set(str(self.tmp / "classe.txt"))
+            app.var_uscita.set(str(uscita))
+            app.var_consegna.set("")
+            app.var_griglia.set("")
+            app.var_istruzioni.set("")
+            app.var_elenco.set("")
+            app._passo1()
+            finestra = self.gui.FinestraStatistiche(app, uscita)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                self.assertIn("Prove in mappa: 2", finestra.lbl_riepilogo.cget("text"))
+                self.assertTrue(finestra.canvas_stati.find_all())
+                self.assertTrue(finestra.canvas_voti.find_all())
+                comuni.scrivi_righe_csv(
+                    uscita / lotto.FILE_VALUTAZIONI,
+                    ["codice", "studente", "voto_docente", "voto_proposto_ia"],
+                    [{"codice": "ABCDE", "studente": "Mario Rossi",
+                      "voto_docente": "7", "voto_proposto_ia": "6,5"}])
+                finestra._aggiorna()
+                testo = finestra.lbl_riepilogo.cget("text")
+                self.assertIn("Voti del docente: 1 validi", testo)
+                self.assertIn("0 confermate, 1 modificate", testo)
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+
     def test_cartella_dentro_e_cartella_uscita(self):
         app = self._nuova_app()
         try:
@@ -661,7 +718,7 @@ class TestGui(unittest.TestCase):
         (solo_altri / "sottocartella").mkdir()
         avvisi = []
         originale = messagebox.showwarning
-        messagebox.showwarning = lambda *argomenti, **opzioni: avvisi.append(
+        messagebox.showwarning = lambda *argomenti, **_opzioni: avvisi.append(
             " ".join(str(argomento) for argomento in argomenti))
         app = self._nuova_app()
         try:
@@ -682,7 +739,7 @@ class TestGui(unittest.TestCase):
         app = self._nuova_app()
         note = []
         originale_info = messagebox.showinfo
-        messagebox.showinfo = lambda *argomenti, **opzioni: note.append(
+        messagebox.showinfo = lambda *argomenti, **_opzioni: note.append(
             " ".join(str(argomento) for argomento in argomenti))
         try:
             eseguibile = self.tmp / "pericoloso.exe"

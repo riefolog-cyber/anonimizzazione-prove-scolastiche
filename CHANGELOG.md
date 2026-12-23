@@ -2,6 +2,25 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.7
+
+- **Grafica rinnovata**: nuovo tema **"petrolio e ottone"** (fondo carta calda, superfici
+  bianche, testata petrolio profondo con marchio ottone, gradiente ottone → terracotta →
+  petrolio). Aggiornati intestazione, stepper (con hover dedicato), card, pulsanti e padding,
+  campi, elenco prove, scrollbar (con stato attivo), menu, barra di stato, editor, anteprime,
+  finestra Diff e rapporto HTML esportato.
+- **Nuova funzione: Statistiche del lotto** (menu File): finestra con riepilogo numerico
+  (prove, file per l'IA, tabella, medie dei voti e delle proposte IA, conferme/modifiche) e
+  grafici a barre disegnati su Canvas (solo libreria standard) per stato delle prove,
+  studenti da abbinare e distribuzione dei voti del docente, con pulsante **Aggiorna**.
+- **Nuova funzione: zoom del testo** in editor e anteprime (Ctrl+più/Ctrl+meno, Ctrl+rotella,
+  Ctrl+0 per ripristinare).
+- **Pulizia**: eliminati tutti i rilievi delle regole ruff estese (argomenti inutilizzati
+  nei lambda di test); la scansione di funzioni, metodi e costanti non ha trovato codice
+  morto.
+- **Test**: 140 test verdi (112 di logica + 28 GUI); `ruff check .` pulito anche con regole
+  estese. Nuovi test per lo zoom dell'editor e la finestra delle statistiche.
+
 ## 0.41.6
 
 - **Compatibilità PDF senza Poppler**: nuovo lettore PDF interno (solo libreria standard:

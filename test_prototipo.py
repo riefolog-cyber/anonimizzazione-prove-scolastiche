@@ -479,9 +479,9 @@ class TestLotto(unittest.TestCase):
         html = lotto.esporta_rapporto_html(self.uscita)
         self.assertTrue(html.is_file())
         contenuto_html = html.read_text(encoding="utf-8")
-        self.assertIn("#F7F3EE", contenuto_html)
-        self.assertIn("#241322", contenuto_html)
-        self.assertIn("#D99A2B", contenuto_html)
+        self.assertIn("#F2F0E9", contenuto_html)
+        self.assertIn("#0D262B", contenuto_html)
+        self.assertIn("#C08A2E", contenuto_html)
         self.assertNotIn("#0F172A", contenuto_html)
         self.assertNotIn("#10B981", contenuto_html)
         eliminati = lotto.azzera_lotto(self.uscita)
@@ -1505,8 +1505,8 @@ class TestEstrazione(unittest.TestCase):
             percorso = Path(tmp) / "pagina.png"
             percorso.write_bytes(b"x")
             modulo._ha = lambda nome: nome == "tesseract"
-            modulo._esegui = lambda *a, **k: Esito()
-            modulo._prepara_immagine = lambda sorgente, destinazione: None
+            modulo._esegui = lambda *_a, **_k: Esito()
+            modulo._prepara_immagine = lambda _sorgente, _destinazione: None
             try:
                 testo, confidenza = modulo._ocr_immagine(percorso, "ita")
             finally:

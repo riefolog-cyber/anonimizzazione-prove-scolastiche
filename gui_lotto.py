@@ -46,29 +46,29 @@ FILE_IMPOSTAZIONI = "impostazioni_gui.json"
 CARTELLA_REVISIONE = lotto.CARTELLA_REVISIONE
 
 COLORI = {
-    # Tema 0.41.2 "carta e bordeaux": fondo avorio, superfici bianche, testata
-    # prugna scura con accento oro e gradiente oro -> rosa -> prugna.
-    "sfondo": "#F7F3EE",
+    # Tema 0.41.7 "petrolio e ottone": fondo carta calda, superfici bianche, testata
+    # petrolio profondo con accento ottone e gradiente ottone -> terracotta -> petrolio.
+    "sfondo": "#F2F0E9",
     "superficie": "#FFFFFF",
-    "superficie_alt": "#FBF8F4",
-    "superficie_testa": "#F3EAE2",
-    "bordo": "#E6DAD0",
-    "bordo_forte": "#D3C2B5",
-    "ombra": "#E0D3C8",
-    "testo": "#221A24",
-    "testo_tenue": "#6A5A65",
-    "primario": "#8E2F55",
-    "primario_scuro": "#241322",
-    "primario_hover": "#782545",
-    "primario_soft": "#F7E9F0",
-    "accento": "#D99A2B",
-    "accento_chiaro": "#F4D28C",
-    "accento_scuro": "#7A4E0C",
-    "accento_soft": "#FCF1DD",
-    "testata_testo": "#D2BCCA",
-    "testata_pillola": "#3A1D35",
-    "testata_bordo": "#6B3D5E",
-    "testata_accento": "#FBE3A8",
+    "superficie_alt": "#F8F6EF",
+    "superficie_testa": "#EDF2EF",
+    "bordo": "#DCE1DA",
+    "bordo_forte": "#C4CBC2",
+    "ombra": "#E4E1D4",
+    "testo": "#1B2422",
+    "testo_tenue": "#5E675F",
+    "primario": "#1F5A63",
+    "primario_scuro": "#0D262B",
+    "primario_hover": "#174A52",
+    "primario_soft": "#E2EFF0",
+    "accento": "#C08A2E",
+    "accento_chiaro": "#E8CF9C",
+    "accento_scuro": "#6B4A0F",
+    "accento_soft": "#FAF1DD",
+    "testata_testo": "#B7CACB",
+    "testata_pillola": "#173A41",
+    "testata_bordo": "#3C6168",
+    "testata_accento": "#F0D89B",
     "ok": "#0E7C5B",
     "ok_bordo": "#A8DFCC",
     "ok_sfondo": "#E3F4ED",
@@ -79,27 +79,28 @@ COLORI = {
     "errore_bordo": "#F0BCC5",
     "errore_hover": "#FBE0E5",
     "errore_sfondo": "#FCEBEF",
-    "esclusa_sfondo": "#EFE9EC",
-    "selezione": "#F1DAE4",
-    "stepper": "#331A2E",
-    "stepper_testo": "#DECAD6",
-    "stepper_sep": "#7B5672",
-    "stepper_fatto": "#84E0BC",
-    "gradiente": ("#D99A2B", "#C2566F", "#6C3D8F"),
-    "evidenzia": "#FBE0AE",
-    "disabilitato_sfondo": "#F6F1F3",
-    "disabilitato_bordo": "#EBE1E7",
-    "disabilitato_testo": "#A899A3",
-    "primario_disabilitato": "#D9BDC9",
-    "primario_disabilitato_testo": "#FBF3F6",
-    "progressione_fondo": "#4A2542",
+    "esclusa_sfondo": "#ECEAE4",
+    "selezione": "#D8E9EA",
+    "stepper": "#0A1F23",
+    "stepper_testo": "#A2BFBF",
+    "stepper_sep": "#4A7276",
+    "stepper_fatto": "#8CE0BE",
+    "stepper_hover": "#123238",
+    "gradiente": ("#C08A2E", "#A85A44", "#1F5A63"),
+    "evidenzia": "#F6DFA8",
+    "disabilitato_sfondo": "#F1EFE9",
+    "disabilitato_bordo": "#E5E0D7",
+    "disabilitato_testo": "#A39F93",
+    "primario_disabilitato": "#B9CFD1",
+    "primario_disabilitato_testo": "#F3F8F8",
+    "progressione_fondo": "#124A52",
     "diff_rimosso_sfondo": "#FFF1F2",
     "diff_rimosso_testo": "#9F1239",
     "diff_aggiunto_sfondo": "#ECFDF5",
     "diff_aggiunto_testo": "#065F46",
-    "barra_testo": "#F6EDF2",
-    "barra_testo_tenue": "#D5C2CE",
-    "barra_ok": "#7CE0B9",
+    "barra_testo": "#E9F1F1",
+    "barra_testo_tenue": "#AFC4C4",
+    "barra_ok": "#8CE0BE",
 }
 
 ESTENSIONI_APRIBILI = {".md", ".txt", ".csv", ".xlsx", ".html", ".pdf"}
@@ -107,10 +108,10 @@ ESTENSIONI_APRIBILI = {".md", ".txt", ".csv", ".xlsx", ".html", ".pdf"}
 FONT_BASE = ("Segoe UI", 10)
 FONT_PICCOLO = ("Segoe UI", 9)
 FONT_PICCOLO_BOLD = ("Segoe UI Semibold", 9)
-FONT_SEZIONE = ("Segoe UI Semibold", 13)
+FONT_SEZIONE = ("Segoe UI Semibold", 14)
 FONT_PULSANTE = ("Segoe UI Semibold", 10)
 FONT_TESTO = ("Consolas", 10)
-FONT_TITOLO = ("Segoe UI Semibold", 23)
+FONT_TITOLO = ("Segoe UI Semibold", 24)
 FONT_STEPPER = ("Segoe UI Semibold", 9)
 FONT_BADGE = ("Segoe UI Semibold", 12)
 FONT_CHIP = ("Segoe UI Semibold", 9)
@@ -300,6 +301,12 @@ class _FinestraTesto(tk.Toplevel):
         self.testo.insert("1.0", contenuto)
         self.testo.edit_modified(False)
         self.testo.edit_reset()
+        self._dimensione_font = FONT_TESTO[1]
+        self.bind("<Control-plus>", lambda _evento: self._cambia_zoom(1))
+        self.bind("<Control-equal>", lambda _evento: self._cambia_zoom(1))
+        self.bind("<Control-minus>", lambda _evento: self._cambia_zoom(-1))
+        self.bind("<Control-0>", lambda _evento: self._cambia_zoom(0, assoluto=True))
+        self.testo.bind("<Control-MouseWheel>", self._zoom_rotella)
         self._ultimo_conteggio = 0.0
         self._timer_conteggio = None
         self.bind("<Destroy>", self._annulla_timer_conteggio, add="+")
@@ -317,6 +324,17 @@ class _FinestraTesto(tk.Toplevel):
         y = genitore.winfo_rooty() + max(0, (genitore.winfo_height() - altezza) // 2)
         self.geometry(f"{larghezza}x{altezza}+{max(0, x)}+{max(0, y)}")
         self.testo.focus_set()
+
+    def _cambia_zoom(self, passo, assoluto=False):
+        """Zoom del testo: Ctrl+piu'/Ctrl+meno, Ctrl+rotella; Ctrl+0 ripristina."""
+        dimensione = FONT_TESTO[1] if assoluto else self._dimensione_font + passo
+        self._dimensione_font = max(7, min(28, dimensione))
+        self.testo.configure(font=(FONT_TESTO[0], self._dimensione_font))
+
+    def _zoom_rotella(self, evento):
+        if getattr(evento, "delta", 0):
+            self._cambia_zoom(1 if evento.delta > 0 else -1)
+        return "break"
 
     def _aggiorna_conteggio(self):
         testo = self.testo.get("1.0", "end-1c")
@@ -775,6 +793,148 @@ class FinestraDiff(tk.Toplevel):
         widget.configure(state="disabled")
 
 
+class FinestraStatistiche(tk.Toplevel):
+    """Riepilogo visivo del lotto: stati delle prove, voti del docente e proposte IA.
+
+    Tutti i dati vengono dal disco locale (mappa, revisione/ e tabella); nessun grafico
+    esterno: le barre sono disegnate su Canvas con la sola libreria standard.
+    """
+
+    LARGHEZZA_BARRA = 300
+    LARGHEZZA_ETICHETTA = 150
+    PASSO_RIGA = 26
+
+    def __init__(self, genitore, uscita):
+        super().__init__(genitore)
+        self.title("Statistiche del lotto")
+        self.minsize(600, 460)
+        self.configure(bg=COLORI["sfondo"])
+        self.transient(genitore)
+        self.uscita = Path(uscita)
+        _testata_finestra(
+            self, "Statistiche del lotto",
+            "Riepilogo locale di prove, testi in revisione e tabella voti",
+            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+
+        esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
+        esterno.pack(fill="both", expand=True)
+        self.lbl_riepilogo = tk.Label(
+            esterno, text="", bg=COLORI["sfondo"], fg=COLORI["testo"], justify="left",
+            anchor="w", font=FONT_BASE)
+        self.lbl_riepilogo.pack(fill="x", pady=(0, 12))
+
+        self.canvas_stati = self._nuovo_canvas(esterno, "Stato delle prove")
+        self.canvas_voti = self._nuovo_canvas(
+            esterno, "Voti del docente (proposte IA a confronto)")
+
+        barra = ttk.Frame(esterno)
+        barra.pack(fill="x", pady=(6, 0))
+        ttk.Button(barra, text="Aggiorna", style="Secondario.TButton",
+                   command=self._aggiorna).pack(side="left")
+        ttk.Button(barra, text="Chiudi", style="Primario.TButton",
+                   command=self.destroy).pack(side="right")
+        self._aggiorna()
+
+    def _nuovo_canvas(self, genitore, titolo):
+        etichetta = tk.Label(genitore, text=titolo, bg=COLORI["sfondo"],
+                             fg=COLORI["primario_scuro"], font=FONT_PICCOLO_BOLD, anchor="w")
+        etichetta.pack(fill="x", pady=(4, 4))
+        canvas = tk.Canvas(genitore, bg=COLORI["superficie"],
+                           highlightthickness=1, highlightbackground=COLORI["bordo"],
+                           height=40)
+        canvas.pack(fill="x", pady=(0, 12))
+        return canvas
+
+    def _disegna_barre(self, canvas, dati, colore):
+        """Barre orizzontali con etichetta e valore, disegnate su Canvas."""
+        canvas.delete("all")
+        canvas.configure(height=14 + self.PASSO_RIGA * max(1, len(dati)))
+        massimo = max((valore for _etichetta, valore in dati), default=0) or 1
+        for indice, (etichetta, valore) in enumerate(dati):
+            y = 8 + indice * self.PASSO_RIGA
+            canvas.create_text(8, y + 7, text=etichetta, anchor="w",
+                               font=FONT_PICCOLO, fill=COLORI["testo"])
+            canvas.create_rectangle(
+                self.LARGHEZZA_ETICHETTA, y,
+                self.LARGHEZZA_ETICHETTA + self.LARGHEZZA_BARRA, y + 14,
+                fill=COLORI["superficie_alt"], outline=COLORI["bordo"])
+            if valore:
+                lunghezza = max(2, int(valore / massimo * self.LARGHEZZA_BARRA))
+                canvas.create_rectangle(
+                    self.LARGHEZZA_ETICHETTA, y,
+                    self.LARGHEZZA_ETICHETTA + lunghezza, y + 14,
+                    fill=colore, outline=colore)
+            canvas.create_text(
+                self.LARGHEZZA_ETICHETTA + self.LARGHEZZA_BARRA + 10, y + 7,
+                text=str(valore), anchor="w", font=FONT_PICCOLO_BOLD,
+                fill=COLORI["testo_tenue"])
+
+    @staticmethod
+    def _gruppi_voti(voti):
+        gruppi = {}
+        for voto in voti:
+            gruppi[round(voto, 2)] = gruppi.get(round(voto, 2), 0) + 1
+        return gruppi
+
+    def _aggiorna(self):
+        """Rilegge mappa, revisione e tabella e ridisegna riepilogo e grafici."""
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        codici = [riga["codice"] for riga in mappa.values()]
+        stati = lotto.stati_prove(self.uscita / CARTELLA_REVISIONE, codici)
+        pronta = sum(1 for stato in stati.values() if stato == "pronta")
+        esclusa = sum(1 for stato in stati.values() if stato == "esclusa")
+        mancante = len(codici) - pronta - esclusa
+        da_abbinare = sum(1 for riga in mappa.values()
+                          if (riga.get("studente") or "").strip().upper() == "DA_ABBINARE")
+
+        tabella = self.uscita / lotto.FILE_VALUTAZIONI
+        riepilogo = None
+        if tabella.is_file():
+            try:
+                riepilogo = trascodifica.riepilogo_tabella(leggi_righe_csv(tabella))
+            except (OSError, RuntimeError, csv.Error):
+                riepilogo = None
+
+        righe = [f"Prove in mappa: {len(mappa)}",
+                 f"File per l'IA: {'presente' if self._bundle().exists() else 'assente'}",
+                 f"Tabella voti: {'presente' if tabella.is_file() else 'assente'}"]
+        if riepilogo:
+            righe.append(
+                f"Voti del docente: {len(riepilogo['voti_docente'])} validi "
+                f"(media {self._media(riepilogo['voti_docente'])}), "
+                f"{riepilogo['voti_docente_non_validi']} non numerici")
+            righe.append(
+                f"Proposte IA: {len(riepilogo['voti_ia'])} "
+                f"(media {self._media(riepilogo['voti_ia'])}); "
+                f"{riepilogo['confermati']} confermate, {riepilogo['modificati']} modificate")
+        self.lbl_riepilogo.configure(text="\n".join(righe))
+
+        self._disegna_barre(self.canvas_stati, [
+            ("Pronta per la revisione", pronta),
+            ("Da abbinare", da_abbinare),
+            ("Esclusa dal lotto", esclusa),
+            ("Manca il testo", mancante),
+        ], COLORI["ok"])
+
+        voti = riepilogo["voti_docente"] if riepilogo else []
+        gruppi = self._gruppi_voti(voti)
+        if gruppi:
+            dati = [(f"voto {voto:g}".replace(".", ","), numero)
+                    for voto, numero in sorted(gruppi.items())]
+        else:
+            dati = [("Nessun voto del docente", 0)]
+        self._disegna_barre(self.canvas_voti, dati, COLORI["primario"])
+
+    def _bundle(self):
+        return self.uscita / lotto.FILE_BUNDLE
+
+    @staticmethod
+    def _media(voti):
+        if not voti:
+            return "-"
+        return f"{sum(voti) / len(voti):.2f}".replace(".", ",")
+
+
 class _Tooltip:
     """Piccolo fumetto di aiuto al passaggio del mouse (tkinter non lo offre nativo)."""
 
@@ -975,7 +1135,7 @@ class App(tk.Tk):
                                   ("active", COLORI["primario_soft"])],
                   foreground=[("disabled", COLORI["testo_tenue"])])
         stile.configure("Primario.TButton", background=COLORI["primario"], foreground="#FFFFFF",
-                        padding=(18, 11), font=FONT_PULSANTE, borderwidth=0,
+                        padding=(20, 12), font=FONT_PULSANTE, borderwidth=0,
                         bordercolor=COLORI["primario"], lightcolor=COLORI["primario"],
                         darkcolor=COLORI["primario"], relief="flat")
         stile.map("Primario.TButton",
@@ -984,7 +1144,7 @@ class App(tk.Tk):
                               ("active", COLORI["primario_hover"])],
                   foreground=[("disabled", COLORI["primario_disabilitato_testo"])])
         stile.configure("Secondario.TButton", background="#FFFFFF",
-                        foreground=COLORI["primario_scuro"], padding=(13, 8),
+                        foreground=COLORI["primario_scuro"], padding=(14, 9),
                         font=FONT_BASE, borderwidth=1, bordercolor=COLORI["bordo_forte"],
                         lightcolor=COLORI["bordo_forte"], darkcolor=COLORI["bordo_forte"],
                         relief="flat")
@@ -1001,7 +1161,7 @@ class App(tk.Tk):
                   foreground=[("disabled", COLORI["disabilitato_testo"]),
                               ("active", COLORI["primario"])])
         stile.configure("Strumento.TButton", background=COLORI["superficie_alt"],
-                        foreground=COLORI["primario_scuro"], padding=(10, 6),
+                        foreground=COLORI["primario_scuro"], padding=(11, 7),
                         font=FONT_PICCOLO_BOLD, borderwidth=1, bordercolor=COLORI["bordo"],
                         lightcolor=COLORI["bordo"], darkcolor=COLORI["bordo"], relief="flat")
         stile.map("Strumento.TButton",
@@ -1012,7 +1172,7 @@ class App(tk.Tk):
                   darkcolor=[("active", COLORI["primario"])],
                   foreground=[("active", COLORI["primario"])])
         stile.configure("Pericolo.TButton", background=COLORI["errore_sfondo"],
-                        foreground=COLORI["errore"], padding=(13, 8), font=FONT_BASE,
+                        foreground=COLORI["errore"], padding=(14, 9), font=FONT_BASE,
                         borderwidth=1, bordercolor=COLORI["errore_bordo"],
                         lightcolor=COLORI["errore_bordo"],
                         darkcolor=COLORI["errore_bordo"], relief="flat")
@@ -1026,17 +1186,20 @@ class App(tk.Tk):
                         troughcolor=COLORI["progressione_fondo"],
                         background=COLORI["accento"], bordercolor=COLORI["progressione_fondo"],
                         lightcolor=COLORI["accento"], darkcolor=COLORI["accento"],
-                        thickness=8)
+                        thickness=10)
         stile.configure("Vertical.TScrollbar", background=COLORI["bordo_forte"],
-                        troughcolor=COLORI["sfondo"],
+                        troughcolor=COLORI["sfondo"], width=12, arrowsize=13,
                         bordercolor=COLORI["sfondo"], arrowcolor=COLORI["testo_tenue"],
                         lightcolor=COLORI["bordo_forte"], darkcolor=COLORI["bordo_forte"])
+        stile.map("Vertical.TScrollbar",
+                  background=[("active", COLORI["primario"]),
+                              ("pressed", COLORI["primario_hover"])])
         stile.configure("Treeview", background="#FFFFFF", fieldbackground="#FFFFFF",
-                        foreground=COLORI["testo"], rowheight=40, bordercolor=COLORI["bordo"],
+                        foreground=COLORI["testo"], rowheight=44, bordercolor=COLORI["bordo"],
                         font=FONT_BASE, borderwidth=0)
         stile.configure("Treeview.Heading", background=COLORI["superficie_testa"],
                         foreground=COLORI["primario_scuro"], font=FONT_PICCOLO_BOLD,
-                        relief="flat", padding=(10, 11), borderwidth=0)
+                        relief="flat", padding=(12, 12), borderwidth=0)
         stile.map("Treeview.Heading", background=[("active", COLORI["primario_soft"])])
         stile.map("Treeview", background=[("selected", COLORI["selezione"])],
                   foreground=[("selected", COLORI["testo"])])
@@ -1106,7 +1269,8 @@ class App(tk.Tk):
                                  padx=13, pady=8, cursor="hand2")
             etichetta.pack(side="left")
             etichetta.bind("<Button-1>", lambda _evento, k=chiave: self._vai_al_passo(k))
-            etichetta.bind("<Enter>", lambda evento: evento.widget.configure(fg="#FFFFFF"))
+            etichetta.bind("<Enter>", lambda evento: evento.widget.configure(
+                fg="#FFFFFF", bg=COLORI["stepper_hover"]))
             etichetta.bind("<Leave>", lambda _evento, k=chiave: self._colora_stepper(k))
             self._lbl_stepper[chiave] = etichetta
             self._testi_stepper[chiave] = testo
@@ -1117,11 +1281,12 @@ class App(tk.Tk):
             return
         # Usa lo stato calcolato dall'ultimo aggiornamento: nessun accesso al disco a ogni passaggio.
         if chiave == "percorsi":
-            etichetta.configure(fg=COLORI["stepper_testo"])
+            colore = COLORI["stepper_testo"]
         elif self._stepper_fatti.get(chiave):
-            etichetta.configure(fg=COLORI["stepper_fatto"])
+            colore = COLORI["stepper_fatto"]
         else:
-            etichetta.configure(fg=COLORI["stepper_testo"])
+            colore = COLORI["stepper_testo"]
+        etichetta.configure(fg=colore, bg=COLORI["stepper"])
 
     def _aggiorna_stepper(self):
         if not self._lbl_stepper:
@@ -1133,11 +1298,12 @@ class App(tk.Tk):
         for chiave, etichetta in self._lbl_stepper.items():
             testo = self._testi_stepper[chiave]
             if chiave == "percorsi":
-                etichetta.configure(text=testo, fg=COLORI["stepper_testo"])
+                finale, colore = testo, COLORI["stepper_testo"]
             elif fatti.get(chiave):
-                etichetta.configure(text="\u2713 " + testo, fg=COLORI["stepper_fatto"])
+                finale, colore = "\u2713 " + testo, COLORI["stepper_fatto"]
             else:
-                etichetta.configure(text="\u25cb " + testo, fg=COLORI["stepper_testo"])
+                finale, colore = "\u25cb " + testo, COLORI["stepper_testo"]
+            etichetta.configure(text=finale, fg=colore, bg=COLORI["stepper"])
 
     def _vai_al_passo(self, chiave):
         """Porta la finestra sulla card scelta (Percorsi o passo 1/2/3)."""
@@ -1189,8 +1355,13 @@ class App(tk.Tk):
             "Dettagli in Guida -> Diagnostica.", parent=self)
 
     def _barra_menu(self):
-        barra = tk.Menu(self)
-        menu_file = tk.Menu(barra, tearoff=0)
+        opzioni_menu = {"tearoff": 0, "bd": 0, "relief": "flat",
+                        "bg": COLORI["superficie"], "fg": COLORI["testo"],
+                        "activebackground": COLORI["primario_soft"],
+                        "activeforeground": COLORI["primario_scuro"],
+                        "selectcolor": COLORI["primario"]}
+        barra = tk.Menu(self, **opzioni_menu)
+        menu_file = tk.Menu(barra, **opzioni_menu)
         menu_file.add_command(label="Aggiorna elenco (F5)", command=self._aggiorna_tutto)
         menu_file.add_separator()
         menu_file.add_command(label="Apri cartella di uscita",
@@ -1205,6 +1376,8 @@ class App(tk.Tk):
                               command=self._ripristina_backup_tabella)
         menu_file.add_command(label="Esporta registro voti...",
                               command=self._esporta_registro_voti)
+        menu_file.add_command(label="Statistiche del lotto...",
+                              command=self._mostra_statistiche)
         menu_file.add_command(label="Apri cartella profili",
                               command=lambda: self._apri(BASE / profili.CARTELLA_PROFILI))
         menu_file.add_separator()
@@ -1212,7 +1385,7 @@ class App(tk.Tk):
         menu_file.add_separator()
         menu_file.add_command(label="Esci", command=self._chiudi)
         barra.add_cascade(label="File", menu=menu_file)
-        menu_guida = tk.Menu(barra, tearoff=0)
+        menu_guida = tk.Menu(barra, **opzioni_menu)
         menu_guida.add_command(label="Come si usa", command=self._mostra_aiuto)
         menu_guida.add_command(label="Guida rapida (file)",
                                command=lambda: self._apri(BASE / "GUIDA_RAPIDA.md"))
@@ -2121,6 +2294,11 @@ class App(tk.Tk):
                 f"Registro voti con {esito['righe']} righe:\n"
                 f"{esito['csv'].name}\n{esito['xlsx'].name}\n\nAprirlo ora?"):
             self._apri(esito["xlsx"])
+
+    def _mostra_statistiche(self):
+        """Finestra con grafici di stati, voti e proposte IA del lotto corrente."""
+        finestra = FinestraStatistiche(self, self._uscita())
+        finestra.focus_set()
 
     def _esporta_rapporto_html(self):
         try:

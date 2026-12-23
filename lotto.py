@@ -395,8 +395,8 @@ def esporta_rapporto_html(uscita):
             "<meta name='viewport' content='width=device-width, initial-scale=1'>"
             "<title>Rapporto di revisione</title>"
             "<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:900px;margin:20px auto;"
-            "padding:0 16px;background:#F7F3EE;color:#241322;line-height:1.55;}h2{color:#241322;"
-            "border-bottom:2px solid #D99A2B;padding-bottom:4px;margin-top:26px;}"
+            "padding:0 16px;background:#F2F0E9;color:#1B2422;line-height:1.55;}h2{color:#0D262B;"
+            "border-bottom:2px solid #C08A2E;padding-bottom:4px;margin-top:26px;}"
             "p{margin:4px 0;}@media print{body{margin:0;max-width:none;background:#FFFFFF;}}</style>"
             "</head><body>" + "\n".join(righe_html) + "</body></html>")
     destinazione = uscita / FILE_RAPPORTO_HTML

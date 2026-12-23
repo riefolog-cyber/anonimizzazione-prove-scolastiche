@@ -2,7 +2,7 @@
 
 1. **Avvia**: doppio clic su `avvia_gui.bat`. La barra in alto (Percorsi · 1 · 2 · 3)
    mostra con ✓ le sezioni pronte e porta a quella scelta con un clic (sotto la testata
-   prugna scura con il marchio oro PA e la striscia gradiente). Con il tasto destro
+   petrolio profondo con il marchio ottone PA e la striscia gradiente). Con il tasto destro
    su un percorso lo copi o apri la sua cartella.
 2. **Prepara** (una volta): metti le prove in una cartella (`.txt`, `.docx`, `.odt`, `.pdf`,
    immagini; le sottocartelle non vengono lette) e crea `classe.txt` (un nome e cognome per
@@ -32,6 +32,8 @@
    tuo**. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`);
    dal menu **File → Ripristina tabella da backup…** puoi recuperare una copia precedente e
    con **File → Esporta registro voti…** salvare un registro compatto (con nomi o anonimo).
+   Il menu **File → Statistiche del lotto…** mostra grafici di stati, voti e proposte IA;
+   nell'editor **Ctrl+rotella** (o Ctrl+più/Ctrl+meno) ingrandisce il testo.
 6. **Crea schede feedback** per avere un `.txt` per studente (le schede di studenti non più
    presenti in tabella vengono rimosse); **Svuota lotto…** per ricominciare (rimuove anche
    l'eventuale mappa cifrata).

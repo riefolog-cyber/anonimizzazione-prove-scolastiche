@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.6** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.7** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -84,9 +84,9 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   salvi un registro compatto (CSV + XLSX) delle sole righe compilate dal docente, ordinato per
   studente: con i nomi oppure anonimo (soli codici). I registri restano in locale e vengono
   rimossi da "Svuota lotto".
-- **Grafica rinnovata**: palette **carta e bordeaux**, con fondo avorio, superfici
-  bianche, **testata prugna scura** con marchio esagonale oro "PA", pillola versione e
-  sottotitolo; subito sotto una **striscia gradiente** oro → rosa → prugna e la **barra
+- **Grafica rinnovata**: tema **"petrolio e ottone"**, con fondo carta calda, superfici
+  bianche, **testata petrolio profondo** con marchio esagonale ottone "PA", pillola versione e
+  sottotitolo; subito sotto una **striscia gradiente** ottone → terracotta → petrolio e la **barra
   di avanzamento cliccabile** (Percorsi · 1 Anonimizza · 2 File per l'IA · 3 Tabella) che
   mostra con ✓ quali file esistono e porta alla sezione scelta.
   Le card hanno bordo, filo di accento in alto, testata con badge numerato disegnato su
@@ -123,11 +123,17 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   del mouse): se lo schermo è piccolo o il zoom di Windows è alto, le sezioni in basso non
   vengono tagliate ma si raggiungono scorrendo.
 - Barra dei menu **File** (Aggiorna elenco con **F5**, apri cartelle uscita/revisione/feedback/
-  backup/profili, **Ripristina tabella da backup…**, **Esporta registro voti…**, svuota lotto,
-  esci) e **Guida** (Come si usa, **Guida rapida (file)**, **Diagnostica**, Informazioni con
-  versione e link al repository). Con **F5** la barra di stato riporta anche righe con voto
-  del docente, decisioni, note, feedback, voti non numerici e righe incomplete
-  (decisione senza voto o voto senza decisione).
+  backup/profili, **Ripristina tabella da backup…**, **Esporta registro voti…**, **Statistiche
+  del lotto…**, svuota lotto, esci) e **Guida** (Come si usa, **Guida rapida (file)**,
+  **Diagnostica**, Informazioni con versione e link al repository). Con **F5** la barra di
+  stato riporta anche righe con voto del docente, decisioni, note, feedback, voti non
+  numerici e righe incomplete (decisione senza voto o voto senza decisione).
+- **Statistiche del lotto**: finestra con riepilogo numerico (prove in mappa, file per l'IA,
+  tabella, medie dei voti e delle proposte IA, conferme/modifiche) e grafici a barre
+  disegnati su Canvas per lo stato delle prove, gli studenti da abbinare e la distribuzione
+  dei voti del docente; pulsante **Aggiorna** per rileggere i file.
+- **Zoom del testo** in editor e anteprime: **Ctrl+più / Ctrl+meno**, **Ctrl+rotella** del
+  mouse e **Ctrl+0** per ripristinare la dimensione.
 
 ### Cosa condividere e cosa no
 
@@ -396,7 +402,7 @@ python -m unittest test_gui -v          # 22 test dell'interfaccia (finestra nas
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-112 test di logica (pochi secondi) + 26 test GUI (saltati se non c'è un desktop):
+112 test di logica (pochi secondi) + 28 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -449,7 +455,8 @@ controllo di fuga dei nomi nel file per l'IA, gestione dell'errore senza console
 controllo della proposta di voto nel file per l'IA, riepilogo voti della tabella (F5),
 riepilogo dettagliato con decisioni/note/feedback e voti non numerici, ripristino della
 tabella da backup dal menu File, esportazione del registro voti, conferma con dati
-personali residui nel file per l'IA, riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scartate con
+personali residui nel file per l'IA, zoom del testo nell'editor, finestra Statistiche del
+lotto (grafici su Canvas), riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scartate con
 avviso), percorsi inesistenti che bloccano i passi, avviso di modifica esterna prima del
 salvataggio nell'editor, guida agli strumenti OCR/PDF, filtro per stato, posizione del cursore,
 anteprima tabella, salvataggio della risposta, annulla/ripeti nell'editor, blocco del
