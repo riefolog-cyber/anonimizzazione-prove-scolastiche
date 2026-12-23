@@ -9,7 +9,8 @@
    riga; puoi aprirlo con **Modifica…** accanto al percorso). Per criteri già pronti scegli un
    **Profilo di valutazione** in alto e premi **Carica** (es. "Tema argomentativo").
 3. **1) Anonimizza le prove** → controlla i testi in `revisione/` (doppio clic sulla riga:
-   **Ctrl+F** cerca, **Ctrl+S** salva, **Ctrl+Z** annulla, **Ctrl+Y** ripete; in basso vedi parole,
+   **Ctrl+F** cerca, **Ctrl+S** salva, **Ctrl+Z** annulla, **Ctrl+Y** ripete; con
+   **Ctrl+rotella** ingrandisci il testo; cerca e sostituisci dalla barra in alto; in basso vedi parole,
    caratteri, posizione del cursore
    e i pulsanti Salva/Chiudi, sempre visibili) e correggi ciò che serve. Clic sugli indicatori
    **Pronte / Da controllare / Escluse** per filtrare l'elenco (secondo clic: togli il filtro).

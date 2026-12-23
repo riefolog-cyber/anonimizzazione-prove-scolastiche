@@ -12,6 +12,7 @@ import json
 import os
 import platform
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -118,6 +119,7 @@ FONT_CHIP = ("Segoe UI Semibold", 9)
 FONT_ETICHETTA = ("Segoe UI Semibold", 9)
 
 MAX_CORRISPONDENZE_CERCA = 3000
+MAX_SOSTITUZIONI_TUTTE = 10_000
 MAX_TESTO_DIFF = 20_000_000
 
 COLONNE_ELENCO = (
@@ -258,18 +260,34 @@ class _FinestraTesto(tk.Toplevel):
 
         strumenti = ttk.Frame(esterno, style="Strumenti.TFrame", padding=(16, 11))
         strumenti.pack(fill="x", pady=(0, 12))
-        ttk.Label(strumenti, text="Cerca nel testo", style="EtichettaStrumenti.TLabel").pack(
+        riga_cerca = ttk.Frame(strumenti, style="Strumenti.TFrame")
+        riga_cerca.pack(fill="x")
+        ttk.Label(riga_cerca, text="Cerca nel testo", style="EtichettaStrumenti.TLabel").pack(
             side="left", padx=(0, 8))
         self.var_cerca = tk.StringVar()
-        self.ent_cerca = ttk.Entry(strumenti, textvariable=self.var_cerca, width=32)
+        self.ent_cerca = ttk.Entry(riga_cerca, textvariable=self.var_cerca, width=32)
         self.ent_cerca.pack(side="left")
         self.ent_cerca.bind("<Return>", lambda _evento: self._cerca(True))
         self.ent_cerca.bind("<Shift-Return>", lambda _evento: self._cerca(False))
         self.ent_cerca.bind("<Escape>", lambda _evento: self._pulisci_cerca())
-        ttk.Label(strumenti, text="Invio: successiva · Maiusc+Invio: precedente · Esc: pulisci",
+        ttk.Label(riga_cerca, text="Invio: successiva · Maiusc+Invio: precedente · Esc: pulisci",
                   style="TenueStrumenti.TLabel").pack(side="left", padx=(12, 0))
-        self.lbl_cerca = ttk.Label(strumenti, text="", style="Cerca.TLabel")
+        self.lbl_cerca = ttk.Label(riga_cerca, text="", style="Cerca.TLabel")
         self.lbl_cerca.pack(side="right")
+        if modificabile:
+            riga_sostituisci = ttk.Frame(strumenti, style="Strumenti.TFrame")
+            riga_sostituisci.pack(fill="x", pady=(8, 0))
+            ttk.Label(riga_sostituisci, text="Sostituisci con",
+                      style="EtichettaStrumenti.TLabel").pack(side="left", padx=(0, 8))
+            self.var_sostituisci = tk.StringVar()
+            self.ent_sostituisci = ttk.Entry(riga_sostituisci, textvariable=self.var_sostituisci,
+                                            width=32)
+            self.ent_sostituisci.pack(side="left")
+            self.ent_sostituisci.bind("<Return>", lambda _evento: self._sostituisci())
+            ttk.Button(riga_sostituisci, text="Sostituisci", style="Strumento.TButton",
+                       command=self._sostituisci).pack(side="left", padx=(10, 0))
+            ttk.Button(riga_sostituisci, text="Sostituisci tutti", style="Strumento.TButton",
+                       command=lambda: self._sostituisci(tutto=True)).pack(side="left", padx=(6, 0))
 
         # La barra in basso viene impacchettata prima dell'area testo: resta sempre
         # visibile (pulsanti Salva/Chiudi e conteggio) anche se la finestra e' bassa.
@@ -295,6 +313,7 @@ class _FinestraTesto(tk.Toplevel):
         self.testo.configure(yscrollcommand=scorri.set)
         self.testo.pack(side="left", fill="both", expand=True)
         scorri.pack(side="right", fill="y")
+        self.testo.tag_configure("riga_corrente", background=COLORI["superficie_alt"])
         self.testo.tag_configure("trova", background=COLORI["evidenzia"])
         self.testo.tag_configure("corrente", background=COLORI["accento"],
                                  foreground=COLORI["primario_scuro"])
@@ -309,9 +328,11 @@ class _FinestraTesto(tk.Toplevel):
         self.testo.bind("<Control-MouseWheel>", self._zoom_rotella)
         self._ultimo_conteggio = 0.0
         self._timer_conteggio = None
+        self._timer_cerca = None
         self.bind("<Destroy>", self._annulla_timer_conteggio, add="+")
+        self.bind("<Destroy>", self._annulla_timer_cerca, add="+")
 
-        self.var_cerca.trace_add("write", lambda *_argomenti: self._cerca(da_inizio=True))
+        self.var_cerca.trace_add("write", lambda *_argomenti: self._pianifica_cerca())
         self.bind("<Control-f>", self._vai_cerca)
         self.bind("<Escape>", lambda _evento: self.destroy())
         self.testo.bind("<KeyRelease>", self._aggiorna_posizione, add="+")
@@ -384,6 +405,8 @@ class _FinestraTesto(tk.Toplevel):
     def _aggiorna_posizione(self, _evento=None):
         riga, colonna = self.testo.index("insert").split(".")
         self.lbl_posizione.configure(text=f"Riga {riga}, colonna {int(colonna) + 1}")
+        self.testo.tag_remove("riga_corrente", "1.0", "end")
+        self.testo.tag_add("riga_corrente", f"{riga}.0", f"{riga}.end+1c")
 
     def _vai_cerca(self, _evento=None):
         self.ent_cerca.focus_set()
@@ -398,6 +421,25 @@ class _FinestraTesto(tk.Toplevel):
         self.lbl_cerca.configure(text="")
         self.testo.focus_set()
         return "break"
+
+    def _annulla_timer_cerca(self, _evento=None):
+        timer = getattr(self, "_timer_cerca", None)
+        if timer is not None:
+            with contextlib.suppress(tk.TclError):
+                self.after_cancel(timer)
+            self._timer_cerca = None
+
+    def _pianifica_cerca(self):
+        """Rilancia la ricerca dopo 150 ms: digitando non si ri-scansiona a ogni tasto."""
+        self._annulla_timer_cerca()
+        try:
+            self._timer_cerca = self.after(150, self._cerca_programmata)
+        except tk.TclError:
+            self._timer_cerca = None
+
+    def _cerca_programmata(self):
+        self._timer_cerca = None
+        self._cerca(da_inizio=True)
 
     def _cerca(self, avanti=True, da_inizio=False):
         """Evidenzia le occorrenze (fino a un limite) e salta alla successiva (o precedente)."""
@@ -442,6 +484,57 @@ class _FinestraTesto(tk.Toplevel):
         else:
             self.lbl_cerca.configure(text=f"{indice + 1} di {len(posizioni)}")
         return "break"
+
+    def _sostituisci(self, tutto=False):
+        """Sostituisce l'occorrenza corrente o tutte (come la ricerca: senza badare a maiuscole)."""
+        if not hasattr(self, "var_sostituisci"):
+            return "break"
+        termine = self.var_cerca.get()
+        if not termine:
+            return "break"
+        nuovo = self.var_sostituisci.get()
+        # Ogni sostituzione e' un'unita' di undo separata (Tk fonde altrimenti le adiacenti).
+        with contextlib.suppress(tk.TclError):
+            self.testo.edit_separator()
+        if tutto:
+            quante = 0
+
+            def _rimpiazza(_corrispondenza):
+                nonlocal quante
+                quante += 1
+                return nuovo
+
+            testo = self.testo.get("1.0", "end-1c")
+            nuovo_testo = re.sub(re.escape(termine), _rimpiazza, testo,
+                                 count=MAX_SOSTITUZIONI_TUTTE, flags=re.IGNORECASE)
+            if quante:
+                self._sostituisci_intervallo("1.0", "end-1c", nuovo_testo)
+            self.etichetta_stato.configure(
+                text=(f"Sostituite {quante} occorrenze." if quante
+                      else "Nessuna occorrenza da sostituire."))
+        else:
+            intervalli = self.testo.tag_ranges("corrente")
+            if not intervalli:
+                self._cerca(avanti=True, da_inizio=True)
+                intervalli = self.testo.tag_ranges("corrente")
+            if intervalli:
+                self._sostituisci_intervallo(intervalli[0], intervalli[1], nuovo)
+                self.etichetta_stato.configure(text="Occorrenza sostituita.")
+                self._cerca(avanti=True)
+            else:
+                self.etichetta_stato.configure(text="Nessuna occorrenza da sostituire.")
+        self._aggiorna_conteggio()
+        self._aggiorna_posizione()
+        return "break"
+
+    def _sostituisci_intervallo(self, inizio, fine, nuovo):
+        """Sostituisce un intervallo come UNICA modifica annullabile (undo in un passo)."""
+        try:
+            # 'replace' del widget Text: delete + insert in un solo passo di undo.
+            self.testo.tk.call(self.testo._w, "replace", inizio, fine, nuovo)
+        except tk.TclError:
+            self.testo.delete(inizio, fine)
+            self.testo.insert(inizio, nuovo)
 
 
 class EditorTesto(_FinestraTesto):
@@ -1021,6 +1114,7 @@ class App(tk.Tk):
         self._lbl_stepper = {}
         self._testi_stepper = {}
         self._stepper_fatti = {}
+        self._passo_attivo = None
 
         self._prepara_stile()
         self._costruisci_interfaccia()
@@ -1286,7 +1380,9 @@ class App(tk.Tk):
             colore = COLORI["stepper_fatto"]
         else:
             colore = COLORI["stepper_testo"]
-        etichetta.configure(fg=colore, bg=COLORI["stepper"])
+        attivo = self._passo_attivo == chiave
+        etichetta.configure(fg=colore,
+                            bg=COLORI["primario"] if attivo else COLORI["stepper"])
 
     def _aggiorna_stepper(self):
         if not self._lbl_stepper:
@@ -1303,13 +1399,18 @@ class App(tk.Tk):
                 finale, colore = "\u2713 " + testo, COLORI["stepper_fatto"]
             else:
                 finale, colore = "\u25cb " + testo, COLORI["stepper_testo"]
-            etichetta.configure(text=finale, fg=colore, bg=COLORI["stepper"])
+            sfondo = COLORI["primario"] if self._passo_attivo == chiave else COLORI["stepper"]
+            etichetta.configure(text=finale, fg=colore, bg=sfondo)
 
     def _vai_al_passo(self, chiave):
         """Porta la finestra sulla card scelta (Percorsi o passo 1/2/3)."""
         cornice = self._card_frames.get(chiave)
         if cornice is None:
             return
+        self._passo_attivo = chiave
+        for nome, etichetta in self._lbl_stepper.items():
+            etichetta.configure(
+                bg=COLORI["primario"] if nome == chiave else COLORI["stepper"])
         self.update_idletasks()
         regione = self.tela.bbox("all")
         if not regione:
@@ -1520,8 +1621,9 @@ class App(tk.Tk):
         ):
             widget.configure(
                 text=f"{'●' if disponibile else '○'} {etichetta}: {'ok' if disponibile else 'non disponibile'}",
-                bg=COLORI["ok"] if disponibile else COLORI["attenzione"],
-                highlightbackground=COLORI["ok_bordo"] if disponibile else COLORI["attenzione_bordo"])
+                bg=COLORI["testata_pillola"],
+                fg=COLORI["ok_bordo"] if disponibile else COLORI["attenzione_bordo"],
+                highlightbackground=COLORI["testata_bordo"])
 
     def _costruisci_interfaccia(self):
         self.columnconfigure(0, weight=1)

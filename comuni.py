@@ -31,7 +31,7 @@ FILE_REGISTRO = "NON_CONDIVIDERE_registro_voti.csv"
 FILE_REGISTRO_ANONIMO = "NON_CONDIVIDERE_registro_voti_anonimo.csv"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.41.7"
+VERSIONE = "0.41.8"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 

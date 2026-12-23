@@ -2,6 +2,22 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.8
+
+- **Grafica, secondo passaggio**: chip OCR/PDF ridisegnati come pillole scure con punto colorato
+  (verde/ambra) invece di sfondi saturi; nello stepper la sezione raggiunta resta evidenziata
+  (pillola petrolio) e l'hover ha un fondo dedicato; toolbar dell'editor riorganizzata su due
+  righe.
+- **Editor più ricco**: **trova e sostituisci** ("Sostituisci"/"Sostituisci tutti",
+  annullabili in un solo passo grazie al comando `replace` del widget Text), **riga corrente
+  evidenziata**, **Ctrl+H** per saltare al campo di sostituzione.
+- **Prestazioni**: la ricerca nell'editor è ritardata (debounce 150 ms): digitando nel campo
+  di ricerca il testo non viene ri-scansionato a ogni tasto; "Sostituisci tutti" usa una sola
+  espressione regolare e una sola modifica del testo invece di N cicli cerca/cancella/inserisci.
+- **Pulizia e verifica**: nessun codice morto (scansione di funzioni e costanti); `ruff check`
+  pulito anche con regole estese; nessun nuovo rilievo di sicurezza nella review.
+- **Test**: 140 test verdi (112 di logica + 28 GUI).
+
 ## 0.41.7
 
 - **Grafica rinnovata**: nuovo tema **"petrolio e ottone"** (fondo carta calda, superfici

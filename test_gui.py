@@ -187,7 +187,7 @@ class TestGui(unittest.TestCase):
             editor._aggiorna_posizione()
             self.assertEqual(editor.lbl_posizione.cget("text"), "Riga 1, colonna 6")
             editor.var_cerca.set("prova")
-            editor.update()
+            editor._cerca_programmata()
             self.assertEqual(editor.lbl_cerca.cget("text"), "1 di 2")
             editor._cerca(True)
             self.assertEqual(editor.lbl_cerca.cget("text"), "2 di 2")
@@ -197,6 +197,17 @@ class TestGui(unittest.TestCase):
             self.assertEqual(editor.lbl_cerca.cget("text"), "2 di 2")
             editor._cerca(False)
             self.assertEqual(editor.lbl_cerca.cget("text"), "1 di 2")
+            # sostituzione: una occorrenza e poi tutte (con undo raggruppato)
+            editor.var_sostituisci.set("esame")
+            editor._sostituisci()
+            self.assertIn("Prima riga di esame. Seconda prova.",
+                          editor.testo.get("1.0", "end-1c"))
+            editor._sostituisci(tutto=True)
+            self.assertIn("Prima riga di esame. Seconda esame.",
+                          editor.testo.get("1.0", "end-1c"))
+            editor._annulla()
+            self.assertIn("Prima riga di esame. Seconda prova.",
+                          editor.testo.get("1.0", "end-1c"))
             editor.testo.insert("end", "Seconda riga.\n")
             editor.update()
             self.assertTrue(editor._modificato())

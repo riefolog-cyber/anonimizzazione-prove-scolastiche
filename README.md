@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.7** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.8** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -28,7 +28,9 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   Escluse** filtra l'elenco per stato (secondo clic: filtro tolto); **clic sulle intestazioni
   ordina** (Codice, Studente, File, Stato; secondo clic: ordine inverso, freccia ▲▼); **doppio
   clic** apre il testo anonimizzato in un editor integrato (Ctrl+S per salvare, Ctrl+F per
-  cercare con evidenziazione e contatore, **Ctrl+Z** annulla e **Ctrl+Y** ripete, conteggio
+  cercare con evidenziazione e contatore, **Ctrl+Z** annulla e **Ctrl+Y** ripete, **trova e
+  sostituisci** con "Sostituisci"/"Sostituisci tutti" annullabili, **Ctrl+più/meno o Ctrl+rotella**
+  per lo zoom del testo, riga corrente evidenziata, conteggio
   parole/caratteri e posizione del cursore "Riga X, colonna Y"; segnala con `*` se si
   chiude senza salvare; se il file viene modificato da un altro programma dopo l'apertura,
   il salvataggio chiede conferma, con risposta predefinita no, prima di sovrascriverlo).
@@ -330,8 +332,10 @@ file (con le correzioni del docente) invece di rigenerarlo.
 - **Prestazioni**: i termini dell'elenco sono sostituiti con un'unica espressione regolare
   compilata una sola volta per lotto e riusata su tutte le prove (una scansione invece di una
   per termine), i termini più lunghi prima ("Mario Rossi" prima di "Mario"); CSV e XLSX
-  della tabella vengono calcolati da un'unica passata; il filtro dell'elenco è ritardato
-  (debounce 150 ms) per non ricostruire la tabella a ogni tasto premuto e la mappa locale
+  della tabella vengono calcolati da un'unica passata; il filtro dell'elenco e la ricerca
+  nell'editor sono ritardati
+  (debounce 150 ms) per non ricostruire la tabella o ri-scansionare il testo a ogni tasto
+  premuto e la mappa locale
   viene riletta solo se il file cambia; l'estrazione (OCR/PDF) di più prove procede in
   parallelo (fino a 4 lavoratori) mantenendo l'ordine dei file nel rapporto e le pagine PDF
   vengono ordinate numericamente; lo stato di tutte le prove viene letto con una sola
