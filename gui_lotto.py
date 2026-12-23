@@ -5,6 +5,7 @@ Si avvia con il doppio clic su avvia_gui.bat (oppure: python gui_lotto.py).
 Tutti i passaggi si fanno con i pulsanti: nessun comando da scrivere.
 """
 
+import contextlib
 import csv
 import difflib
 import json
@@ -149,7 +150,7 @@ def _gradiente(colori, frazione):
     indice = min(int(posizione), len(colori) - 2)
     quota = posizione - indice
     inizio, fine = _hex_rgb(colori[indice]), _hex_rgb(colori[indice + 1])
-    return _rgb_hex(a + (b - a) * quota for a, b in zip(inizio, fine))
+    return _rgb_hex(a + (b - a) * quota for a, b in zip(inizio, fine, strict=True))
 
 
 def _disegna_gradiente(canvas, colori=None, passi=56):
@@ -287,10 +288,8 @@ class _FinestraTesto(tk.Toplevel):
     def _annulla_timer_conteggio(self, _evento=None):
         timer = getattr(self, "_timer_conteggio", None)
         if timer is not None:
-            try:
+            with contextlib.suppress(tk.TclError):
                 self.after_cancel(timer)
-            except tk.TclError:
-                pass
             self._timer_conteggio = None
 
     def _pianifica_conteggio(self):
@@ -400,7 +399,12 @@ class EditorTesto(_FinestraTesto):
         errore_lettura = None
         autosave = Path(str(percorso) + ".autosave")
         ripristina_autosave = False
-        if autosave.exists() and (not percorso.exists() or autosave.stat().st_mtime > percorso.stat().st_mtime):
+        try:
+            da_recuperare = autosave.exists() and (
+                not percorso.exists() or autosave.stat().st_mtime > percorso.stat().st_mtime)
+        except OSError:
+            da_recuperare = False
+        if da_recuperare:
             try:
                 contenuto_salvato = leggi_testo_limitato(autosave, estrai_testo.MAX_TESTO_FILE, "autosave")
                 if messagebox.askyesno(
@@ -457,10 +461,8 @@ class EditorTesto(_FinestraTesto):
     def _pianifica_autosave(self):
         """Salva una copia di sicurezza ogni 2 minuti se ci sono modifiche non salvate."""
         if getattr(self, "_timer_autosave", None) is not None:
-            try:
+            with contextlib.suppress(tk.TclError):
                 self.after_cancel(self._timer_autosave)
-            except tk.TclError:
-                pass
         try:
             self._timer_autosave = self.after(120000, self._autosave)
         except tk.TclError:
@@ -486,17 +488,13 @@ class EditorTesto(_FinestraTesto):
     def _chiudi(self):
         timer = getattr(self, "_timer_conteggio", None)
         if timer is not None:
-            try:
+            with contextlib.suppress(tk.TclError):
                 self.after_cancel(timer)
-            except tk.TclError:
-                pass
             self._timer_conteggio = None
         timer2 = getattr(self, "_timer_autosave", None)
         if timer2 is not None:
-            try:
+            with contextlib.suppress(tk.TclError):
                 self.after_cancel(timer2)
-            except tk.TclError:
-                pass
             self._timer_autosave = None
         if self._modificato() and not messagebox.askyesno(
                 "Modifiche non salvate", "Chiudere senza salvare le modifiche?", parent=self):
@@ -504,19 +502,15 @@ class EditorTesto(_FinestraTesto):
         self.destroy()
 
     def _annulla(self, _evento=None):
-        try:
+        with contextlib.suppress(tk.TclError):
             self.testo.edit_undo()
-        except tk.TclError:
-            pass
         self._aggiorna_conteggio()
         self._aggiorna_posizione()
         return "break"
 
     def _ripeti(self, _evento=None):
-        try:
+        with contextlib.suppress(tk.TclError):
             self.testo.edit_redo()
-        except tk.TclError:
-            pass
         self._aggiorna_conteggio()
         self._aggiorna_posizione()
         return "break"
@@ -529,7 +523,7 @@ class EditorTesto(_FinestraTesto):
         except RuntimeError:
             return True  # file diventato troppo grande: chiedi conferma prima di sovrascrivere
         except OSError:
-            return False
+            return True  # stato del file non verificabile: chiedi conferma prima di sovrascrivere
         return attuale != self._testo_su_disco
 
     def salva(self):
@@ -779,16 +773,12 @@ class _Tooltip:
 
     def _nascondi(self, _evento=None):
         if self._timer is not None:
-            try:
+            with contextlib.suppress(tk.TclError):
                 self.widget.after_cancel(self._timer)
-            except tk.TclError:
-                pass
             self._timer = None
         if self.finestra is not None:
-            try:
+            with contextlib.suppress(tk.TclError):
                 self.finestra.destroy()
-            except tk.TclError:
-                pass
             self.finestra = None
 
 
@@ -890,19 +880,15 @@ class App(tk.Tk):
             "profilo": self.var_profilo.get(),
             "proponi_voto": bool(self.var_proponi_voto.get()),
         }
-        try:
+        with contextlib.suppress(OSError):
             scrivi_testo_sicuro(BASE / FILE_IMPOSTAZIONI, json.dumps(dati, ensure_ascii=False, indent=2) + "\n")
-        except OSError:
-            pass
 
     # --- stile ------------------------------------------------------------
 
     def _prepara_stile(self):
         stile = ttk.Style(self)
-        try:
+        with contextlib.suppress(tk.TclError):
             stile.theme_use("clam")
-        except tk.TclError:
-            pass
         self.configure(bg=COLORI["sfondo"])
         stile.configure(".", background=COLORI["sfondo"], foreground=COLORI["testo"],
                         font=FONT_BASE, focuscolor=COLORI["primario"])
@@ -1257,7 +1243,7 @@ class App(tk.Tk):
             f"- file per l'IA: {'presente' if self._bundle().exists() else 'assente'}",
             f"- tabella: {'presente' if self._tabella().exists() else 'assente'}",
             "",
-            "Repository: https://github.com/riefolog-cyber/prototipo-anonimizzazione-prove",
+            "Repository: https://github.com/riefolog-cyber/anonimizzazione-prove-scolastiche",
         ]
         AnteprimaTesto(self, titolo="Diagnostica", nome="diagnostica.txt",
                        contenuto="\n".join(righe))
@@ -1268,7 +1254,7 @@ class App(tk.Tk):
             f"Prove anonimizzate v{VERSIONE}\n\n"
             "Prototipo locale per l'anonimizzazione delle prove scolastiche.\n"
             "Nessun dato esce dal computer tranne il file per l'agente IA.\n\n"
-            "Repository: https://github.com/riefolog-cyber/prototipo-anonimizzazione-prove")
+            "Repository: https://github.com/riefolog-cyber/anonimizzazione-prove-scolastiche")
 
     def _aggiorna_chip(self):
         strumenti = estrai_testo.strumenti_disponibili()
@@ -2461,11 +2447,10 @@ class App(tk.Tk):
         return trovati
 
     def _abilita_secondari(self, attivo):
+        stato = "normal" if attivo else "disabled"
         for pulsante in self._pulsanti_secondari():
-            try:
-                pulsante.configure(state="normal" if attivo else "disabled")
-            except tk.TclError:
-                pass
+            with contextlib.suppress(tk.TclError):
+                pulsante.configure(state=stato)
 
     def _vai_al_filtro(self, _evento=None):
         """Ctrl+F: porta il cursore nel campo di ricerca dell'elenco."""
@@ -2482,28 +2467,28 @@ class App(tk.Tk):
     def _stato(self, testo):
         self.lbl_stato.configure(text=testo)
 
+    @staticmethod
+    def _editor_modificato(editor):
+        try:
+            return editor.winfo_exists() and editor._modificato()
+        except tk.TclError:
+            return False
+
     def _chiudi(self):
         if self._occupato and not messagebox.askyesno(
                 "Operazione in corso",
                 "Un'operazione e' ancora in corso. Chiudere comunque il programma?"):
             return
-        modificati = []
-        for editor in list(self._editori.values()):
-            try:
-                if editor.winfo_exists() and editor._modificato():
-                    modificati.append(editor)
-            except tk.TclError:
-                continue
+        modificati = [editor for editor in list(self._editori.values())
+                      if self._editor_modificato(editor)]
         if modificati and not messagebox.askyesno(
                 "Modifiche non salvate",
                 f"Ci sono {len(modificati)} testi modificati e non salvati.\n"
                 "Chiudere comunque il programma?"):
             return
         if self._timer_filtro is not None:
-            try:
+            with contextlib.suppress(tk.TclError):
                 self.after_cancel(self._timer_filtro)
-            except tk.TclError:
-                pass
             self._timer_filtro = None
         self._salva_impostazioni()
         self.destroy()
@@ -2561,10 +2546,8 @@ class App(tk.Tk):
 
         def aggiorna(fatto, totale):
             if progresso_queue is not None:
-                try:
+                with contextlib.suppress(queue.Full):
                     progresso_queue.put_nowait((fatto, totale))
-                except queue.Full:
-                    pass
 
         evento_annulla = self._annulla_richiesto
 
@@ -2600,19 +2583,15 @@ class App(tk.Tk):
         try:
             esito, errore, traccia = risultati.get_nowait()
         except queue.Empty:
-            try:
+            with contextlib.suppress(tk.TclError):
                 self.after(80, lambda: self._attendi_lavoro(dopo, risultati, progresso_queue))
-            except tk.TclError:
-                pass
             return
         self._fine_lavoro(dopo, esito, errore, traccia, progresso_queue)
 
     def _fine_lavoro(self, dopo, esito, errore, traccia, progresso_queue=None):
         self._occupato = False
-        try:
+        with contextlib.suppress(tk.TclError):
             self.progresso.stop()
-        except tk.TclError:
-            pass
         try:
             self.progresso.pack_forget()
             if hasattr(self, "_btn_annulla"):
@@ -2630,10 +2609,8 @@ class App(tk.Tk):
             messagebox.showerror("Operazione non riuscita", str(errore))
             return
         self._stato("Pronto")
-        try:
+        with contextlib.suppress(tk.TclError):
             self.bell()
-        except tk.TclError:
-            pass
         dopo(esito)
 
     # --- i tre passi --------------------------------------------------------

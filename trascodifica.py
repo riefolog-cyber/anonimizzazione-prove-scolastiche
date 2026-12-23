@@ -18,6 +18,7 @@ Uso:
 """
 
 import argparse
+import contextlib
 import csv
 import io
 import re
@@ -178,7 +179,7 @@ def _righe_tabella(mappa, esiti, precedenti=None):
         esito = esiti.get(riga["codice"])
         if esito is None:
             mancanti.append(riga)
-            esito = {campo: NESSUNA_RISPOSTA for campo in CAMPI_RISPOSTA}
+            esito = dict.fromkeys(CAMPI_RISPOSTA, NESSUNA_RISPOSTA)
             esito.update(voto_proposto="", motivazione_voto="")
         uscita = {
             "codice": riga["codice"],
@@ -250,10 +251,8 @@ def _pota_backup(cartella, massimo=MAX_FILE_BACKUP, prefissi=None):
     file_backup = sorted((p for p in voci if _e_backup(p)),
                          key=_data_file, reverse=True)
     for vecchio in file_backup[massimo:]:
-        try:
+        with contextlib.suppress(OSError):
             vecchio.unlink()
-        except OSError:
-            pass
 
 
 def _backup_tabella(percorsi):
@@ -368,7 +367,7 @@ def _ripristina_cella(valore):
     valore = (valore or "").strip()
     if valore.startswith("'"):
         resto = valore[1:]
-        if resto[:1] in ("\t", "\r") or resto.lstrip(" \t\r\n\ufeff")[:1] in ("=", "+", "-", "@"):
+        if resto[:1] in ("\t", "\r") or resto.lstrip()[:1] in ("=", "+", "-", "@"):
             return resto
     return valore
 

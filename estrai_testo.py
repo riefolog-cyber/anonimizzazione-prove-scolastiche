@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import functools
 import io
@@ -68,22 +69,23 @@ def aggiungi_percorsi_comuni():
         return
     _percorsi_aggiunti = True
     candidati = [
-        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tesseract-OCR",
-        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Tesseract-OCR",
+        Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Tesseract-OCR",
+        Path(os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)")) / "Tesseract-OCR",
         Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Programs" / "Tesseract-OCR",
     ]
-    for base in (Path(os.environ.get("ProgramFiles", r"C:\Program Files")),
+    for base in (Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")),
                  Path(r"C:\tools"),
                  Path(os.environ.get("USERPROFILE", str(Path.home()))) / "scoop" / "apps"):
-        try:
-            for cartella in base.glob("poppler*"):
-                candidati.append(cartella / "Library" / "bin")
-        except OSError:
-            pass
+        with contextlib.suppress(OSError):
+            candidati.extend(cartella / "Library" / "bin" for cartella in base.glob("poppler*"))
+    voci_path = {os.path.normcase(str(Path(voce)))
+                 for voce in os.environ.get("PATH", "").split(os.pathsep) if voce.strip()}
     aggiunti = False
     for cartella in candidati:
-        if cartella.is_dir() and str(cartella) not in os.environ.get("PATH", ""):
+        chiave = os.path.normcase(str(cartella))
+        if cartella.is_dir() and chiave not in voci_path:
             os.environ["PATH"] = str(cartella) + os.pathsep + os.environ.get("PATH", "")
+            voci_path.add(chiave)
             aggiunti = True
     if aggiunti:
         _ha.cache_clear()
@@ -172,13 +174,16 @@ def _avviso_confidenza(confidenza: float | None) -> list[str]:
     return []
 
 
-def _prepara_immagine(sorgente: Path, destinazione: Path) -> None:
-    """Scala di grigi, ingrandimento se piccola, contrasto. Solo locale."""
+def _prepara_immagine(sorgente: Path, destinazione: Path) -> Path:
+    """Scala di grigi, ingrandimento se piccola, contrasto. Solo locale.
+
+    Ritorna il file da passare a Tesseract: l'originale se Pillow manca
+    (nessuna copia inutile), altrimenti l'immagine preparata.
+    """
     try:
         from PIL import Image, ImageEnhance, ImageOps
     except ImportError:
-        shutil.copyfile(sorgente, destinazione)
-        return
+        return sorgente
     try:
         with Image.open(sorgente) as img:
             if img.width * img.height > MAX_PIXEL_IMMAGINE:
@@ -194,6 +199,7 @@ def _prepara_immagine(sorgente: Path, destinazione: Path) -> None:
             img = ImageEnhance.Sharpness(img).enhance(1.5)
             # Salva senza EXIF/metadati dell'originale.
             img.save(destinazione, format="PNG")
+            return destinazione
     except RuntimeError:
         raise
     except Image.DecompressionBombError as errore:
@@ -211,7 +217,7 @@ def _ocr_immagine(percorso: Path, lingua: str) -> tuple[str, float | None]:
         )
     with tempfile.TemporaryDirectory(prefix="ocr-prova-") as tmp:
         preparata = Path(tmp) / "pagina.png"
-        _prepara_immagine(percorso, preparata)
+        preparata = _prepara_immagine(percorso, preparata) or preparata
         # TSV per ricavare testo e confidenza media per parola.
         out = _esegui(["tesseract", str(preparata), "stdout", "-l", lingua, "--psm", "6",
                        "--dpi", "300", "tsv"]).stdout
@@ -259,13 +265,10 @@ def _leggi_xml(archivio: zipfile.ZipFile, nome: str, etichetta: str) -> bytes:
         raise RuntimeError(
             f"{etichetta}: {nome} troppo grande (limite {MAX_XML_DOCUMENTO})")
     # Controllo su tutto il contenuto: un DTD o un'entita' potrebbero comparire
-    # dopo un lungo commento iniziale, oltre i primi 64 KB.
-    if contenuto.startswith((b"\xff\xfe", b"\xfe\xff")):
-        testo_completo = contenuto.decode("utf-16", errors="ignore").lower()
-        pericoloso = "<!doctype" in testo_completo or "<!entity" in testo_completo
-    else:
-        pericoloso = re.search(rb"<!(?:doctype|entity)", contenuto, re.IGNORECASE) is not None
-    if pericoloso:
+    # dopo un lungo commento iniziale, oltre i primi 64 KB. La scansione latin-1
+    # senza NUL copre UTF-8 e UTF-16 (con o senza BOM) prima di passare a Expat.
+    testo_scansione = contenuto.decode("latin-1").replace("\x00", "").lower()
+    if "<!doctype" in testo_scansione or "<!entity" in testo_scansione:
         raise RuntimeError(f"{etichetta}: {nome} contiene DTD o entita' non ammessi")
     return contenuto
 

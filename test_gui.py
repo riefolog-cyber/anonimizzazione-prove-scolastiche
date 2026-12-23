@@ -19,7 +19,7 @@ try:
     import tkinter as tk
     from tkinter import messagebox
     _TK_OK = True
-except Exception:  # noqa: BLE001 - tkinter puo' mancare in un ambiente senza desktop  # pragma: no cover
+except Exception:  # noqa: BLE001 - tkinter puo' mancare in un ambiente senza desktop
     _TK_OK = False
 
 
@@ -42,8 +42,8 @@ class TestGui(unittest.TestCase):
     def setUpClass(cls):
         try:
             import gui_lotto
-        except Exception as errore:  # noqa: BLE001 - la GUI puo' non essere importabile  # pragma: no cover
-            raise unittest.SkipTest(f"gui non importabile: {errore}")
+        except Exception as errore:  # la GUI puo' non essere importabile
+            raise unittest.SkipTest(f"gui non importabile: {errore}") from errore
         cls.gui = gui_lotto
         cls.tmp = Path(tempfile.mkdtemp(prefix="test-gui-"))
         _cartella_prove(cls.tmp)
@@ -132,8 +132,10 @@ class TestGui(unittest.TestCase):
             mappa = lotto.leggi_mappa(self.tmp / "uscita" / lotto.FILE_MAPPA)
             righe = [("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza;"
                       "voto_proposto;motivazione_voto")]
-            for riga in mappa.values():
-                righe.append(f"{riga['codice']};nessuno;nessuna;punti;feedback;media;6,5;motivo")
+            righe.extend(
+                f"{riga['codice']};nessuno;nessuna;punti;feedback;media;6,5;motivo"
+                for riga in mappa.values()
+            )
             app.txt_risposta.delete("1.0", "end")
             app.txt_risposta.insert("1.0", "\n".join(righe))
             app._salva_risposta()

@@ -17,6 +17,7 @@ Uso:
 """
 
 import argparse
+import contextlib
 import os
 import re
 import secrets
@@ -100,11 +101,9 @@ def stati_prove(revisione, codici):
     try:
         with os.scandir(revisione) as voci:
             for voce in voci:
-                try:
+                with contextlib.suppress(OSError):
                     if voce.is_file():
                         nomi.add(voce.name)
-                except OSError:
-                    continue
     except OSError:
         pass
     stati = {}
@@ -189,10 +188,8 @@ def azzera_lotto(uscita):
                 if file.is_file():
                     file.unlink()
                     eliminati.append(f"{cartella}/{file.name}")
-            try:
+            with contextlib.suppress(OSError):
                 percorso_cartella.rmdir()
-            except OSError:
-                pass
     for nome in (FILE_MAPPA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
                  FILE_VALUTAZIONI, FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA,
                  FILE_RICHIESTA_VOTO, FILE_MARCATORE):
@@ -332,10 +329,8 @@ def _pota_backup_mappa(cartella, massimo=MAX_BACKUP_MAPP):
     file_backup = sorted((p for p in voci if _e_backup_mappa(p)),
                          key=_data_file, reverse=True)
     for vecchio in file_backup[massimo:]:
-        try:
+        with contextlib.suppress(OSError):
             vecchio.unlink()
-        except OSError:
-            pass
 
 
 def _crittografia():
@@ -442,10 +437,8 @@ def decifra_mappa(uscita, password):
     if destinazione.is_file():
         _backup_mappa(uscita, destinazione)
     scrivi_testo_sicuro(destinazione, chiaro)
-    try:
+    with contextlib.suppress(OSError):
         cifrato.unlink()
-    except OSError:
-        pass
     return destinazione
 
 
@@ -724,19 +717,19 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
     voci_report = [None] * len(prove)
     da_estrarre = []
 
-    for indice, prova in enumerate(prove):  # noqa: PLR1704 - nome storico del ciclo
-        riga = mappa.get(prova.name)
+    for indice, percorso_prova in enumerate(prove):
+        riga = mappa.get(percorso_prova.name)
         if riga and e_esclusa(revisione, riga["codice"]):
             voci_report[indice] = {
                 "codice": riga["codice"],
-                "prova": prova.name,
+                "prova": percorso_prova.name,
                 "righe": ["- Esclusa dal docente (file .escluso): esclusione mantenuta, testo non rigenerato."],
             }
             continue
         if riga and _file_revisione(revisione, riga["codice"]).exists():
             voci_report[indice] = {
                 "codice": riga["codice"],
-                "prova": prova.name,
+                "prova": percorso_prova.name,
                 "righe": ["- Testo gia' presente in revisione/: non rigenerato (eventuali correzioni intatte)."],
             }
             continue
@@ -749,9 +742,9 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
                 stato = ("- Ignorata: prova nuova, va prima elaborata e revisionata "
                          "(rilancia senza --conferma-revisione).")
             voci_report[indice] = {"codice": riga["codice"] if riga else None,
-                                   "prova": prova.name, "righe": [stato]}
+                                   "prova": percorso_prova.name, "righe": [stato]}
             continue
-        da_estrarre.append((indice, prova))
+        da_estrarre.append((indice, percorso_prova))
 
     # Fase 1: estrazione (OCR/PDF) in parallelo su piu' prove; una prova rotta non blocca il lotto.
     risultati = []
@@ -773,10 +766,10 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
         cartella_revisione = Path(uscita) / CARTELLA_REVISIONE
         cartella_revisione.mkdir(parents=True, exist_ok=True)
         parti = []
-        for (indice, prova), (estrazione, errore) in risultati:
+        for (_indice, percorso_prova), (estrazione, errore) in risultati:
             if errore:
                 continue
-            parti.append(f"===== {Path(prova).name} =====\n{estrazione}\n")
+            parti.append(f"===== {Path(percorso_prova).name} =====\n{estrazione}\n")
         if parti:
             percorso_originale = cartella_revisione / "testo_originale.txt"
             precedente = ""
@@ -802,19 +795,17 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
         pass
 
     # Fase 2: codici, anonimizzazione e scritture, in ordine stabile come la cartella.
-    for (indice, prova), (estrazione, errore) in risultati:
+    for (indice, percorso_prova), (estrazione, errore) in risultati:
         if annulla is not None and annulla():
             raise RuntimeError("Operazione annullata dal docente.")
         if progresso is not None:
-            try:
+            with contextlib.suppress(Exception):  # un callback che fallisce non ferma il lotto
                 progresso(indice + 1, len(prove))
-            except Exception:  # noqa: BLE001, S110
-                pass
         if errore is not None:
-            voci_report[indice] = {"codice": None, "prova": prova.name,
+            voci_report[indice] = {"codice": None, "prova": percorso_prova.name,
                                    "righe": [f"- ERRORE di estrazione: {errore}"]}
             continue
-        riga = mappa.get(prova.name)
+        riga = mappa.get(percorso_prova.name)
         testo = estrazione.testo
         if riga:
             codice, nota = riga["codice"], riga["nota_abbinamento"]
@@ -822,15 +813,15 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
             codice = nuovo_codice(codici_usati)
             studente, nota = abbina_studente(testo, nomi, schemi_nomi)
             riga = {"codice": codice, "studente": studente,
-                    "file_originale": prova.name, "nota_abbinamento": nota}
-            mappa[prova.name] = riga
+                    "file_originale": percorso_prova.name, "nota_abbinamento": nota}
+            mappa[percorso_prova.name] = riga
 
         anonimizzato, conteggi, corrispondenze = anonimizza(testo, termini, schema_termini)
         da_ricontrollare = righe_da_ricontrollare(anonimizzato)
         scrivi_testo_sicuro(_file_revisione(revisione, codice), anonimizzato)
 
         righe_dettaglio = [
-            f"- File: {prova.name}",
+            f"- File: {percorso_prova.name}",
             (f"- Estrazione: {estrazione.tipo}, pagine {estrazione.pagine}, "
              f"OCR: {'si' if estrazione.ocr_usato else 'no'}"),
         ]
@@ -849,13 +840,11 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
                             for n, spie, testo_riga in da_ricontrollare]
         if nota:
             righe_dettaglio.append(f"- Abbinamento: {nota}")
-        voci_report[indice] = {"codice": codice, "prova": prova.name, "righe": righe_dettaglio}
+        voci_report[indice] = {"codice": codice, "prova": percorso_prova.name, "righe": righe_dettaglio}
 
     if progresso is not None:
-        try:
+        with contextlib.suppress(Exception):  # un callback che fallisce non ferma il lotto
             progresso(len(prove), len(prove))
-        except Exception:  # noqa: BLE001, S110
-            pass
 
     dettagli = [voce for voce in voci_report if voce is not None]
     _correggi_duplicati(mappa)

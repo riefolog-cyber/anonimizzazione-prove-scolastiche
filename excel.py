@@ -91,7 +91,7 @@ def _riga_xml(numero, valori, stile, altezza=None):
 
 def _altezza_riga(valori, larghezze) -> int:
     righe = 1
-    for valore, larghezza in zip(valori, larghezze):
+    for valore, larghezza in zip(valori, larghezze, strict=True):
         caratteri_per_riga = max(8, int(larghezza * 1.05))
         lunghezza = len(_testo_pulito(valore))
         righe = max(righe, math.ceil(lunghezza / caratteri_per_riga) if lunghezza else 1)

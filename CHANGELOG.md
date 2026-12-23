@@ -2,6 +2,21 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.1
+
+- **Sicurezza**: scansione DTD/entita' XML anche per contenuti UTF-16 senza BOM (prima il
+  controllo sui byte poteva essere aggirato); protezione CSV estesa a ogni spazio Unicode
+  prima di `=`, `+`, `-`, `@`.
+- **Prestazioni e robustezza**: percorsi Tesseract/Poppler aggiunti al PATH confrontando i
+  componenti (nessun falso positivo da sottostringhe); senza Pillow l'OCR usa l'originale
+  senza copiarlo; l'editor non si blocca se autosave o file non sono verificabili e chiede
+  conferma prima di sovrascrivere uno stato non leggibile.
+- **Manutenzione**: `contextlib.suppress`, `zip(..., strict=True)`, `dict.fromkeys` e
+  comprehension al posto di cicli e `try`/`except`; rimossa la funzione inutilizzata
+  `leggi_testo`; URL del repository aggiornato; `pubblica.bat` legge versione e tag da
+  `comuni.VERSIONE`; ruff pulito (anche con regole estese BLE/PERF); 113 test verdi
+  (94 di logica + 19 GUI).
+
 ## 0.41.0
 
 - **Grafica**: restyling completo della GUI con palette indaco/viola e accento ambra, testata blu

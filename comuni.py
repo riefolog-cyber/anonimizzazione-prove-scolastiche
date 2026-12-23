@@ -7,6 +7,7 @@
   dell'agente IA e' testo esterno e non deve mai diventare una formula.
 """
 
+import contextlib
 import csv
 import io
 import os
@@ -27,7 +28,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.41.0"
+VERSIONE = "0.41.1"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 
@@ -61,7 +62,7 @@ def testo_sicuro_csv(valore):
     ignorano gli spazi prima di valutare una cella come formula.
     """
     testo = _RE_CARATTERI_INVISIBILI.sub(" ", "" if valore is None else str(valore))
-    inizio = testo.lstrip(" \t\r\n\ufeff")[:1]
+    inizio = testo.lstrip()[:1]
     if testo[:1] in ("\t", "\r") or inizio in ("=", "+", "-", "@"):
         return "'" + testo
     return testo
@@ -80,22 +81,14 @@ def scrivi_bytes_sicuro(percorso, dati):
             os.fsync(file.fileno())
         os.replace(temporaneo, percorso)
     except BaseException:
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(temporaneo)
-        except OSError:
-            pass
         raise
 
 
 def scrivi_testo_sicuro(percorso, testo, encoding="utf-8"):
     """Scrittura atomica di testo (nessun file troncato se il programma viene chiuso a meta')."""
     scrivi_bytes_sicuro(percorso, testo.encode(encoding))
-
-
-def leggi_testo(percorso, encoding="utf-8-sig"):
-    """Legge un file di testo; se non e' UTF-8 ripiega su cp1252 (file ANSI)."""
-    dati = Path(percorso).read_bytes()
-    return _decodifica_testo(dati, encoding)
 
 
 def _decodifica_testo(dati, encoding="utf-8-sig"):
@@ -134,12 +127,12 @@ def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):
     except UnicodeDecodeError:
         # file modificato a mano e salvato in ANSI (es. Blocco note su Windows)
         testo = dati.decode("cp1252", errors="replace")
-    righe = []
-    for riga in csv.DictReader(io.StringIO(testo, newline=""), delimiter=delimiter):
-        # Righe malformate (colonne in eccesso o mancanti): niente chiave None o valori None
-        righe.append({chiave: (valore if valore is not None else "")
-                      for chiave, valore in riga.items() if chiave is not None})
-    return righe
+    # Righe malformate (colonne in eccesso o mancanti): niente chiave None o valori None
+    return [
+        {chiave: (valore if valore is not None else "")
+         for chiave, valore in riga.items() if chiave is not None}
+        for riga in csv.DictReader(io.StringIO(testo, newline=""), delimiter=delimiter)
+    ]
 
 
 def bundle_chiede_voto(percorso, limite=262_144):

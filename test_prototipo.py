@@ -125,6 +125,7 @@ class TestComuni(unittest.TestCase):
         # celle con spazi iniziali prima di = + - @ (Excel/LibreOffice li ignorano)
         self.assertTrue(comuni.testo_sicuro_csv(" =SOMMA(A1)").startswith("'"))
         self.assertTrue(comuni.testo_sicuro_csv("  - nota").startswith("'"))
+        self.assertTrue(comuni.testo_sicuro_csv("\u00a0=SOMMA(A1)").startswith("'"))
         self.assertEqual(comuni.testo_sicuro_csv("nota -1"), "nota -1")
         # caratteri invisibili e di controllo non devono nascondere una formula
         self.assertEqual(comuni.testo_sicuro_csv("ciao\u200bmondo"), "ciao mondo")
@@ -160,7 +161,7 @@ class TestComuni(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "classe_ansi.txt"
             percorso.write_bytes("Niccolò Verdi\r\n".encode("cp1252"))
-            self.assertEqual(comuni.leggi_testo(percorso).strip(), "Niccolò Verdi")
+            self.assertEqual(comuni.leggi_testo_limitato(percorso).strip(), "Niccolò Verdi")
             self.assertEqual(lotto.carica_classe(percorso), ["Niccolò Verdi"])
 
     def test_lettura_testo_limitato(self):
@@ -982,6 +983,7 @@ class TestTrascodifica(unittest.TestCase):
         self.assertEqual(trascodifica._ripristina_cella("' - nota"), " - nota")
         self.assertEqual(trascodifica._ripristina_cella("'=x"), "=x")
         self.assertEqual(trascodifica._ripristina_cella("'\t=nota"), "\t=nota")
+        self.assertEqual(trascodifica._ripristina_cella("'\u00a0=x"), "\u00a0=x")
         self.assertEqual(trascodifica._ripristina_cella("normale"), "normale")
         self.assertEqual(trascodifica._ripristina_cella(""), "")
 
@@ -1152,6 +1154,19 @@ class TestEstrazione(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 estrai_testo(percorso)
 
+    def test_xml_utf16_senza_bom_con_dtd_rifiutato(self):
+        xml = ('<?xml version="1.0" encoding="UTF-16"?>'
+               '<!DOCTYPE foo [<!ENTITY x "testo">]>'
+               '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+               '<w:body><w:p><w:r><w:t>&x;</w:t></w:r></w:p></w:body></w:document>')
+        for codifica in ("utf-16-le", "utf-16-be"):
+            with self.subTest(codifica=codifica), tempfile.TemporaryDirectory() as tmp:
+                percorso = Path(tmp) / f"utf16_{codifica}.docx"
+                with zipfile.ZipFile(percorso, "w") as pacchetto:
+                    pacchetto.writestr("word/document.xml", xml.encode(codifica))
+                with self.assertRaises(RuntimeError):
+                    estrai_testo(percorso)
+
     def test_ordine_pagine_naturale(self):
         import estrai_testo as modulo
         pagine = [Path("pagina-10.png"), Path("pagina-2.png"), Path("pagina-1.png")]
@@ -1196,6 +1211,48 @@ class TestEstrazione(unittest.TestCase):
                 self.assertEqual(len(immagini), 100)
             finally:
                 modulo._ha, modulo._esegui = originale_ha, originale_esegui
+
+    @unittest.skipUnless(os.name == "nt", "percorsi tipici di Windows")
+    def test_percorsi_comuni_confronto_per_componenti(self):
+        import estrai_testo as modulo
+        originale_aggiunti = modulo._percorsi_aggiunti
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            tesseract = base / "Tesseract-OCR"
+            tesseract.mkdir()
+            (base / "Programs" / "Tesseract-OCR").mkdir(parents=True)
+            ambiente = {
+                "PROGRAMFILES": str(base),
+                "PROGRAMFILES(X86)": str(base),
+                "LOCALAPPDATA": str(base),
+                "USERPROFILE": str(base),
+                "PATH": str(tesseract) + "-altra",
+            }
+            with mock.patch.dict(os.environ, ambiente):
+                try:
+                    modulo._percorsi_aggiunti = False
+                    modulo.aggiungi_percorsi_comuni()
+                    voci = os.environ["PATH"].split(os.pathsep)
+                    self.assertEqual(voci.count(str(tesseract)), 1)
+                    self.assertEqual(voci.count(str(base / "Programs" / "Tesseract-OCR")), 1)
+                    modulo._percorsi_aggiunti = False
+                    modulo.aggiungi_percorsi_comuni()
+                    voci = os.environ["PATH"].split(os.pathsep)
+                    self.assertEqual(voci.count(str(tesseract)), 1)
+                    self.assertEqual(voci.count(str(base / "Programs" / "Tesseract-OCR")), 1)
+                finally:
+                    modulo._percorsi_aggiunti = originale_aggiunti
+
+    def test_prepara_immagine_senza_pillow_non_copia(self):
+        import estrai_testo as modulo
+        with tempfile.TemporaryDirectory() as tmp:
+            sorgente = Path(tmp) / "originale.png"
+            sorgente.write_bytes(b"x")
+            destinazione = Path(tmp) / "pagina.png"
+            with mock.patch.dict("sys.modules", {"PIL": None}):
+                pronto = modulo._prepara_immagine(sorgente, destinazione)
+            self.assertEqual(pronto, sorgente)
+            self.assertFalse(destinazione.exists())
 
     def test_ocr_tsv_raggruppa_righe_e_confidenza(self):
         import estrai_testo as modulo

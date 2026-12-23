@@ -14,9 +14,11 @@ if errorlevel 1 goto test_falliti
 
 echo.
 echo Salvataggio e pubblicazione...
+for /f "usebackq delims=" %%v in (`python -c "import comuni; print(comuni.VERSIONE)"`) do set "VERSIONE=%%v"
+if not defined VERSIONE goto versione_non_letta
 git add -A
-git commit -m "Versione 0.40.2: limiti lettura mappa cifrata, rotazione backup mappa"
-git tag v0.40.2
+git commit -m "Versione %VERSIONE%"
+git tag "v%VERSIONE%"
 git push
 git push --tags
 echo.
@@ -35,6 +37,13 @@ exit /b 1
 :senza_python
 echo.
 echo Python non trovato nel PATH.
+echo.
+pause
+exit /b 1
+
+:versione_non_letta
+echo.
+echo Versione non letta da comuni.py: pubblicazione annullata.
 echo.
 pause
 exit /b 1
