@@ -20,6 +20,7 @@ DELIMITATORE_CSV = ";"
 
 # Nomi dei file prodotti dal lotto, condivisi da lotto.py, trascodifica.py e GUI.
 FILE_MAPPA = "NON_CONDIVIDERE_mappa_identita.csv"
+FILE_MAPPA_CIFRATA = FILE_MAPPA + ".enc"
 FILE_RAPPORTO = "NON_CONDIVIDERE_rapporto_revisione.md"
 FILE_BUNDLE = "DA_CONDIVIDERE_con_agente.md"
 FILE_VALUTAZIONI = "NON_CONDIVIDERE_valutazioni_da_confermare.csv"
@@ -28,7 +29,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.41.2"
+VERSIONE = "0.41.3"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 
@@ -98,18 +99,23 @@ def _decodifica_testo(dati, encoding="utf-8-sig"):
         return dati.decode("cp1252", errors="replace")
 
 
-def leggi_testo_limitato(percorso, massimo=MAX_FILE_CONFIGURAZIONE, etichetta="file"):
-    """Legge un file di testo con limite in byte, anche se il file cresce durante la lettura.
-
-    Usa UTF-8 con BOM oppure ripiega su cp1252 (file ANSI). Solleva RuntimeError se supera il limite.
-    """
+def leggi_bytes_limitato(percorso, massimo=MAX_FILE_CSV, etichetta="file"):
+    """Legge un file binario con limite in byte, anche se il file cresce durante la lettura."""
     percorso = Path(percorso)
     with percorso.open("rb") as file:
         dati = file.read(massimo + 1)
     if len(dati) > massimo:
         raise RuntimeError(
             f"File {etichetta} troppo grande (oltre {massimo} byte): {percorso}")
-    return _decodifica_testo(dati)
+    return dati
+
+
+def leggi_testo_limitato(percorso, massimo=MAX_FILE_CONFIGURAZIONE, etichetta="file"):
+    """Legge un file di testo con limite in byte (difesa da file enormi).
+
+    Usa UTF-8 con BOM oppure ripiega su cp1252 (file ANSI). Solleva RuntimeError se supera il limite.
+    """
+    return _decodifica_testo(leggi_bytes_limitato(percorso, massimo, etichetta))
 
 
 def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):

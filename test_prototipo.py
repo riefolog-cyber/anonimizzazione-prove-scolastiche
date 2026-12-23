@@ -215,6 +215,7 @@ class TestComuni(unittest.TestCase):
 
     def test_nomi_file_condivisi(self):
         self.assertEqual(lotto.FILE_MAPPA, comuni.FILE_MAPPA)
+        self.assertEqual(lotto.FILE_MAPPA_CIFRATA, comuni.FILE_MAPPA_CIFRATA)
         self.assertEqual(lotto.FILE_BUNDLE, comuni.FILE_BUNDLE)
         self.assertEqual(lotto.FILE_RAPPORTO, comuni.FILE_RAPPORTO)
         self.assertEqual(trascodifica.FILE_MAPPA, comuni.FILE_MAPPA)
@@ -463,6 +464,12 @@ class TestLotto(unittest.TestCase):
         (backup / "tabella_vecchia.csv").write_text("x", encoding="utf-8")
         html = lotto.esporta_rapporto_html(self.uscita)
         self.assertTrue(html.is_file())
+        contenuto_html = html.read_text(encoding="utf-8")
+        self.assertIn("#F7F3EE", contenuto_html)
+        self.assertIn("#241322", contenuto_html)
+        self.assertIn("#D99A2B", contenuto_html)
+        self.assertNotIn("#0F172A", contenuto_html)
+        self.assertNotIn("#10B981", contenuto_html)
         eliminati = lotto.azzera_lotto(self.uscita)
         self.assertFalse(feedback.exists())
         self.assertFalse(backup.exists())
@@ -496,6 +503,21 @@ class TestLotto(unittest.TestCase):
         self.assertFalse((self.uscita / lotto.FILE_MAPPA).exists())
         self.assertFalse((self.uscita / lotto.FILE_RAPPORTO).exists())
         self.assertEqual(list(revisione.glob("*.txt")), [bloccato])
+
+    def test_lotto_gestisce_e_azzera_mappa_cifrata(self):
+        uscita = self.base / "con-mappa-cifrata"
+        uscita.mkdir()
+        (uscita / lotto.FILE_MAPPA).write_text("m", encoding="utf-8")
+        (uscita / comuni.FILE_MAPPA_CIFRATA).write_bytes(b"cifrato")
+        self.assertTrue(lotto.cartella_lotto_gestita(uscita))
+        eliminati = lotto.azzera_lotto(uscita)
+        self.assertIn(comuni.FILE_MAPPA_CIFRATA, eliminati)
+        self.assertFalse((uscita / comuni.FILE_MAPPA_CIFRATA).exists())
+
+        solo_cifrata = self.base / "solo-mappa-cifrata"
+        solo_cifrata.mkdir()
+        (solo_cifrata / comuni.FILE_MAPPA_CIFRATA).write_bytes(b"cifrato")
+        self.assertTrue(lotto.cartella_lotto_gestita(solo_cifrata))
 
     def test_backup_mappa_nomi_univoci_stesso_istante(self):
         self._elabora()
@@ -618,6 +640,18 @@ class TestLotto(unittest.TestCase):
         backup = list((uscita / comuni.CARTELLA_BACKUP).glob(f"{lotto.FILE_MAPPA}.*.bak"))
         self.assertEqual(len(backup), 1)
         self.assertIn("mappa modificata", backup[0].read_text(encoding="utf-8"))
+
+    def test_decifra_mappa_rifiuta_file_troppo_grande(self):
+        uscita = self.base / "cifrata-grande"
+        uscita.mkdir()
+        originale = lotto.MAX_FILE_CSV
+        try:
+            lotto.MAX_FILE_CSV = 8
+            (uscita / comuni.FILE_MAPPA_CIFRATA).write_bytes(b"x" * (8 + 16 + 1))
+            with self.assertRaisesRegex(RuntimeError, "troppo grande"):
+                lotto.decifra_mappa(uscita, "pw")
+        finally:
+            lotto.MAX_FILE_CSV = originale
 
     def test_crittografia_mancante_messaggio_chiaro(self):
         originale = __import__
@@ -1344,6 +1378,30 @@ class TestEstrazione(unittest.TestCase):
             self.assertEqual(risultato.tipo, "testo")
             self.assertFalse(risultato.ocr_usato)
             self.assertEqual(risultato.testo, "Ciao mondo àèì")
+
+    def test_txt_non_interroga_tesseract_per_la_lingua(self):
+        import estrai_testo as modulo
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "prova.txt"
+            percorso.write_text("Solo testo.", encoding="utf-8")
+            finta = mock.MagicMock(side_effect=AssertionError("tesseract non deve essere chiamato"))
+            with mock.patch.object(modulo, "_lingua_ocr", finta):
+                risultato = modulo.estrai_testo(percorso)
+            self.assertEqual(risultato.testo, "Solo testo.")
+            finta.assert_not_called()
+
+    def test_pdf_con_testo_non_interroga_tesseract_per_la_lingua(self):
+        import estrai_testo as modulo
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "prova.pdf"
+            percorso.write_bytes(b"%PDF-1.4")
+            finta = mock.MagicMock(side_effect=AssertionError("tesseract non deve essere chiamato"))
+            with (mock.patch.object(modulo, "_testo_pdf_incorporato",
+                                    return_value="Testo presente nel PDF. " * 10),
+                  mock.patch.object(modulo, "_lingua_ocr", finta)):
+                risultato = modulo.estrai_testo(percorso)
+            self.assertEqual(risultato.tipo, "PDF con testo")
+            finta.assert_not_called()
 
     def test_txt_con_bom(self):
         with tempfile.TemporaryDirectory() as tmp:

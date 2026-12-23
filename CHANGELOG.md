@@ -2,6 +2,24 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.3
+
+- **Prestazioni**: la lingua OCR viene interrogata solo quando serve (immagini o PDF
+  scansionati, non per TXT/DOCX/ODT o PDF con testo incorporato); i pulsanti secondari
+  della GUI vengono individuati una sola volta e filtrati se distrutti; gli indicatori
+  OCR/PDF non vengono riconfigurati se lo stato non cambia; rimossa una `stat()` ridondante
+  nella creazione del file per l'IA; lettura del file cifrato tramite l'helper condiviso
+  `leggi_bytes_limitato`.
+- **Robustezza e coerenza**: il nome del file cifrato della mappa (`FILE_MAPPA_CIFRATA`) è
+  condiviso in `comuni.py`; "Svuota lotto." riconosce e rimuove anche la mappa cifrata
+  (anche quando resta solo il file `.enc`); il rapporto HTML esportato usa la palette "carta
+  e bordeaux" (fondo avorio, testata prugna, accento oro); rimosso il parametro inutilizzato
+  `progresso_queue` da `_fine_lavoro`.
+- **Test**: 124 test verdi (102 di logica + 22 GUI); `ruff check .` pulito. Nuovi test per
+  lingua OCR non interrogata su TXT/PDF con testo, azzeramento con mappa cifrata, limite del
+  file cifrato, palette del rapporto HTML, cache dei pulsanti secondari e degli indicatori
+  OCR/PDF.
+
 ## 0.41.2
 
 - **Grafica**: nuovo tema **"carta e bordeaux"** (fondo avorio, superfici bianche, testata

@@ -38,6 +38,7 @@ from comuni import (
     CARTELLA_FEEDBACK,
     FILE_BUNDLE,
     FILE_MAPPA,
+    FILE_MAPPA_CIFRATA,
     FILE_RAPPORTO,
     FILE_RICHIESTA_VOTO,
     FILE_RISPOSTA,
@@ -47,6 +48,7 @@ from comuni import (
     MAX_FILE_CSV,
     VERSIONE,
     codice_valido,
+    leggi_bytes_limitato,
     leggi_righe_csv,
     leggi_testo_limitato,
     scrivi_bytes_sicuro,
@@ -155,7 +157,7 @@ def cartella_lotto_gestita(uscita):
         return False
     if (uscita / FILE_MARCATORE).exists():
         return True
-    nomi_ammessi = {FILE_MAPPA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
+    nomi_ammessi = {FILE_MAPPA, FILE_MAPPA_CIFRATA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
                     FILE_VALUTAZIONI, FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA,
                     FILE_RICHIESTA_VOTO, FILE_MARCATORE, CARTELLA_REVISIONE,
                     CARTELLA_FEEDBACK, CARTELLA_BACKUP}
@@ -163,7 +165,7 @@ def cartella_lotto_gestita(uscita):
         voci = {voce.name for voce in uscita.iterdir()}
     except OSError:
         return False
-    return FILE_MAPPA in voci and voci <= nomi_ammessi
+    return bool(voci & {FILE_MAPPA, FILE_MAPPA_CIFRATA}) and voci <= nomi_ammessi
 
 
 def azzera_lotto(uscita):
@@ -195,7 +197,7 @@ def azzera_lotto(uscita):
                         eliminati.append(f"{cartella}/{file.name}")
             with contextlib.suppress(OSError):
                 percorso_cartella.rmdir()
-    for nome in (FILE_MAPPA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
+    for nome in (FILE_MAPPA, FILE_MAPPA_CIFRATA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
                  FILE_VALUTAZIONI, FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA,
                  FILE_RICHIESTA_VOTO, FILE_MARCATORE):
         percorso = uscita / nome
@@ -391,9 +393,9 @@ def esporta_rapporto_html(uscita):
             "<meta name='viewport' content='width=device-width, initial-scale=1'>"
             "<title>Rapporto di revisione</title>"
             "<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:900px;margin:20px auto;"
-            "padding:0 16px;color:#0F172A;line-height:1.55;}h2{color:#0F172A;"
-            "border-bottom:2px solid #10B981;padding-bottom:4px;margin-top:26px;}"
-            "p{margin:4px 0;}@media print{body{margin:0;max-width:none;}}</style>"
+            "padding:0 16px;background:#F7F3EE;color:#241322;line-height:1.55;}h2{color:#241322;"
+            "border-bottom:2px solid #D99A2B;padding-bottom:4px;margin-top:26px;}"
+            "p{margin:4px 0;}@media print{body{margin:0;max-width:none;background:#FFFFFF;}}</style>"
             "</head><body>" + "\n".join(righe_html) + "</body></html>")
     destinazione = uscita / FILE_RAPPORTO_HTML
     scrivi_testo_sicuro(destinazione, html)
@@ -414,7 +416,7 @@ def cifra_mappa(uscita, password):
                             PBKDF2_ITERAZIONI)
     dati = leggi_testo_limitato(mappa, MAX_FILE_CSV, "mappa identita'").encode("utf-8")
     cifrato = salt + fernet.encrypt(dati)
-    destinazione = uscita / (FILE_MAPPA + ".enc")
+    destinazione = uscita / FILE_MAPPA_CIFRATA
     scrivi_bytes_sicuro(destinazione, cifrato)
     return destinazione
 
@@ -424,13 +426,14 @@ def decifra_mappa(uscita, password):
     if not password:
         raise RuntimeError("Password vuota: indica la password della mappa cifrata.")
     uscita = Path(uscita)
-    cifrato = uscita / (FILE_MAPPA + ".enc")
+    cifrato = uscita / FILE_MAPPA_CIFRATA
     if not cifrato.is_file():
         raise RuntimeError("File cifrato non trovato.")
-    with cifrato.open("rb") as file:
-        dati = file.read(MAX_FILE_CSV + 17)
-    if len(dati) > MAX_FILE_CSV + 16:
-        raise RuntimeError(f"File cifrato troppo grande (limite {MAX_FILE_CSV} byte): {cifrato}")
+    try:
+        dati = leggi_bytes_limitato(cifrato, MAX_FILE_CSV + 16, "cifrato")
+    except RuntimeError as errore:
+        raise RuntimeError(
+            f"File cifrato troppo grande (limite {MAX_FILE_CSV} byte): {cifrato}") from errore
     if len(dati) <= 16:
         raise RuntimeError("File cifrato non valido o danneggiato.")
     salt, corpo = dati[:16], dati[16:]
@@ -523,10 +526,6 @@ def crea_bundle(uscita, revisione, mappa, consegna, griglia, proponi_voto=False,
                             "file_originale": riga["file_originale"],
                             "motivo": motivo})
             continue
-        try:
-            file_testo.stat()
-        except OSError as errore:
-            raise RuntimeError(f"Testo in revisione non leggibile ({file_testo}): {errore}") from errore
         try:
             testo_prova = leggi_testo_limitato(file_testo, MAX_TESTO_FILE,
                                                f"testo revisionato {riga['codice']}").strip()

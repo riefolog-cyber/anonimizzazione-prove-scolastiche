@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.2** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.3** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -259,9 +259,9 @@ file (con le correzioni del docente) invece di rigenerarlo.
   viene chiuso a metà); CSV in UTF-8 con BOM, separati da `;`, pronti per Excel. In lettura i
   CSV tollerano BOM e file salvati in ANSI (es. modificati con il Blocco note).
 - **Azzeramento sicuro**: "Svuota lotto…" agisce solo su cartelle riconosciute come lotto
-  (marcatore `.lotto-docente` o soli file previsti, incluso `rapporto_revisione.html`),
-  rimuove anche le schede feedback e non tocca altre cartelle; eventuali collegamenti
-  simbolici non vengono seguiti.
+  (marcatore `.lotto-docente` o soli file previsti, incluso `rapporto_revisione.html` e
+  `NON_CONDIVIDERE_mappa_identita.csv.enc`), rimuove anche la mappa cifrata, le schede
+  feedback e non tocca altre cartelle; eventuali collegamenti simbolici non vengono seguiti.
 - **Temporanei**: le pagine OCR create in locale stanno in una cartella temporanea e vengono
   eliminate al termine; gli originali non vengono modificati né copiati nell'uscita.
 - **OCR robusto**: output di Tesseract e Poppler decodificato in UTF-8 esplicito (accenti
@@ -323,7 +323,11 @@ file (con le correzioni del docente) invece di rigenerarlo.
   dimensione o colori; l'hover sullo stepper usa una cache (nessuna lettura dal disco);
   filtro e ordinamento precalcolano una sola volta le chiavi senza accenti; la finestra
   Diff inserisce il testo a blocchi; l'Excel ripulisce ogni cella una sola volta per XML e
-  altezza riga; la scansione DTD XML lavora sui byte (meno memoria).
+  altezza riga; la scansione DTD XML lavora sui byte (meno memoria); la lingua OCR viene
+  interrogata solo quando serve (immagini o PDF scansionati) e non per TXT, DOCX, ODT o PDF
+  con testo incorporato; i pulsanti secondari della GUI sono individuati una sola volta e
+  filtrati se distrutti; gli indicatori OCR/PDF non vengono riconfigurati se lo stato non
+  cambia; il bundle non fa una `stat()` ridondante prima di leggere ogni testo revisionato.
 
 ## Struttura del progetto
 
@@ -363,13 +367,13 @@ marcatore `.lotto-docente`.
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 98 test di logica
-python -m unittest test_gui -v          # 20 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 102 test di logica
+python -m unittest test_gui -v          # 22 test dell'interfaccia (finestra nascosta)
 ```
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-98 test di logica (pochi secondi) + 20 test GUI (saltati se non c'è un desktop):
+102 test di logica (pochi secondi) + 22 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -405,7 +409,9 @@ decifratura mappa (formato legacy, password errata/vuota, backup del chiaro, lib
 `cryptography` mancante), risposta troncata, conservazione di `testo_originale.txt` e
 estrazione OCR da TSV, azzeramento che continua con un file bloccato, backup della mappa e
 della tabella con nomi univoci nello stesso istante, cella CSV molto lunga e codice
-sconosciuto con lettera accentata.
+sconosciuto con lettera accentata, lingua OCR non interrogata per TXT e PDF con testo
+incorporato, azzeramento con mappa cifrata, limite del file cifrato, palette del rapporto
+HTML e cache degli indicatori OCR/PDF.
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
@@ -420,7 +426,8 @@ anteprima tabella, salvataggio della risposta, annulla/ripeti nell'editor, blocc
 salvataggio se il file non è stato letto e ricarica dell'anteprima; barra di avanzamento
 con ✓ dopo i passi; cartella di uscita dentro la cartella prove bloccata; filtro senza
 accenti e finestra Diff con originale/anonimizzato; apertura consentita solo per cartelle
-e formati noti (eseguibili bloccati).
+e formati noti (eseguibili bloccati); cache dei pulsanti secondari con filtro dei widget
+distrutti e degli indicatori OCR/PDF.
 
 ## Limiti
 

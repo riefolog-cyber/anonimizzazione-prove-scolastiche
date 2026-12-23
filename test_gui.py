@@ -474,6 +474,42 @@ class TestGui(unittest.TestCase):
             sys.stdout, sys.stderr = stdout, stderr
             app.destroy()
 
+    def test_cache_pulsanti_secondari(self):
+        app = self._nuova_app()
+        try:
+            pulsanti = app._pulsanti_secondari()
+            self.assertTrue(pulsanti)
+            self.assertEqual(app._pulsanti_secondari(), pulsanti)
+            self.assertIsNotNone(app._cache_pulsanti_secondari)
+            vittima = pulsanti[-1]
+            vittima.destroy()
+            rimasti = app._pulsanti_secondari()
+            self.assertNotIn(vittima, rimasti)
+            self.assertEqual(len(rimasti), len(pulsanti) - 1)
+        finally:
+            app.destroy()
+
+    def test_chip_non_riconfigurati_se_invariati(self):
+        app = self._nuova_app()
+        try:
+            self.assertIsNotNone(app._stato_chip)
+            with mock.patch.object(app.chip_ocr, "configure",
+                                   wraps=app.chip_ocr.configure) as configura:
+                app._aggiorna_chip()
+                configura.assert_not_called()
+            reale = self.gui.estrai_testo.strumenti_disponibili()
+            invertito = {"ocr": not reale["ocr"], "pdf": not reale["pdf"]}
+            with (mock.patch.object(self.gui.estrai_testo, "strumenti_disponibili",
+                                    return_value=invertito),
+                  mock.patch.object(app.chip_ocr, "configure",
+                                    wraps=app.chip_ocr.configure) as configura):
+                app._aggiorna_chip()
+                self.assertEqual(configura.call_count, 1)
+                app._aggiorna_chip()
+                self.assertEqual(configura.call_count, 1)
+        finally:
+            app.destroy()
+
     def test_bundle_contiene_voto(self):
         """_bundle_contiene_voto: None se il file manca, True/False in base all'intestazione."""
         cartella = self.tmp / "bundle-voce"

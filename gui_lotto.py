@@ -852,6 +852,8 @@ class App(tk.Tk):
         self._timer_filtro = None
         self._ordinamento = ("codice", False)
         self._cache_mappa = (None, {})
+        self._cache_pulsanti_secondari = None
+        self._stato_chip = None
         self._stati_correnti = {}
         self._filtro_stato = None
         self._card_frames = {}
@@ -1312,6 +1314,10 @@ class App(tk.Tk):
 
     def _aggiorna_chip(self):
         strumenti = estrai_testo.strumenti_disponibili()
+        stato = (strumenti["ocr"], strumenti["pdf"])
+        if stato == self._stato_chip:
+            return
+        self._stato_chip = stato
         for etichetta, widget, disponibile in (
             ("OCR immagini", self.chip_ocr, strumenti["ocr"]),
             ("PDF", self.chip_pdf, strumenti["pdf"]),
@@ -2494,6 +2500,16 @@ class App(tk.Tk):
 
     def _pulsanti_secondari(self):
         """Pulsanti delle card (esclusi i tre principali e quelli legati alla selezione)."""
+        cache = self._cache_pulsanti_secondari
+        if cache is not None:
+            vivi = []
+            for pulsante in cache:
+                with contextlib.suppress(tk.TclError):
+                    if pulsante.winfo_exists():
+                        vivi.append(pulsante)
+            if len(vivi) != len(cache):
+                self._cache_pulsanti_secondari = vivi
+            return vivi
         esclusi = set(self._pulsanti)
         esclusi.update((self.btn_modifica, self.btn_escludi, self.btn_studente))
         annulla = getattr(self, "_btn_annulla", None)
@@ -2514,7 +2530,8 @@ class App(tk.Tk):
                 visita(figlio)
 
         visita(self)
-        return trovati
+        self._cache_pulsanti_secondari = trovati
+        return list(trovati)
 
     def _abilita_secondari(self, attivo):
         stato = "normal" if attivo else "disabled"
@@ -2665,9 +2682,9 @@ class App(tk.Tk):
             with contextlib.suppress(tk.TclError):
                 self.after(80, lambda: self._attendi_lavoro(dopo, risultati, progresso_queue))
             return
-        self._fine_lavoro(dopo, esito, errore, traccia, progresso_queue)
+        self._fine_lavoro(dopo, esito, errore, traccia)
 
-    def _fine_lavoro(self, dopo, esito, errore, traccia, progresso_queue=None):
+    def _fine_lavoro(self, dopo, esito, errore, traccia):
         self._occupato = False
         with contextlib.suppress(tk.TclError):
             self.progresso.stop()

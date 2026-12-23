@@ -358,7 +358,6 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
     if not percorso.is_file():
         raise FileNotFoundError(f"File non trovato: {percorso}")
     ext = percorso.suffix.lower()
-    lingua = lingua_ocr or _lingua_ocr()
 
     if ext == ".txt":
         try:
@@ -374,6 +373,7 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
         return RisultatoEstrazione(_testo_odt(percorso), "ODT")
 
     if ext in ESTENSIONI_IMMAGINE:
+        lingua = lingua_ocr or _lingua_ocr()
         testo, conf = _ocr_immagine(percorso, lingua)
         return RisultatoEstrazione(testo, "immagine OCR", 1, True, conf, _avviso_confidenza(conf))
 
@@ -385,6 +385,7 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
             pagine = max(1, incorporato.count("\f") + (0 if incorporato.endswith("\f") else 1))
             return RisultatoEstrazione(incorporato.replace("\f", "\n"), "PDF con testo", pagine)
         # PDF scansionato: renderizza le pagine e applica OCR locale in parallelo.
+        lingua = lingua_ocr or _lingua_ocr()
         with tempfile.TemporaryDirectory(prefix="pdf-ocr-") as tmp:
             immagini = _pagine_pdf_come_immagini(percorso, Path(tmp))
             if not immagini:
