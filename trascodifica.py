@@ -33,11 +33,15 @@ from comuni import (
     FILE_BUNDLE,
     FILE_MAPPA,
     FILE_VALUTAZIONI,
+    FILE_VALUTAZIONI_XLSX,
+    MAX_FILE_CSV,
     NOMI_RISERVATI_WINDOWS,
     VERSIONE,
     bundle_chiede_voto,
     codice_valido,
+    leggi_bytes_limitato,
     leggi_righe_csv,
+    scrivi_bytes_sicuro,
     scrivi_righe_csv,
     scrivi_testo_sicuro,
 )
@@ -61,6 +65,8 @@ CAMPI_TABELLA = [
     "voto_docente", "decisione_docente", "note_docente",
 ]
 NESSUNA_RISPOSTA = "NESSUN ESITO DALLA RISPOSTA"
+PREFISSO_BACKUP_TABELLA = f"{Path(FILE_VALUTAZIONI).stem}_"
+BLOCCO_GRAFICO = "\u2588"
 MAX_LUNGHEZZA_CELLA = 4000
 MAX_DIMENSIONE_RISPOSTA = 2_000_000  # oltre: la risposta viene troncata (difesa da file enormi)
 # Include marcatori bidirezionali e caratteri invisibili: possono nascondere il testo reale in Excel.
@@ -76,6 +82,27 @@ def _pulisci(testo):
     if len(testo) > MAX_LUNGHEZZA_CELLA:
         testo = testo[:MAX_LUNGHEZZA_CELLA].rstrip() + " [...]"
     return testo
+
+
+def _voto_numerico(valore):
+    """Voto 0-10 come numero (accetta virgola, punto e '/10'); None se assente o non valido."""
+    testo = _ripristina_cella(valore).strip().lower()
+    if not testo or testo in ("nessuno", "nessuna", "n/d", "-"):
+        return None
+    numero = testo.replace(",", ".")
+    if numero.endswith("/10"):
+        numero = numero[:-3].strip()
+    if not _RE_VOTO_NUMERICO.fullmatch(numero):
+        return None
+    try:
+        numero_float = float(numero)
+    except ValueError:
+        return None
+    return numero_float if 0 <= numero_float <= 10 else None
+
+
+def _formatta_voto(valore):
+    return f"{round(valore, 2):g}".replace(".", ",")
 
 
 def _normalizza_voto(valore):
@@ -94,7 +121,7 @@ def _normalizza_voto(valore):
         return testo[:40]
     if not 0 <= valore_numerico <= 10:
         return ""
-    return f"{round(valore_numerico, 2):g}".replace(".", ",")
+    return _formatta_voto(valore_numerico)
 
 
 def leggi_mappa(percorso):
@@ -281,6 +308,75 @@ def _backup_tabella(percorsi):
     return creati
 
 
+def elenco_backup_tabella(uscita):
+    """Backup CSV della tabella trovati in backup/, dal piu' recente al piu' vecchio."""
+    cartella = Path(uscita) / CARTELLA_BACKUP
+    try:
+        voci = [
+            voce for voce in cartella.iterdir()
+            if not voce.is_symlink() and voce.is_file()
+            and voce.suffix.lower() == ".csv"
+            and voce.name.startswith(PREFISSO_BACKUP_TABELLA)
+        ]
+    except OSError:
+        return []
+
+    def _data(percorso):
+        try:
+            return percorso.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    return sorted(voci, key=_data, reverse=True)
+
+
+def _backup_xlsx(backup_csv):
+    """Il file .xlsx abbinato a un backup CSV, se e' un file regolare nella stessa cartella."""
+    candidato = backup_csv.with_suffix(".xlsx")
+    try:
+        if not candidato.is_symlink() and candidato.is_file() and candidato.parent == backup_csv.parent:
+            return candidato
+    except OSError:
+        pass
+    return None
+
+
+def ripristina_backup_tabella(uscita, backup_csv):
+    """Ripristina la tabella da un backup in backup/, salvando prima l'attuale in backup/."""
+    uscita = Path(uscita)
+    backup_csv = Path(backup_csv)
+    cartella_backup = uscita / CARTELLA_BACKUP
+    try:
+        cartella_risolta = cartella_backup.resolve(strict=True)
+        backup_risolto = backup_csv.resolve(strict=True)
+    except (OSError, RuntimeError) as errore:
+        raise RuntimeError(f"Backup non trovato o non leggibile: {backup_csv}") from errore
+    if (backup_csv.is_symlink() or backup_risolto.parent != cartella_risolta
+            or not backup_risolto.is_file()
+            or backup_risolto.suffix.lower() != ".csv"
+            or not backup_risolto.name.startswith(PREFISSO_BACKUP_TABELLA)):
+        raise RuntimeError("Il file scelto non e' un backup della tabella del programma.")
+    dati_csv = leggi_bytes_limitato(backup_risolto, MAX_FILE_CSV, "backup tabella")
+    percorso_xlsx_backup = _backup_xlsx(backup_risolto)
+    dati_xlsx = (leggi_bytes_limitato(percorso_xlsx_backup, MAX_FILE_CSV, "backup Excel")
+                 if percorso_xlsx_backup is not None else None)
+    destinazione_csv = uscita / FILE_VALUTAZIONI
+    destinazione_xlsx = uscita / FILE_VALUTAZIONI_XLSX
+    creati = _backup_tabella([destinazione_csv, destinazione_xlsx])
+    scrivi_bytes_sicuro(destinazione_csv, dati_csv)
+    if dati_xlsx is not None:
+        scrivi_bytes_sicuro(destinazione_xlsx, dati_xlsx)
+    else:
+        with contextlib.suppress(OSError):
+            destinazione_xlsx.unlink()
+    return {
+        "ripristinato": destinazione_csv,
+        "xlsx": destinazione_xlsx if dati_xlsx is not None else None,
+        "backup_scelto": backup_risolto,
+        "backup_corrente": creati,
+    }
+
+
 def _conta_conservati(mappa, precedenti):
     """Quante righe conservano valori del docente (voti/note) e feedback personalizzati."""
     docenti = feedback = 0
@@ -391,7 +487,7 @@ def esporta_feedback(tabella, cartella=None):
             continue
         codice = (riga.get("codice") or "").strip() or "PROVA"
         codice_sicuro = _codice_sicuro_file(codice)
-        studente = (riga.get("studente") or "").strip()
+        studente = " ".join((riga.get("studente") or "").split())
         base_nome = _nome_file_sicuro(studente, codice)
         nome = base_nome
         contatore = 1
@@ -443,13 +539,115 @@ def _rimuovi_schede_orfane(cartella, nomi_attuali):
     return rimossi
 
 
+def riepilogo_tabella(righe):
+    """Conteggi e statistiche della tabella per anteprima e barra di stato."""
+    riepilogo = {
+        "righe": len(righe),
+        "con_voto_docente": 0,
+        "con_voto_ia": 0,
+        "con_decisione": 0,
+        "con_note": 0,
+        "con_feedback": 0,
+        "voti_docente": [],
+        "voti_ia": [],
+        "voti_docente_non_validi": 0,
+        "voti_ia_non_validi": 0,
+        "confermati": 0,
+        "modificati": 0,
+    }
+    for riga in righe:
+        grezzo_docente = _ripristina_cella(riga.get("voto_docente")).strip()
+        grezzo_ia = _ripristina_cella(riga.get("voto_proposto_ia")).strip()
+        docente = _voto_numerico(grezzo_docente) if grezzo_docente else None
+        ia = _voto_numerico(grezzo_ia) if grezzo_ia else None
+        if grezzo_docente:
+            riepilogo["con_voto_docente"] += 1
+            if docente is None:
+                riepilogo["voti_docente_non_validi"] += 1
+            else:
+                riepilogo["voti_docente"].append(docente)
+        if grezzo_ia:
+            riepilogo["con_voto_ia"] += 1
+            if ia is None:
+                riepilogo["voti_ia_non_validi"] += 1
+            else:
+                riepilogo["voti_ia"].append(ia)
+        if docente is not None and ia is not None:
+            if round(docente, 2) == round(ia, 2):
+                riepilogo["confermati"] += 1
+            else:
+                riepilogo["modificati"] += 1
+        if _ripristina_cella(riga.get("decisione_docente")).strip():
+            riepilogo["con_decisione"] += 1
+        if _ripristina_cella(riga.get("note_docente")).strip():
+            riepilogo["con_note"] += 1
+        if _ripristina_cella(riga.get("feedback_finale")).strip():
+            riepilogo["con_feedback"] += 1
+    return riepilogo
+
+
+def _righe_riepilogo(riepilogo):
+    """Righe leggibili con medie, distribuzione dei voti e stato di compilazione."""
+    righe = []
+    voti_docente = riepilogo["voti_docente"]
+    if voti_docente:
+        media = sum(voti_docente) / len(voti_docente)
+        riga = (f"Voti docente (validi {len(voti_docente)}): media {_formatta_voto(media)}, "
+                f"min {_formatta_voto(min(voti_docente))}, max {_formatta_voto(max(voti_docente))}")
+        if riepilogo["voti_docente_non_validi"]:
+            riga += f"; {riepilogo['voti_docente_non_validi']} non validi"
+        righe.append(riga + ".")
+        gruppi = {}
+        for voto in voti_docente:
+            gruppi[voto] = gruppi.get(voto, 0) + 1
+        massimo = max(gruppi.values())
+        barre = []
+        for voto in sorted(gruppi):
+            blocchi = max(1, round(gruppi[voto] / massimo * 12))
+            barre.append(f"{_formatta_voto(voto)}: {BLOCCO_GRAFICO * blocchi} {gruppi[voto]}")
+        righe.append("Distribuzione voti docente: " + " | ".join(barre) + ".")
+    elif riepilogo["voti_docente_non_validi"]:
+        righe.append(f"Voti docente non validi: {riepilogo['voti_docente_non_validi']}.")
+
+    voti_ia = riepilogo["voti_ia"]
+    if voti_ia:
+        riga_ia = (f"Proposte IA: {len(voti_ia)} con voto, "
+                   f"media {_formatta_voto(sum(voti_ia) / len(voti_ia))}")
+        if riepilogo["voti_ia_non_validi"]:
+            riga_ia += f", {riepilogo['voti_ia_non_validi']} non valide"
+        righe.append(riga_ia + ".")
+    if riepilogo["con_voto_docente"] or voti_ia:
+        confrontabili = riepilogo["confermati"] + riepilogo["modificati"]
+        senza = riepilogo["con_voto_docente"] - confrontabili
+        riga_confronto = (f"Confronto IA/docente: {riepilogo['confermati']} confermate, "
+                          f"{riepilogo['modificati']} modificate")
+        if senza > 0:
+            riga_confronto += f", {senza} senza voto IA valido"
+        righe.append(riga_confronto + ".")
+
+    voci = []
+    if riepilogo["con_decisione"]:
+        voci.append(f"{riepilogo['con_decisione']} decisioni")
+    if riepilogo["con_note"]:
+        voci.append(f"{riepilogo['con_note']} note")
+    if riepilogo["con_feedback"]:
+        voci.append(f"{riepilogo['con_feedback']} feedback")
+    if voci:
+        righe.append("Compilazione docente: " + ", ".join(voci) + ".")
+    return righe
+
+
 def testo_anteprima_tabella(percorso, massimo_righe=200):
     """Anteprima leggibile della tabella per la GUI, senza aprire Excel."""
     righe = leggi_righe_csv(percorso)
     if not righe:
         return "Nessuna riga nella tabella.\n"
-    con_voto = sum(1 for riga in righe if (riga.get("voto_docente") or "").strip())
-    testate = [f"Tabella: {len(righe)} righe, {con_voto} con voto del docente compilato.", ""]
+    riepilogo = riepilogo_tabella(righe)
+    testate = [
+        f"Tabella: {len(righe)} righe, {riepilogo['con_voto_docente']} con voto del docente compilato.",
+        *_righe_riepilogo(riepilogo),
+        "",
+    ]
     campi = (
         ("Errori", "errori"), ("Omissioni", "omissioni"),
         ("Punti di forza", "punti_di_forza"), ("Feedback", "feedback_finale"),

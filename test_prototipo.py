@@ -1170,6 +1170,101 @@ class TestTrascodifica(unittest.TestCase):
             comuni.scrivi_righe_csv(vuota, ["codice", "studente"], [])
             self.assertIn("Nessuna riga", trascodifica.testo_anteprima_tabella(vuota))
 
+    def test_riepilogo_tabella_statistiche(self):
+        righe = [
+            {"codice": "ABCDE", "studente": "Mario Rossi",
+             "voto_proposto_ia": "6,5", "voto_docente": "7",
+             "decisione_docente": "MODIFICO", "note_docente": "rivalutato",
+             "feedback_finale": "Bravo."},
+            {"codice": "FGHIJ", "studente": "Giulia Bianchi",
+             "voto_proposto_ia": "5", "voto_docente": "5/10",
+             "decisione_docente": "CONFERMO", "note_docente": "", "feedback_finale": ""},
+            {"codice": "KLMNO", "studente": "Luca Verdi",
+             "voto_proposto_ia": "8", "voto_docente": "dieci",
+             "decisione_docente": "", "note_docente": "", "feedback_finale": ""},
+        ]
+        riepilogo = trascodifica.riepilogo_tabella(righe)
+        self.assertEqual(riepilogo["righe"], 3)
+        self.assertEqual(riepilogo["con_voto_docente"], 3)
+        self.assertEqual(riepilogo["voti_docente"], [7.0, 5.0])
+        self.assertEqual(riepilogo["voti_docente_non_validi"], 1)
+        self.assertEqual(riepilogo["voti_ia"], [6.5, 5.0, 8.0])
+        self.assertEqual(riepilogo["confermati"], 1)
+        self.assertEqual(riepilogo["modificati"], 1)
+        self.assertEqual(riepilogo["con_decisione"], 2)
+        self.assertEqual(riepilogo["con_note"], 1)
+        self.assertEqual(riepilogo["con_feedback"], 1)
+        testo = "\n".join(trascodifica._righe_riepilogo(riepilogo))
+        self.assertIn(
+            "Voti docente (validi 2): media 6, min 5, max 7; 1 non validi.", testo)
+        self.assertIn(
+            f"Distribuzione voti docente: 5: {trascodifica.BLOCCO_GRAFICO * 12} 1 | "
+            f"7: {trascodifica.BLOCCO_GRAFICO * 12} 1.", testo)
+        self.assertIn("Proposte IA: 3 con voto, media 6,5.", testo)
+        self.assertIn(
+            "Confronto IA/docente: 1 confermate, 1 modificate, 1 senza voto IA valido.", testo)
+        self.assertIn("Compilazione docente: 2 decisioni, 1 note, 1 feedback.", testo)
+        self.assertEqual(
+            trascodifica._righe_riepilogo(trascodifica.riepilogo_tabella(
+                [{"voto_docente": "non un voto"}])),
+            ["Voti docente non validi: 1.",
+             "Confronto IA/docente: 0 confermate, 0 modificate, 1 senza voto IA valido."])
+
+    def test_ripristina_backup_tabella(self):
+        codice_mario = self.codici["Mario Rossi"]
+        contenuto = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza;"
+                     "voto_proposto;motivazione_voto\n"
+                     f"{codice_mario};nessuno;nessuna;punti;feedback;media;6,5;motivo\n")
+        primo = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        tabella = Path(primo["uscita"])
+        xlsx = Path(primo["uscita_xlsx"])
+        originale_csv = tabella.read_bytes()
+        originale_xlsx = xlsx.read_bytes()
+
+        secondo = trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        backup_csv = next(Path(b) for b in secondo["backup"] if Path(b).suffix == ".csv")
+        backup_xlsx = backup_csv.with_suffix(".xlsx")
+        self.assertTrue(backup_xlsx.exists())
+        self.assertEqual(backup_csv.read_bytes(), originale_csv)
+        self.assertEqual(backup_xlsx.read_bytes(), originale_xlsx)
+        elenco = trascodifica.elenco_backup_tabella(self.uscita)
+        self.assertIn(backup_csv, elenco)
+        self.assertFalse(trascodifica.elenco_backup_tabella(self.base / "senza-backup"))
+
+        tabella.write_text("tabella modificata a mano\n", encoding="utf-8")
+        esito = trascodifica.ripristina_backup_tabella(self.uscita, backup_csv)
+        self.assertEqual(esito["ripristinato"], tabella)
+        self.assertEqual(esito["xlsx"], xlsx)
+        self.assertEqual(esito["backup_scelto"], backup_csv.resolve())
+        self.assertEqual(tabella.read_bytes(), originale_csv)
+        self.assertEqual(xlsx.read_bytes(), originale_xlsx)
+        self.assertTrue(esito["backup_corrente"])
+        self.assertTrue(all(Path(b).exists() for b in esito["backup_corrente"]))
+        salvata = next(Path(b) for b in esito["backup_corrente"] if Path(b).suffix == ".csv")
+        self.assertEqual(salvata.read_text(encoding="utf-8"), "tabella modificata a mano\n")
+
+        # Backup senza .xlsx abbinato: la tabella Excel attuale non resta disallineata.
+        solo_csv = (self.uscita / comuni.CARTELLA_BACKUP
+                    / f"{trascodifica.PREFISSO_BACKUP_TABELLA}20260101-000000-000000.csv")
+        solo_csv.write_bytes(originale_csv)
+        esito2 = trascodifica.ripristina_backup_tabella(self.uscita, solo_csv)
+        self.assertIsNone(esito2["xlsx"])
+        self.assertFalse(xlsx.exists())
+        self.assertEqual(tabella.read_bytes(), originale_csv)
+
+    def test_ripristina_backup_rifiuta_file_estranei(self):
+        estraneo = self.base / "estraneo.csv"
+        estraneo.write_text("codice\nABCDE\n", encoding="utf-8")
+        with self.assertRaises(RuntimeError):
+            trascodifica.ripristina_backup_tabella(self.uscita, estraneo)
+        cartella = self.uscita / comuni.CARTELLA_BACKUP
+        cartella.mkdir(exist_ok=True)
+        nome_errato = cartella / "altro.csv"
+        nome_errato.write_text("codice\nABCDE\n", encoding="utf-8")
+        with self.assertRaises(RuntimeError):
+            trascodifica.ripristina_backup_tabella(self.uscita, nome_errato)
+        self.assertEqual(trascodifica.elenco_backup_tabella(self.uscita), [])
+
     def test_backup_ruota_i_file_vecchi(self):
         cartella = self.base / "bk"
         cartella.mkdir()

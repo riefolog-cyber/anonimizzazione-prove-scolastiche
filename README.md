@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.3** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.4** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -57,8 +57,9 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
 - **3 - Risposta dell'agente IA e tabella finale**: all'avvio la GUI ricarica l'ultima risposta
   da `risposta_agente.txt` se presente; incolla la risposta (o "Carica risposta
   da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)" o **"Anteprima
-  tabella"** (finestra in sola lettura con riepilogo righe/voti, dettagli per studente e
-  pulsante **Ricarica**).
+  tabella"** (finestra in sola lettura con riepilogo righe/voti: media, minimo, massimo,
+  distribuzione dei voti del docente, media delle proposte IA, conferme/modifiche,
+  voti non numerici e stato di compilazione; dettagli per studente e pulsante **Ricarica**).
   **"Salva risposta"** conserva il testo in `risposta_agente.txt` senza creare la tabella;
   una risposta oltre 2 MB viene rifiutata al salvataggio e segnalata come troncata al
   caricamento. Vengono creati un
@@ -67,7 +68,11 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   con una nuova risposta dell'IA), la tabella precedente viene **salvata in `backup/`** con
   data e ora e i valori già inseriti dal docente (`voto_docente`, `decisione_docente`,
   `note_docente`) vengono **conservati** per codice, insieme a un eventuale `feedback_finale`
-  modificato a mano (se diverso da `feedback_proposto`). La tabella riporta,
+  modificato a mano (se diverso da `feedback_proposto`). Dal menu **File → Ripristina tabella
+  da backup…** puoi tornare a una copia precedente (CSV e `.xlsx` abbinato): il programma
+  controlla che il file scelto sia davvero nella cartella `backup/` del lotto, salva prima la
+  tabella attuale e rimuove l'eventuale `.xlsx` disallineato se il backup non lo contiene.
+  La tabella riporta,
   oltre alle segnalazioni, `voto_proposto_ia` e `motivazione_voto` dell'IA e le tre colonne
   vuote del docente: `voto_docente`, `decisione_docente`, `note_docente`. Il pulsante
   **Crea schede feedback** genera una scheda `.txt` per studente (dal `feedback_finale`, più
@@ -114,9 +119,10 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   del mouse): se lo schermo è piccolo o il zoom di Windows è alto, le sezioni in basso non
   vengono tagliate ma si raggiungono scorrendo.
 - Barra dei menu **File** (Aggiorna elenco con **F5**, apri cartelle uscita/revisione/feedback/
-  backup/profili, svuota lotto, esci) e **Guida** (Come si usa, **Guida rapida (file)**,
-  **Diagnostica**, Informazioni con versione e link al repository). Con **F5** la barra di
-  stato riporta anche quante righe della tabella hanno già il voto del docente compilato.
+  backup/profili, **Ripristina tabella da backup…**, svuota lotto, esci) e **Guida** (Come si
+  usa, **Guida rapida (file)**, **Diagnostica**, Informazioni con versione e link al
+  repository). Con **F5** la barra di stato riporta anche righe con voto del docente,
+  decisioni, note, feedback e voti non numerici.
 
 ### Cosa condividere e cosa no
 
@@ -293,7 +299,9 @@ file (con le correzioni del docente) invece di rigenerarlo.
   normalizzate senza chiavi o valori `None`; un profilo non viene lasciato a metà se una
   scrittura fallisce; le schede feedback di studenti non più in tabella vengono rimosse.
   I backup ruotano separatamente per tipo (mappa e tabelle, ultimi 20 ciascuno, senza toccare
-  altri file); il file `revisione/testo_originale.txt` accoda le nuove estrazioni a quelle
+  altri file); il ripristino della tabella accetta solo file col prefisso previsto dentro
+  `backup/`, non segue collegamenti simbolici e salva la tabella corrente prima di
+  sovrascriverla; il file `revisione/testo_originale.txt` accoda le nuove estrazioni a quelle
   precedenti senza sovrascrivere un file illeggibile o troppo grande; il limite del file per
   l'IA è calcolato sul testo realmente codificato in UTF-8; `leggi_righe_csv` ignora le
   colonne in eccesso; gli output OCR oltre 20 MB vengono rifiutati. Su Windows i comandi
@@ -327,7 +335,10 @@ file (con le correzioni del docente) invece di rigenerarlo.
   interrogata solo quando serve (immagini o PDF scansionati) e non per TXT, DOCX, ODT o PDF
   con testo incorporato; i pulsanti secondari della GUI sono individuati una sola volta e
   filtrati se distrutti; gli indicatori OCR/PDF non vengono riconfigurati se lo stato non
-  cambia; il bundle non fa una `stat()` ridondante prima di leggere ogni testo revisionato.
+  cambia; il bundle non fa una `stat()` ridondante prima di leggere ogni testo revisionato;
+  la lettura dei CSV passa dall'helper condiviso `leggi_bytes_limitato` (un solo punto per
+  il limite di dimensione) e il riepilogo della tabella calcola in un'unica passata medie,
+  distribuzione e confronto con le proposte IA.
 
 ## Struttura del progetto
 
@@ -373,7 +384,7 @@ python -m unittest test_gui -v          # 22 test dell'interfaccia (finestra nas
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-102 test di logica (pochi secondi) + 22 test GUI (saltati se non c'è un desktop):
+105 test di logica (pochi secondi) + 24 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -411,7 +422,9 @@ estrazione OCR da TSV, azzeramento che continua con un file bloccato, backup del
 della tabella con nomi univoci nello stesso istante, cella CSV molto lunga e codice
 sconosciuto con lettera accentata, lingua OCR non interrogata per TXT e PDF con testo
 incorporato, azzeramento con mappa cifrata, limite del file cifrato, palette del rapporto
-HTML e cache degli indicatori OCR/PDF.
+HTML, cache degli indicatori OCR/PDF, statistiche del riepilogo tabella (medie,
+distribuzione, voti non validi, conferme/modifiche) e ripristino della tabella da backup
+(con o senza `.xlsx`, rifiuto di file estranei).
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
@@ -419,7 +432,8 @@ ricerca, modifica, salvataggio), editor unico per file (un secondo clic riusa la
 già aperta, che si può riaprire dopo la chiusura), profilo/preferenze, diagnostica,
 controllo di fuga dei nomi nel file per l'IA, gestione dell'errore senza console (pythonw),
 controllo della proposta di voto nel file per l'IA, riepilogo voti della tabella (F5),
-riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scartate con
+riepilogo dettagliato con decisioni/note/feedback e voti non numerici, ripristino della
+tabella da backup dal menu File, riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scartate con
 avviso), percorsi inesistenti che bloccano i passi, avviso di modifica esterna prima del
 salvataggio nell'editor, guida agli strumenti OCR/PDF, filtro per stato, posizione del cursore,
 anteprima tabella, salvataggio della risposta, annulla/ripeti nell'editor, blocco del

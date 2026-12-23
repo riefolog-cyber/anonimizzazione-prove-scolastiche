@@ -2,6 +2,29 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.4
+
+- **Nuova funzione: ripristino tabella da backup**: nel menu **File** c'è "Ripristina
+  tabella da backup…"; il programma elenca i backup della tabella in `backup/`, controlla
+  che il file scelto sia davvero un backup del lotto (cartella corretta, prefisso previsto,
+  nessun collegamento simbolico, limiti di dimensione), salva la tabella corrente prima di
+  sovrascriverla e ripristina CSV e `.xlsx` abbinato (se il backup non ha l'Excel, rimuove
+  quello attuale per evitare disallineamenti).
+- **Statistiche nella tabella**: `riepilogo_tabella` calcola in un'unica passata conteggi di
+  compilazione, media/minimo/massimo e distribuzione dei voti del docente, media delle
+  proposte IA, quante proposte coincidono o sono state modificate, voti non numerici ed
+  eventuali valori IA non validi. L'anteprima tabella e la barra di stato (F5) mostrano il
+  riepilogo esteso; `_voto_numerico` e `_formatta_voto` condividono la normalizzazione dei
+  voti (virgola, punto, `/10`).
+- **Robustezza e pulizia**: la lettura dei CSV in `comuni.leggi_righe_csv` usa l'helper
+  condiviso `leggi_bytes_limitato` (rimossa la lettura duplicata); i nomi delle schede
+  feedback normalizzano gli spazi multipli nel nome dello studente; il ripristino backup
+  evita file fuori dalla cartella `backup/`.
+- **Test**: 129 test verdi (105 di logica + 24 GUI); `ruff check .` pulito. Nuovi test per
+  statistiche del riepilogo, ripristino tabella da backup (con e senza `.xlsx`, rifiuto di
+  file estranei), riepilogo dettagliato nella GUI (decisioni/note/feedback/voti non validi)
+  e ripristino dal menu della GUI.
+
 ## 0.41.3
 
 - **Prestazioni**: la lingua OCR viene interrogata solo quando serve (immagini o PDF

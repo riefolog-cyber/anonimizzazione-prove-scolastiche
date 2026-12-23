@@ -27,8 +27,10 @@
    Se mancano consegna o griglia il programma chiede conferma (feedback generico).
 5. **3) Crea la tabella finale**: incolla la risposta dell'IA (puoi conservarla con **Salva
    risposta**), premi il pulsante e apri l'`.xlsx` oppure guarda **Anteprima tabella** senza
-   aprire Excel (con pulsante **Ricarica** per rileggere il file). Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
-   tuo**. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`).
+   aprire Excel (con pulsante **Ricarica** per rileggere il file; in testa trovi media,
+   distribuzione dei voti, confronto con le proposte IA e voti non numerici). Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
+   tuo**. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`);
+   dal menu **File → Ripristina tabella da backup…** puoi recuperare una copia precedente.
 6. **Crea schede feedback** per avere un `.txt` per studente (le schede di studenti non più
    presenti in tabella vengono rimosse); **Svuota lotto…** per ricominciare (rimuove anche
    l'eventuale mappa cifrata).

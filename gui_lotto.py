@@ -1199,6 +1199,8 @@ class App(tk.Tk):
                               command=lambda: self._apri(self._uscita() / CARTELLA_FEEDBACK))
         menu_file.add_command(label="Apri cartella backup",
                               command=lambda: self._apri(self._uscita() / CARTELLA_BACKUP))
+        menu_file.add_command(label="Ripristina tabella da backup...",
+                              command=self._ripristina_backup_tabella)
         menu_file.add_command(label="Apri cartella profili",
                               command=lambda: self._apri(BASE / profili.CARTELLA_PROFILI))
         menu_file.add_separator()
@@ -1234,8 +1236,21 @@ class App(tk.Tk):
             righe = leggi_righe_csv(tabella)
         except (OSError, RuntimeError, csv.Error):
             return
-        con_voto = sum(1 for riga in righe if (riga.get("voto_docente") or "").strip())
-        self._stato(f"Tabella: {len(righe)} righe, {con_voto} con voto del docente compilato.")
+        riepilogo = trascodifica.riepilogo_tabella(righe)
+        testo = (f"Tabella: {riepilogo['righe']} righe, "
+                 f"{riepilogo['con_voto_docente']} con voto del docente compilato.")
+        extra = []
+        if riepilogo["con_decisione"]:
+            extra.append(f"{riepilogo['con_decisione']} con decisione")
+        if riepilogo["con_note"]:
+            extra.append(f"{riepilogo['con_note']} con note")
+        if riepilogo["con_feedback"]:
+            extra.append(f"{riepilogo['con_feedback']} con feedback")
+        if riepilogo["voti_docente_non_validi"]:
+            extra.append(f"{riepilogo['voti_docente_non_validi']} voti non numerici")
+        if extra:
+            testo += " - " + ", ".join(extra) + "."
+        self._stato(testo)
 
     @staticmethod
     def _bundle_contiene_voto(bundle):
@@ -2022,6 +2037,37 @@ class App(tk.Tk):
             return
         xlsx = self._uscita() / FILE_VALUTAZIONI_XLSX
         self._apri(xlsx if xlsx.exists() else self._tabella())
+
+    def _ripristina_backup_tabella(self):
+        """Ripristina la tabella da un backup in backup/, salvando prima quella attuale."""
+        uscita = self._uscita()
+        backups = trascodifica.elenco_backup_tabella(uscita)
+        if not backups:
+            messagebox.showinfo("Backup tabella", "Nessun backup della tabella in backup/.")
+            return
+        scelto = filedialog.askopenfilename(
+            title="Scegli il backup della tabella da ripristinare",
+            initialdir=str(uscita / CARTELLA_BACKUP),
+            initialfile=backups[0].name,
+            filetypes=[("Backup tabella (CSV)", "*.csv")])
+        if not scelto:
+            return
+        percorso = Path(scelto)
+        if not messagebox.askyesno(
+                "Ripristina tabella da backup",
+                f"Ripristinare la tabella da:\n{percorso.name}?\n\n"
+                "La tabella attuale verra' prima salvata in backup/."):
+            return
+        try:
+            esito = trascodifica.ripristina_backup_tabella(uscita, percorso)
+        except (OSError, RuntimeError, ValueError) as errore:
+            messagebox.showerror("Ripristino non riuscito", str(errore))
+            return
+        self._aggiorna_tabella()
+        self._aggiorna_stepper()
+        self.lbl_esito.configure(
+            text=f"Tabella ripristinata da backup: {esito['backup_scelto'].name}")
+        self._stato(f"Tabella ripristinata dal backup {esito['backup_scelto'].name}.")
 
     def _esporta_rapporto_html(self):
         try:

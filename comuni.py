@@ -29,7 +29,7 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.41.3"
+VERSIONE = "0.41.4"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 
@@ -123,11 +123,8 @@ def leggi_righe_csv(percorso, delimiter=DELIMITATORE_CSV):
     percorso = Path(percorso)
     if not percorso.exists():
         return []
-    with percorso.open("rb") as file:
-        dati = file.read(MAX_FILE_CSV + 1)
-    if len(dati) > MAX_FILE_CSV:
-        raise RuntimeError(
-            f"File CSV troppo grande (limite {MAX_FILE_CSV} byte): {percorso}")
+    # Lettura limitata condivisa: non carica in memoria un CSV enorme.
+    dati = leggi_bytes_limitato(percorso, MAX_FILE_CSV, "CSV")
     # Il limite predefinito di csv (128 KB per cella) rifiuterebbe una cella molto lunga
     # pur entro il limite del file: alzalo (una sola volta) fino a MAX_FILE_CSV.
     if csv.field_size_limit() < MAX_FILE_CSV:

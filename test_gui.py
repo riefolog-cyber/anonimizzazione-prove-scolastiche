@@ -15,6 +15,7 @@ from unittest import mock
 import comuni
 import lotto
 import profili
+import trascodifica
 
 try:
     import tkinter as tk
@@ -535,6 +536,58 @@ class TestGui(unittest.TestCase):
             app._riepiloga_tabella()
             self.assertEqual(app.lbl_stato.cget("text"),
                              "Tabella: 2 righe, 1 con voto del docente compilato.")
+        finally:
+            app.destroy()
+
+    def test_riepilogo_tabella_dettagliato(self):
+        """Il riepilogo della tabella riporta anche decisioni, note, feedback e voti non validi."""
+        uscita = self.tmp / "uscita-riepilogo-dettagli"
+        uscita.mkdir(exist_ok=True)
+        comuni.scrivi_righe_csv(
+            uscita / lotto.FILE_VALUTAZIONI,
+            ["codice", "studente", "voto_docente", "decisione_docente",
+             "note_docente", "feedback_finale"],
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "voto_docente": "sette",
+              "decisione_docente": "MODIFICO", "note_docente": "da rivedere",
+              "feedback_finale": "Bravo."}])
+        app = self._nuova_app()
+        try:
+            app.var_uscita.set(str(uscita))
+            app._riepiloga_tabella()
+            self.assertEqual(
+                app.lbl_stato.cget("text"),
+                "Tabella: 1 righe, 1 con voto del docente compilato. - "
+                "1 con decisione, 1 con note, 1 con feedback, 1 voti non numerici.")
+        finally:
+            app.destroy()
+
+    def test_ripristina_backup_tabella_gui(self):
+        uscita = self.tmp / "uscita-ripristino"
+        cartella_backup = uscita / comuni.CARTELLA_BACKUP
+        cartella_backup.mkdir(parents=True)
+        tabella = uscita / lotto.FILE_VALUTAZIONI
+        comuni.scrivi_righe_csv(
+            tabella, ["codice", "studente", "voto_docente"],
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "voto_docente": "8"}])
+        backup = cartella_backup / f"{trascodifica.PREFISSO_BACKUP_TABELLA}20260101-000000-000000.csv"
+        comuni.scrivi_righe_csv(
+            backup, ["codice", "studente", "voto_docente"],
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "voto_docente": "6"}])
+        app = self._nuova_app()
+        try:
+            app.var_uscita.set(str(uscita))
+            with mock.patch.object(self.gui.filedialog, "askopenfilename",
+                                   return_value=str(backup)):
+                app._ripristina_backup_tabella()
+            self.assertEqual(comuni.leggi_righe_csv(tabella)[0]["voto_docente"], "6")
+            self.assertIn("Tabella ripristinata da backup:", app.lbl_esito.cget("text"))
+            self.assertIn("Tabella ripristinata dal backup",
+                          app.lbl_stato.cget("text"))
+            copie = trascodifica.elenco_backup_tabella(uscita)
+            self.assertEqual(len(copie), 2)
+            self.assertTrue(any(
+                riga["voto_docente"] == "8"
+                for copia in copie for riga in comuni.leggi_righe_csv(copia)))
         finally:
             app.destroy()
 
