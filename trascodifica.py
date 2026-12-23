@@ -25,6 +25,7 @@ import re
 import shutil
 import sys
 from datetime import datetime
+from html import escape
 from pathlib import Path
 
 from comuni import (
@@ -34,8 +35,13 @@ from comuni import (
     FILE_MAPPA,
     FILE_REGISTRO,
     FILE_REGISTRO_ANONIMO,
+    FILE_REGISTRO_ANONIMO_HTML,
+    FILE_REGISTRO_ANONIMO_XLSX,
+    FILE_REGISTRO_HTML,
+    FILE_REGISTRO_XLSX,
     FILE_VALUTAZIONI,
     FILE_VALUTAZIONI_XLSX,
+    MAX_BACKUP,
     MAX_FILE_CSV,
     NOMI_RISERVATI_WINDOWS,
     VERSIONE,
@@ -43,6 +49,7 @@ from comuni import (
     codice_valido,
     leggi_bytes_limitato,
     leggi_righe_csv,
+    pota_backup,
     scrivi_bytes_sicuro,
     scrivi_righe_csv,
     scrivi_testo_sicuro,
@@ -246,42 +253,13 @@ def _scrivi_tabelle(percorso_csv, percorso_xlsx, mappa, esiti, precedenti=None):
     return mancanti
 
 
-MAX_FILE_BACKUP = 20  # quanti file conservare in backup/ (i piu' recenti)
-
-
-def _pota_backup(cartella, massimo=MAX_FILE_BACKUP, prefissi=None):
+def _pota_backup(cartella, massimo=MAX_BACKUP, prefissi=None):
     """Mantiene solo i backup piu' recenti, per non far crescere la cartella all'infinito.
 
     Con prefissi (es. ("NON_CONDIVIDERE_valutazioni_da_confermare_",)) ruota solo i file
     che iniziano con quei prefissi: i backup della mappa e delle tabelle condividono backup/.
     """
-    cartella = Path(cartella)
-    if not cartella.is_dir():
-        return
-
-    def _data_file(percorso):
-        try:
-            return percorso.stat().st_mtime
-        except OSError:
-            return 0.0
-
-    def _e_backup(percorso):
-        try:
-            if not percorso.is_file():
-                return False
-        except OSError:
-            return False
-        return prefissi is None or percorso.name.startswith(tuple(prefissi))
-
-    try:
-        voci = list(cartella.iterdir())
-    except OSError:
-        return
-    file_backup = sorted((p for p in voci if _e_backup(p)),
-                         key=_data_file, reverse=True)
-    for vecchio in file_backup[massimo:]:
-        with contextlib.suppress(OSError):
-            vecchio.unlink()
+    pota_backup(cartella, massimo, prefissi=prefissi)
 
 
 def _backup_tabella(percorsi):
@@ -545,16 +523,8 @@ CAMPI_REGISTRO = ["studente", "codice", "voto_proposto_ia", "voto_docente",
                   "decisione_docente", "note_docente"]
 
 
-def esporta_registro(uscita, con_nomi=True):
-    """Esporta in CSV e XLSX il registro delle sole righe compilate dal docente.
-
-    con_nomi=False produce un registro anonimo (solo codici), utile per condividerlo
-    senza dati personali. I file restano in locale (prefisso NON_CONDIVIDERE).
-    """
-    uscita = Path(uscita)
-    tabella = uscita / FILE_VALUTAZIONI
-    if not tabella.is_file():
-        raise FileNotFoundError(f"Tabella non trovata: {tabella}")
+def _righe_registro(tabella):
+    """Righe compilate del registro (ordinate per studente), condivise da CSV/XLSX/HTML."""
     righe = []
     for riga in leggi_righe_csv(tabella):
         voce = {
@@ -569,12 +539,59 @@ def esporta_registro(uscita, con_nomi=True):
             continue
         righe.append(voce)
     righe.sort(key=lambda voce: (voce["studente"].casefold(), voce["codice"]))
+    return righe
+
+
+def _registro_html(righe, campi, con_nomi):
+    """Registro voti stampabile in HTML (stessi dati del CSV)."""
+    intestazione = "".join(f"<th>{escape(campo)}</th>" for campo in campi)
+    corpo = "\n".join(
+        "<tr>" + "".join(f"<td>{escape(str(voce.get(campo, '')))}</td>" for campo in campi)
+        + "</tr>" for voce in righe)
+    if not righe:
+        corpo = f"<tr><td colspan='{len(campi)}'>Nessuna riga compilata dal docente.</td></tr>"
+    nota = ("Contiene nomi e voti: resta in locale, non condividerlo." if con_nomi
+            else "Registro anonimo: contiene solo i codici (nessun nome).")
+    return (
+        "<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>Registro voti</title><style>"
+        "body{font-family:Segoe UI,Arial,sans-serif;max-width:1000px;margin:24px auto;"
+        "padding:0 16px;background:#F2F0E9;color:#1B2422;}"
+        "h1{font-size:20px;color:#0D262B;border-bottom:3px solid #C08A2E;padding-bottom:6px;}"
+        "table{border-collapse:collapse;width:100%;background:#FFFFFF;font-size:13px;}"
+        "th{background:#0D262B;color:#FFFFFF;text-align:left;padding:7px 9px;}"
+        "td{border-bottom:1px solid #DCE1DA;padding:6px 9px;}"
+        "tr:nth-child(even) td{background:#F8F6EF;}"
+        "footer{margin-top:18px;color:#5E675F;font-size:12px;}"
+        "@media print{body{background:#FFFFFF;margin:0;max-width:none;}}"
+        "</style></head><body>"
+        f"<h1>Registro voti</h1>"
+        f"<p>{nota} - generato il {datetime.now().astimezone().strftime('%d/%m/%Y %H:%M')}.</p>"
+        f"<table><thead><tr>{intestazione}</tr></thead><tbody>{corpo}</tbody></table>"
+        f"<footer>Prove anonimizzate v{VERSIONE} - {len(righe)} righe nel registro.</footer>"
+        "</body></html>")
+
+
+def esporta_registro(uscita, con_nomi=True):
+    """Esporta in CSV, XLSX e HTML il registro delle sole righe compilate dal docente.
+
+    con_nomi=False produce un registro anonimo (solo codici), utile per condividerlo
+    senza dati personali. I file restano in locale (prefisso NON_CONDIVIDERE).
+    """
+    uscita = Path(uscita)
+    tabella = uscita / FILE_VALUTAZIONI
+    if not tabella.is_file():
+        raise FileNotFoundError(f"Tabella non trovata: {tabella}")
+    righe = _righe_registro(tabella)
     campi = list(CAMPI_REGISTRO if con_nomi else CAMPI_REGISTRO[1:])
     percorso_csv = uscita / (FILE_REGISTRO if con_nomi else FILE_REGISTRO_ANONIMO)
-    percorso_xlsx = percorso_csv.with_suffix(".xlsx")
+    percorso_xlsx = uscita / (FILE_REGISTRO_XLSX if con_nomi else FILE_REGISTRO_ANONIMO_XLSX)
+    percorso_html = uscita / (FILE_REGISTRO_HTML if con_nomi else FILE_REGISTRO_ANONIMO_HTML)
     scrivi_righe_csv(percorso_csv, campi, righe)
     scrivi_xlsx(percorso_xlsx, campi, righe, LARGHEZZE_COLONNE, nome_foglio="Registro")
-    return {"csv": percorso_csv, "xlsx": percorso_xlsx,
+    scrivi_testo_sicuro(percorso_html, _registro_html(righe, campi, con_nomi))
+    return {"csv": percorso_csv, "xlsx": percorso_xlsx, "html": percorso_html,
             "righe": len(righe), "con_nomi": con_nomi}
 
 

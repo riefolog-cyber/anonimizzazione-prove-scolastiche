@@ -29,11 +29,19 @@ FILE_RISPOSTA = "risposta_agente.txt"
 FILE_RICHIESTA_VOTO = "richiesta_voto.txt"
 FILE_REGISTRO = "NON_CONDIVIDERE_registro_voti.csv"
 FILE_REGISTRO_ANONIMO = "NON_CONDIVIDERE_registro_voti_anonimo.csv"
+FILE_REGISTRO_XLSX = "NON_CONDIVIDERE_registro_voti.xlsx"
+FILE_REGISTRO_ANONIMO_XLSX = "NON_CONDIVIDERE_registro_voti_anonimo.xlsx"
+FILE_REGISTRO_HTML = "NON_CONDIVIDERE_registro_voti.html"
+FILE_REGISTRO_ANONIMO_HTML = "NON_CONDIVIDERE_registro_voti_anonimo.html"
+# Tutti i file prodotti dall'esportazione del registro: da rimuovere in "Svuota lotto".
+FILE_REGISTRI = (FILE_REGISTRO, FILE_REGISTRO_ANONIMO, FILE_REGISTRO_XLSX,
+                 FILE_REGISTRO_ANONIMO_XLSX, FILE_REGISTRO_HTML, FILE_REGISTRO_ANONIMO_HTML)
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.41.10"
+VERSIONE = "0.41.13"
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
+MAX_BACKUP = 20  # quanti file conservare in backup/ (i piu' recenti)
 
 # Nomi di file/cartelle non utilizzabili su Windows: prefisso "_" quando servono come nome.
 NOMI_RISERVATI_WINDOWS = {
@@ -177,3 +185,40 @@ def scrivi_righe_csv(percorso, campi, righe, delimiter=DELIMITATORE_CSV,
             dati = {chiave: testo_sicuro_csv(valore) for chiave, valore in dati.items()}
         scrittore.writerow(dati)
     scrivi_testo_sicuro(percorso, contenitore.getvalue(), encoding=encoding)
+
+
+def pota_backup(cartella, massimo=MAX_BACKUP, prefissi=None, suffisso=None):
+    """Mantiene solo i backup piu' recenti della cartella, per non farla crescere all'infinito.
+
+    prefissi limita la rotazione ai file che iniziano con quei nomi (la mappa e le tabelle
+    condividono backup/); suffisso la limita per estensione (es. ".bak").
+    """
+    cartella = Path(cartella)
+    if not cartella.is_dir():
+        return
+
+    def _data_file(percorso):
+        try:
+            return percorso.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    def _e_backup(percorso):
+        try:
+            if not percorso.is_file():
+                return False
+        except OSError:
+            return False
+        if prefissi is not None and not percorso.name.startswith(tuple(prefissi)):
+            return False
+        return suffisso is None or percorso.name.endswith(suffisso)
+
+    try:
+        voci = list(cartella.iterdir())
+    except OSError:
+        return
+    file_backup = sorted((p for p in voci if _e_backup(p)),
+                         key=_data_file, reverse=True)
+    for vecchio in file_backup[massimo:]:
+        with contextlib.suppress(OSError):
+            vecchio.unlink()

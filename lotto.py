@@ -40,12 +40,12 @@ from comuni import (
     FILE_MAPPA,
     FILE_MAPPA_CIFRATA,
     FILE_RAPPORTO,
-    FILE_REGISTRO,
-    FILE_REGISTRO_ANONIMO,
+    FILE_REGISTRI,
     FILE_RICHIESTA_VOTO,
     FILE_RISPOSTA,
     FILE_VALUTAZIONI,
     FILE_VALUTAZIONI_XLSX,
+    MAX_BACKUP,
     MAX_FILE_CONFIGURAZIONE,
     MAX_FILE_CSV,
     VERSIONE,
@@ -53,6 +53,7 @@ from comuni import (
     leggi_bytes_limitato,
     leggi_righe_csv,
     leggi_testo_limitato,
+    pota_backup,
     scrivi_bytes_sicuro,
     scrivi_righe_csv,
     scrivi_testo_sicuro,
@@ -77,6 +78,7 @@ MAX_TESTO_BUNDLE = 40_000_000
 
 CARTELLA_REVISIONE = "revisione"
 FILE_RAPPORTO_HTML = "rapporto_revisione.html"
+FILE_STATISTICHE_HTML = "rapporto_statistiche.html"
 FILE_MARCATORE = ".lotto-docente"
 SUFFISSO_ESCLUSO = ".escluso"
 CAMPI_MAPPA = ["codice", "studente", "file_originale", "nota_abbinamento"]
@@ -161,7 +163,8 @@ def cartella_lotto_gestita(uscita):
         return True
     nomi_ammessi = {FILE_MAPPA, FILE_MAPPA_CIFRATA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
                     FILE_VALUTAZIONI, FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA,
-                    FILE_RICHIESTA_VOTO, FILE_REGISTRO, FILE_REGISTRO_ANONIMO,
+                    FILE_RICHIESTA_VOTO, *FILE_REGISTRI,
+                    FILE_STATISTICHE_HTML,
                     FILE_MARCATORE, CARTELLA_REVISIONE, CARTELLA_FEEDBACK, CARTELLA_BACKUP}
     try:
         voci = {voce.name for voce in uscita.iterdir()}
@@ -201,7 +204,8 @@ def azzera_lotto(uscita):
                 percorso_cartella.rmdir()
     for nome in (FILE_MAPPA, FILE_MAPPA_CIFRATA, FILE_RAPPORTO, FILE_RAPPORTO_HTML, FILE_BUNDLE,
                  FILE_VALUTAZIONI, FILE_VALUTAZIONI_XLSX, FILE_RISPOSTA,
-                 FILE_RICHIESTA_VOTO, FILE_REGISTRO, FILE_REGISTRO_ANONIMO, FILE_MARCATORE):
+                 FILE_RICHIESTA_VOTO, *FILE_REGISTRI, FILE_STATISTICHE_HTML,
+                 FILE_MARCATORE):
         percorso = uscita / nome
         try:
             presente = percorso.exists() or percorso.is_symlink()
@@ -324,34 +328,50 @@ def _backup_mappa(uscita, percorso):
     except OSError:
         pass
 
-MAX_BACKUP_MAPPA = 20  # quanti backup della mappa conservare
-
-
-def _pota_backup_mappa(cartella, massimo=MAX_BACKUP_MAPPA):
+def _pota_backup_mappa(cartella, massimo=MAX_BACKUP):
     """Mantiene solo i backup piu' recenti della mappa, senza toccare gli altri backup."""
-    cartella = Path(cartella)
-    if not cartella.is_dir():
-        return
+    pota_backup(cartella, massimo, prefissi=(FILE_MAPPA + ".",), suffisso=".bak")
 
-    def _data_file(percorso):
+
+def elenco_backup_mappa(uscita):
+    """Backup della mappa in backup/, dal piu' recente al piu' vecchio."""
+    cartella = Path(uscita) / CARTELLA_BACKUP
+    try:
+        voci = [voce for voce in cartella.iterdir()
+                if not voce.is_symlink() and voce.is_file()
+                and voce.name.startswith(FILE_MAPPA + ".") and voce.name.endswith(".bak")]
+    except OSError:
+        return []
+
+    def _data(percorso):
         try:
             return percorso.stat().st_mtime
         except OSError:
             return 0.0
 
-    def _e_backup_mappa(percorso):
-        return (percorso.is_file() and percorso.name.startswith(FILE_MAPPA + ".")
-                and percorso.name.endswith(".bak"))
+    return sorted(voci, key=_data, reverse=True)
 
+
+def ripristina_mappa_da_backup(uscita, backup):
+    """Ripristina la mappa da un backup .bak in backup/, salvando prima l'attuale."""
+    uscita = Path(uscita)
+    backup = Path(backup)
+    cartella = uscita / CARTELLA_BACKUP
     try:
-        voci = list(cartella.iterdir())
-    except OSError:
-        return
-    file_backup = sorted((p for p in voci if _e_backup_mappa(p)),
-                         key=_data_file, reverse=True)
-    for vecchio in file_backup[massimo:]:
-        with contextlib.suppress(OSError):
-            vecchio.unlink()
+        cartella_risolta = cartella.resolve(strict=True)
+        backup_risolto = backup.resolve(strict=True)
+    except (OSError, RuntimeError) as errore:
+        raise RuntimeError(f"Backup non trovato o non leggibile: {backup}") from errore
+    if (backup.is_symlink() or backup_risolto.parent != cartella_risolta
+            or not backup_risolto.is_file()
+            or not backup_risolto.name.startswith(FILE_MAPPA + ".")
+            or not backup_risolto.name.endswith(".bak")):
+        raise RuntimeError("Il file scelto non e' un backup della mappa del programma.")
+    dati = leggi_bytes_limitato(backup_risolto, MAX_FILE_CSV, "backup mappa")
+    destinazione = uscita / FILE_MAPPA
+    _backup_mappa(uscita, destinazione)
+    scrivi_bytes_sicuro(destinazione, dati)
+    return destinazione
 
 
 def _crittografia():

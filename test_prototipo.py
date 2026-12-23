@@ -472,7 +472,9 @@ class TestLotto(unittest.TestCase):
         (self.uscita / comuni.FILE_VALUTAZIONI_XLSX).write_bytes(b"x")
         (self.uscita / comuni.FILE_RICHIESTA_VOTO).write_text("testo", encoding="utf-8")
         (self.uscita / comuni.FILE_REGISTRO).write_text("registro", encoding="utf-8")
-        (self.uscita / comuni.FILE_REGISTRO_ANONIMO).write_text("registro", encoding="utf-8")
+        for nome in comuni.FILE_REGISTRI:
+            (self.uscita / nome).write_text("registro", encoding="utf-8")
+        (self.uscita / lotto.FILE_STATISTICHE_HTML).write_text("html", encoding="utf-8")
         backup = self.uscita / comuni.CARTELLA_BACKUP
         backup.mkdir()
         (backup / "tabella_vecchia.csv").write_text("x", encoding="utf-8")
@@ -493,7 +495,9 @@ class TestLotto(unittest.TestCase):
         self.assertFalse((self.uscita / comuni.FILE_VALUTAZIONI_XLSX).exists())
         self.assertFalse((self.uscita / comuni.FILE_RICHIESTA_VOTO).exists())
         self.assertFalse((self.uscita / comuni.FILE_REGISTRO).exists())
-        self.assertFalse((self.uscita / comuni.FILE_REGISTRO_ANONIMO).exists())
+        for nome in comuni.FILE_REGISTRI:
+            self.assertFalse((self.uscita / nome).exists(), nome)
+        self.assertFalse((self.uscita / lotto.FILE_STATISTICHE_HTML).exists())
 
         solo_html = self.base / "solo-html"
         solo_html.mkdir()
@@ -612,6 +616,26 @@ class TestLotto(unittest.TestCase):
                          [self.base / "prove" / "a.txt"])
 
     @unittest.skipUnless(_HA_CRITTOGRAFIA, "cryptography non installata")
+    def test_ripristina_mappa_da_backup(self):
+        self._elabora()
+        mappa = self.uscita / lotto.FILE_MAPPA
+        originale = mappa.read_text(encoding="utf-8")
+        mappa.write_text("codice;studente\nABCDE;Modificata\n", encoding="utf-8")
+        lotto._backup_mappa(self.uscita, mappa)  # backup della versione modificata
+        cartella = self.uscita / comuni.CARTELLA_BACKUP
+        finto = cartella / f"{lotto.FILE_MAPPA}.20260101_000000_000000.bak"
+        finto.write_text(originale, encoding="utf-8")
+        self.assertIn(finto, lotto.elenco_backup_mappa(self.uscita))
+        ripristinata = lotto.ripristina_mappa_da_backup(self.uscita, finto)
+        self.assertEqual(ripristinata, mappa)
+        self.assertEqual(mappa.read_text(encoding="utf-8"), originale)
+        estraneo = self.base / "estraneo.bak"
+        estraneo.write_text("x", encoding="utf-8")
+        with self.assertRaises(RuntimeError):
+            lotto.ripristina_mappa_da_backup(self.uscita, estraneo)
+        with self.assertRaises(RuntimeError):
+            lotto.ripristina_mappa_da_backup(self.uscita, self.base / "manca.bak")
+
     def test_cifra_e_decifra_mappa(self):
         uscita = self.base / "cifrata"
         uscita.mkdir()
@@ -1028,10 +1052,14 @@ class TestTrascodifica(unittest.TestCase):
             self.assertIn("MODIFICO", foglio)
         anonimo = trascodifica.esporta_registro(cartella, con_nomi=False)
         self.assertEqual(anonimo["csv"].name, comuni.FILE_REGISTRO_ANONIMO)
+        self.assertEqual(anonimo["xlsx"].name, comuni.FILE_REGISTRO_ANONIMO_XLSX)
         contenuto = anonimo["csv"].read_text(encoding="utf-8-sig")
         self.assertNotIn("studente", contenuto.splitlines()[0])
         self.assertNotIn("Mario Rossi", contenuto)
         self.assertIn("ABCDE", contenuto)
+        self.assertIn("Mario Rossi", esito["html"].read_text(encoding="utf-8"))
+        self.assertIn("<table>", esito["html"].read_text(encoding="utf-8"))
+        self.assertNotIn("Mario Rossi", anonimo["html"].read_text(encoding="utf-8"))
         with self.assertRaises(FileNotFoundError):
             trascodifica.esporta_registro(self.base / "senza-tabella")
 

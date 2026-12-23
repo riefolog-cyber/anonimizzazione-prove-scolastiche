@@ -158,10 +158,10 @@ class TestGui(unittest.TestCase):
             app._anteprima_tabella()
             app.update()
             anteprime = [w for w in app.winfo_children()
-                         if isinstance(w, self.gui.AnteprimaTesto)]
+                         if isinstance(w, self.gui.FinestraTabella)]
             self.assertEqual(len(anteprime), 1)
-            self.assertEqual(anteprime[0].title(), lotto.FILE_VALUTAZIONI)
-            self.assertIn("Tabella: 2 righe", anteprime[0].testo.get("1.0", "end-1c"))
+            self.assertIn(lotto.FILE_VALUTAZIONI, anteprime[0].title())
+            self.assertEqual(len(anteprime[0].tree.get_children()), 2)
             anteprime[0].destroy()
             app._esporta_feedback()
             feedback = self.tmp / "uscita" / comuni.CARTELLA_FEEDBACK
@@ -646,6 +646,12 @@ class TestGui(unittest.TestCase):
                 self.assertEqual(len(finestra.tree.get_children()), 1)
                 self.assertIn("Backup disponibili: 1", finestra.lbl_conteggio.cget("text"))
                 self.assertIn("Tabella: 1 righe", finestra.testo.get("1.0", "end-1c"))
+                with mock.patch.object(self.gui, "FinestraDiff") as diff:
+                    finestra._confronta()
+                diff.assert_called_once()
+                argomenti = diff.call_args.args
+                self.assertIn(";6;", argomenti[1])
+                self.assertIn(";8;", argomenti[2])
                 finestra._ripristina()
             finally:
                 if finestra.winfo_exists():
@@ -757,6 +763,145 @@ class TestGui(unittest.TestCase):
             self.assertIn("Mario Rossi", contenuto)
             self.assertIn("EMAIL", contenuto)
             self.assertIn("mario.rossi@esempio.it", contenuto)
+        finally:
+            app.destroy()
+
+    def test_finestra_tabella_filtro_e_dettaglio(self):
+        uscita = self.tmp / "uscita-vista-tabella"
+        uscita.mkdir(exist_ok=True)
+        tabella = uscita / lotto.FILE_VALUTAZIONI
+        comuni.scrivi_righe_csv(
+            tabella, trascodifica.CAMPI_TABELLA,
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "voto_docente": "7",
+              "decisione_docente": "CONFERMO", "feedback_finale": "Bravo."},
+             {"codice": "FGHIJ", "studente": "Giulia Bianchi", "voto_proposto_ia": "5,5"}])
+        app = self._nuova_app()
+        try:
+            finestra = self.gui.FinestraTabella(app, tabella)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                self.assertEqual(len(finestra.tree.get_children()), 2)
+                valori = finestra.tree.item("0", "values")
+                self.assertEqual(valori[0], "ABCDE")
+                self.assertEqual(valori[5], "completa")
+                self.assertEqual(finestra.tree.item("1", "values")[5], "da compilare")
+                finestra.var_filtro.set("giulia")
+                finestra._filtro_programmato()
+                self.assertEqual(len(finestra.tree.get_children()), 1)
+                self.assertIn("1 di 2 righe", finestra.lbl_riepilogo.cget("text"))
+                finestra.var_filtro.set("")
+                finestra._filtro_programmato()
+                finestra.tree.selection_set("0")
+                finestra._mostra_dettaglio()
+                dettaglio = finestra.testo_dettaglio.get("1.0", "end-1c")
+                self.assertIn("ABCDE - Mario Rossi", dettaglio)
+                self.assertIn("Feedback finale:", dettaglio)
+                self.assertIn("Bravo.", dettaglio)
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+
+    def test_capo_automatico_editor(self):
+        app = self._nuova_app()
+        try:
+            percorso = self.tmp / "capo.txt"
+            percorso.write_text("una riga molto lunga " * 20 + "\n", encoding="utf-8")
+            editor = self.gui.EditorTesto(app, percorso, titolo="Capo")
+            editor.withdraw()
+            editor.update()
+            self.assertEqual(str(editor.testo.cget("wrap")), "word")
+            self.assertEqual(editor.scorri_orizzontale.winfo_manager(), "")
+            editor.var_capo.set(False)
+            editor._aggiorna_capo()
+            self.assertEqual(str(editor.testo.cget("wrap")), "none")
+            self.assertEqual(editor.scorri_orizzontale.winfo_manager(), "grid")
+            editor.var_capo.set(True)
+            editor._aggiorna_capo()
+            self.assertEqual(str(editor.testo.cget("wrap")), "word")
+            self.assertEqual(editor.scorri_orizzontale.winfo_manager(), "")
+            editor.destroy()
+        finally:
+            app.destroy()
+
+    def test_esporta_statistiche_html(self):
+        uscita = self.tmp / "uscita-stat-html"
+        uscita.mkdir(exist_ok=True)
+        comuni.scrivi_righe_csv(
+            uscita / lotto.FILE_VALUTAZIONI, ["codice", "studente", "voto_docente"],
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "voto_docente": "7"},
+             {"codice": "FGHIJ", "studente": "Giulia Bianchi", "voto_docente": "7"}])
+        app = self._nuova_app()
+        try:
+            finestra = self.gui.FinestraStatistiche(app, uscita)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                finestra._esporta_html()
+                percorso = uscita / lotto.FILE_STATISTICHE_HTML
+                self.assertTrue(percorso.exists())
+                contenuto = percorso.read_text(encoding="utf-8")
+                self.assertIn("<h1>Statistiche del lotto</h1>", contenuto)
+                self.assertIn("voto 7", contenuto)
+                self.assertIn("#1F5A63", contenuto)
+                self.assertNotIn("Mario Rossi", contenuto)  # il rapporto non contiene nomi
+                self.assertIn(lotto.FILE_STATISTICHE_HTML, finestra.lbl_esito.cget("text"))
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+
+    def test_numeri_riga_editor(self):
+        app = self._nuova_app()
+        try:
+            percorso = self.tmp / "numeri.txt"
+            percorso.write_text("prima\nseconda\nterza\n", encoding="utf-8")
+            editor = self.gui.EditorTesto(app, percorso, titolo="Numeri")
+            editor.withdraw()
+            editor.update()
+            self.assertEqual(editor.numeri_riga.winfo_manager(), "")
+            editor.var_capo.set(False)
+            editor._aggiorna_capo()
+            self.assertEqual(editor.numeri_riga.winfo_manager(), "grid")
+            self.assertEqual(editor.numeri_riga.get("1.0", "end-1c").splitlines(),
+                             ["1", "2", "3", "4"])
+            editor.testo.insert("4.0", "quarta\n")
+            editor._aggiorna_conteggio()
+            self.assertEqual(editor.numeri_riga.get("1.0", "end-1c").splitlines(),
+                             ["1", "2", "3", "4", "5"])
+            editor.destroy()
+        finally:
+            app.destroy()
+
+    def test_ripristina_mappa_da_backup_gui(self):
+        uscita = self.tmp / "uscita-ripristino-mappa"
+        cartella_backup = uscita / comuni.CARTELLA_BACKUP
+        cartella_backup.mkdir(parents=True)
+        mappa = uscita / lotto.FILE_MAPPA
+        mappa.write_text(
+            "codice;studente;file_originale;nota_abbinamento\nABCDE;Mario Rossi;a.txt;\n",
+            encoding="utf-8")
+        backup = cartella_backup / f"{lotto.FILE_MAPPA}.20260101_000000_000000.bak"
+        backup.write_text(
+            "codice;studente;file_originale;nota_abbinamento\nABCDE;Luigi Verdi;a.txt;\n",
+            encoding="utf-8")
+        app = self._nuova_app()
+        try:
+            app.var_uscita.set(str(uscita))
+            finestra = self.gui.FinestraBackup(app, uscita,
+                                               al_ripristino=app._dopo_ripristino_backup)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                self.assertEqual(len(finestra.tree.get_children()), 1)
+                self.assertIn("Luigi Verdi", finestra.testo.get("1.0", "end-1c"))
+                finestra._ripristina()
+            finally:
+                if finestra.winfo_exists():
+                    finestra.destroy()
+            self.assertIn("Luigi Verdi", mappa.read_text(encoding="utf-8"))
+            self.assertIn("Mappa ripristinata da backup:", app.lbl_esito.cget("text"))
         finally:
             app.destroy()
 

@@ -19,6 +19,7 @@ import threading
 import time
 import tkinter as tk
 import traceback
+from html import escape as html_escape
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
@@ -288,6 +289,10 @@ class _FinestraTesto(tk.Toplevel):
                   style="TenueStrumenti.TLabel").pack(side="left", padx=(12, 0))
         self.lbl_cerca = ttk.Label(riga_cerca, text="", style="Cerca.TLabel")
         self.lbl_cerca.pack(side="right")
+        self.var_capo = tk.BooleanVar(value=True)
+        ttk.Checkbutton(riga_cerca, text="Capo automatico", variable=self.var_capo,
+                        style="Strumenti.TCheckbutton",
+                        command=self._aggiorna_capo).pack(side="right", padx=(0, 12))
         if modificabile:
             riga_sostituisci = ttk.Frame(strumenti, style="Strumenti.TFrame")
             riga_sostituisci.pack(fill="x", pady=(8, 0))
@@ -307,6 +312,7 @@ class _FinestraTesto(tk.Toplevel):
         # visibile (pulsanti Salva/Chiudi e conteggio) anche se la finestra e' bassa.
         self.barra = ttk.Frame(esterno, style="Strumenti.TFrame", padding=(16, 11))
         self.barra.pack(side="bottom", fill="x", pady=(12, 0))
+        tk.Frame(esterno, bg=COLORI["bordo"], height=1).pack(side="bottom", fill="x")
         self.etichetta_stato = ttk.Label(self.barra, text="", style="TenueStrumenti.TLabel")
         self.etichetta_stato.pack(side="left")
         self.lbl_conteggio = ttk.Label(self.barra, text="", style="Cerca.TLabel")
@@ -316,6 +322,17 @@ class _FinestraTesto(tk.Toplevel):
 
         contenitore = ttk.Frame(esterno, style="Card.TFrame")
         contenitore.pack(fill="both", expand=True)
+        contenitore.columnconfigure(1, weight=1)
+        contenitore.rowconfigure(0, weight=1)
+        # Margine con i numeri di riga: mostrato solo senza capo automatico,
+        # cosi' una riga logica coincide sempre con una riga visuale.
+        self.numeri_riga = tk.Text(
+            contenitore, width=4, padx=6, pady=14, takefocus=0, bd=0,
+            background=COLORI["superficie_alt"], foreground=COLORI["testo_tenue"],
+            font=FONT_TESTO, state="disabled", wrap="none", spacing2=2,
+            highlightthickness=0, cursor="arrow")
+        self.numeri_riga.grid(row=0, column=0, sticky="ns")
+        self.numeri_riga.grid_remove()
         self.testo = tk.Text(
             contenitore, wrap="word", font=FONT_TESTO, relief="flat", undo=modificabile,
             height=14, bg="#FFFFFF", fg=COLORI["testo"], padx=16, pady=14, spacing2=2,
@@ -324,9 +341,21 @@ class _FinestraTesto(tk.Toplevel):
             highlightthickness=1, highlightbackground=COLORI["bordo"],
             highlightcolor=COLORI["primario"])
         scorri = ttk.Scrollbar(contenitore, command=self.testo.yview)
-        self.testo.configure(yscrollcommand=scorri.set)
-        self.testo.pack(side="left", fill="both", expand=True)
-        scorri.pack(side="right", fill="y")
+        self.scorri_orizzontale = ttk.Scrollbar(contenitore, orient="horizontal",
+                                               command=self.testo.xview)
+
+        def aggiorna_scorrimento(primo, ultimo):
+            scorri.set(primo, ultimo)
+            if self.numeri_riga.winfo_manager():
+                self.numeri_riga.yview_moveto(primo)
+
+        self.testo.configure(yscrollcommand=aggiorna_scorrimento,
+                             xscrollcommand=self.scorri_orizzontale.set)
+        self.testo.grid(row=0, column=1, sticky="nsew")
+        scorri.grid(row=0, column=2, sticky="ns")
+        self.scorri_orizzontale.grid(row=1, column=1, sticky="ew")
+        # Visibile solo senza capo automatico (testo su una riga).
+        self.scorri_orizzontale.grid_remove()
         self.testo.tag_configure("riga_corrente", background=COLORI["superficie_alt"])
         self.testo.tag_configure("trova", background=COLORI["evidenzia"])
         self.testo.tag_configure("corrente", background=COLORI["accento"],
@@ -366,15 +395,41 @@ class _FinestraTesto(tk.Toplevel):
         dimensione = FONT_TESTO[1] if assoluto else self._dimensione_font + passo
         self._dimensione_font = max(7, min(28, dimensione))
         self.testo.configure(font=(FONT_TESTO[0], self._dimensione_font))
+        self.numeri_riga.configure(font=(FONT_TESTO[0], self._dimensione_font))
+        self._aggiorna_numeri()
 
     def _zoom_rotella(self, evento):
         if getattr(evento, "delta", 0):
             self._cambia_zoom(1 if evento.delta > 0 else -1)
         return "break"
 
+    def _aggiorna_capo(self):
+        """Capo automatico on/off: senza wrap compaiono barra orizzontale e numeri di riga."""
+        if self.var_capo.get():
+            self.testo.configure(wrap="word")
+            self.scorri_orizzontale.grid_remove()
+            self.numeri_riga.grid_remove()
+        else:
+            self.testo.configure(wrap="none")
+            self.scorri_orizzontale.grid()
+            self.numeri_riga.grid()
+            self._aggiorna_numeri()
+
+    def _aggiorna_numeri(self):
+        """Riscrive il margine con i numeri di riga (solo quando e' visibile)."""
+        if not self.numeri_riga.winfo_manager():
+            return
+        righe = max(1, int(self.testo.index("end-1c").split(".")[0]))
+        self.numeri_riga.configure(width=max(3, len(str(righe)) + 1), state="normal")
+        self.numeri_riga.delete("1.0", "end")
+        self.numeri_riga.insert("1.0", "\n".join(str(numero) for numero in range(1, righe + 1)))
+        self.numeri_riga.configure(state="disabled")
+        self.numeri_riga.yview_moveto(self.testo.yview()[0])
+
     def _aggiorna_conteggio(self):
         testo = self.testo.get("1.0", "end-1c")
         self.lbl_conteggio.configure(text=f"{len(testo.split())} parole · {len(testo)} caratteri")
+        self._aggiorna_numeri()
 
     def _annulla_timer_conteggio(self, _evento=None):
         timer = getattr(self, "_timer_conteggio", None)
@@ -789,7 +844,8 @@ class FinestraDiff(tk.Toplevel):
     """Confronto affiancato originale/anonimizzato con evidenziazione delle righe cambiate."""
 
     def __init__(self, genitore, testo_originale, testo_anonimizzato,
-                 titolo="Diff: originale vs anonimizzato"):
+                 titolo="Diff: originale vs anonimizzato", etichette=None,
+                 sottotitolo="Confronto locale tra trascrizione originale e testo anonimizzato"):
         super().__init__(genitore)
         self.title(titolo)
         self.minsize(820, 500)
@@ -804,7 +860,7 @@ class FinestraDiff(tk.Toplevel):
 
         _testata_finestra(
             self, "Diff del testo",
-            "Confronto locale tra trascrizione originale e testo anonimizzato",
+            sottotitolo,
             etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
@@ -814,6 +870,8 @@ class FinestraDiff(tk.Toplevel):
 
         riepilogo = ttk.Frame(esterno, style="Strumenti.TFrame", padding=(14, 10))
         riepilogo.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        etichetta_sinistra, etichetta_destra = etichette or (
+            "Testo originale (non condividere)", "Testo anonimizzato")
         ttk.Label(
             riepilogo,
             text=(f"{len(righe_orig)} righe originali · {len(righe_anon)} righe anonimizzate · "
@@ -824,7 +882,7 @@ class FinestraDiff(tk.Toplevel):
         tk.Label(legenda, text=" rimosso/modificato ", bg=COLORI["diff_rimosso_sfondo"],
                  fg=COLORI["diff_rimosso_testo"],
                  font=FONT_PICCOLO_BOLD, padx=4, pady=2).pack(side="left", padx=(0, 6))
-        tk.Label(legenda, text=" testo anonimizzato ", bg=COLORI["diff_aggiunto_sfondo"],
+        tk.Label(legenda, text=f" {etichetta_destra} ", bg=COLORI["diff_aggiunto_sfondo"],
                  fg=COLORI["diff_aggiunto_testo"],
                  font=FONT_PICCOLO_BOLD, padx=4, pady=2).pack(side="left")
 
@@ -834,8 +892,8 @@ class FinestraDiff(tk.Toplevel):
         pannello.columnconfigure(1, weight=1, uniform="diff")
         pannello.rowconfigure(1, weight=1)
         for colonna, etichetta, colore in (
-            (0, "Testo originale (non condividere)", COLORI["errore"]),
-            (1, "Testo anonimizzato", COLORI["ok"]),
+            (0, etichetta_sinistra, COLORI["errore"]),
+            (1, etichetta_destra, COLORI["ok"]),
         ):
             testa = tk.Frame(pannello, bg=COLORI["superficie_testa"])
             testa.grid(row=0, column=colonna, sticky="ew",
@@ -906,6 +964,123 @@ class FinestraDiff(tk.Toplevel):
         widget.configure(state="disabled")
 
 
+def dati_statistiche(uscita):
+    """Dati del riepilogo del lotto (mappa, revisione, tabella): fonte unica di GUI ed export."""
+    uscita = Path(uscita)
+    mappa = lotto.leggi_mappa(uscita / lotto.FILE_MAPPA)
+    codici = [riga["codice"] for riga in mappa.values()]
+    stati = lotto.stati_prove(uscita / CARTELLA_REVISIONE, codici)
+    pronta = sum(1 for stato in stati.values() if stato == "pronta")
+    esclusa = sum(1 for stato in stati.values() if stato == "esclusa")
+    tabella = uscita / lotto.FILE_VALUTAZIONI
+    riepilogo = None
+    if tabella.is_file():
+        try:
+            riepilogo = trascodifica.riepilogo_tabella(leggi_righe_csv(tabella))
+        except (OSError, RuntimeError, csv.Error):
+            riepilogo = None
+    return {
+        "prove": len(mappa),
+        "pronta": pronta,
+        "esclusa": esclusa,
+        "mancante": len(codici) - pronta - esclusa,
+        "da_abbinare": sum(1 for riga in mappa.values()
+                           if (riga.get("studente") or "").strip().upper() == "DA_ABBINARE"),
+        "bundle": (uscita / lotto.FILE_BUNDLE).exists(),
+        "tabella": tabella.is_file(),
+        "riepilogo": riepilogo,
+    }
+
+
+def _media_voti(voti):
+    if not voti:
+        return "-"
+    return trascodifica._formatta_voto(sum(voti) / len(voti))
+
+
+def esporta_statistiche_html(uscita):
+    """Rapporto HTML stampabile con riepilogo, stati delle prove e voti del docente."""
+    uscita = Path(uscita)
+    dati = dati_statistiche(uscita)
+    riepilogo = dati["riepilogo"] or {}
+    voti = riepilogo.get("voti_docente", [])
+    gruppi = {}
+    for voto in voti:
+        gruppi[round(voto, 2)] = gruppi.get(round(voto, 2), 0) + 1
+
+    def esc(testo):
+        return html_escape(str(testo))
+
+    def barre(righe, colore):
+        massimo = max((valore for _etichetta, valore in righe), default=0) or 1
+        pezzi = []
+        for etichetta, valore in righe:
+            percentuale = int(valore / massimo * 100)
+            pezzi.append(
+                "<div class='barra'>"
+                f"<span class='et'>{esc(etichetta)}</span>"
+                f"<span class='pista'><span class='valore' style='width:{percentuale}%;"
+                f"background:{colore}'></span></span>"
+                f"<span class='num'>{valore}</span></div>")
+        return "\n".join(pezzi)
+
+    barre_stati = barre([
+        ("Pronta per la revisione", dati["pronta"]),
+        ("Da abbinare", dati["da_abbinare"]),
+        ("Esclusa dal lotto", dati["esclusa"]),
+        ("Manca il testo", dati["mancante"]),
+    ], "#0E7C5B")
+    barre_voti = barre(
+        [(f"voto {trascodifica._formatta_voto(voto)}", numero)
+         for voto, numero in sorted(gruppi.items())],
+        "#1F5A63") or "<p>Nessun voto del docente nella tabella.</p>"
+
+    righe_info = [
+        ("Prove in mappa", dati["prove"]),
+        ("File per l'IA", "presente" if dati["bundle"] else "assente"),
+        ("Tabella voti", "presente" if dati["tabella"] else "assente"),
+        ("Voti del docente",
+         (f"{len(voti)} validi (media {_media_voti(voti)}), "
+          f"{riepilogo.get('voti_docente_non_validi', 0)} non numerici")),
+        ("Proposte IA",
+         (f"{len(riepilogo.get('voti_ia', []))} "
+          f"(media {_media_voti(riepilogo.get('voti_ia', []))})")),
+        ("Confermate / modificate",
+         f"{riepilogo.get('confermati', 0)} / {riepilogo.get('modificati', 0)}"),
+    ]
+    documento = (
+        "<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>Statistiche del lotto</title><style>"
+        "body{font-family:Segoe UI,Arial,sans-serif;max-width:820px;margin:24px auto;"
+        "padding:0 16px;background:#F2F0E9;color:#1B2422;line-height:1.5;}"
+        "h1{font-size:22px;color:#0D262B;border-bottom:3px solid #C08A2E;padding-bottom:6px;}"
+        "h2{font-size:15px;color:#0D262B;margin-top:24px;}"
+        "dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;"
+        "background:#FFFFFF;border:1px solid #DCE1DA;padding:14px 16px;}"
+        "dt{color:#5E675F;}dd{margin:0;font-weight:600;}"
+        ".barra{display:flex;align-items:center;gap:10px;margin:4px 0;}"
+        ".et{width:190px;color:#5E675F;}"
+        ".pista{flex:1;background:#F8F6EF;border:1px solid #DCE1DA;height:14px;}"
+        ".valore{display:block;height:100%;}"
+        ".num{width:38px;text-align:right;font-weight:600;}"
+        "footer{margin-top:24px;color:#5E675F;font-size:12px;}"
+        "@media print{body{background:#FFFFFF;margin:0;max-width:none;}}"
+        "</style></head><body>"
+        "<h1>Statistiche del lotto</h1>"
+        f"<p>{esc(uscita)}<br>Generato il {time.strftime('%d/%m/%Y %H:%M')}.</p>"
+        "<dl>" + "".join(f"<dt>{esc(chiave)}</dt><dd>{esc(valore)}</dd>"
+                          for chiave, valore in righe_info) + "</dl>"
+        "<h2>Stato delle prove</h2>" + barre_stati
+        + "<h2>Voti del docente</h2>" + barre_voti
+        + f"<footer>Rapporto locale generato da Prove anonimizzate v{VERSIONE}: "
+          "contiene solo conteggi, nessun nome.</footer>"
+          "</body></html>")
+    destinazione = uscita / lotto.FILE_STATISTICHE_HTML
+    scrivi_testo_sicuro(destinazione, documento)
+    return destinazione
+
+
 class FinestraStatistiche(tk.Toplevel):
     """Riepilogo visivo del lotto: stati delle prove, voti del docente e proposte IA.
 
@@ -944,8 +1119,13 @@ class FinestraStatistiche(tk.Toplevel):
         barra.pack(fill="x", pady=(6, 0))
         ttk.Button(barra, text="Aggiorna", style="Secondario.TButton",
                    command=self._aggiorna).pack(side="left")
+        ttk.Button(barra, text="Esporta HTML", style="Secondario.TButton",
+                   command=self._esporta_html).pack(side="left", padx=(8, 0))
         ttk.Button(barra, text="Chiudi", style="Primario.TButton",
                    command=self.destroy).pack(side="right")
+        self.lbl_esito = tk.Label(barra, text="", bg=COLORI["sfondo"],
+                                  fg=COLORI["testo_tenue"], font=FONT_PICCOLO)
+        self.lbl_esito.pack(side="left", padx=(12, 0))
         self._aggiorna()
 
     def _nuovo_canvas(self, genitore, titolo):
@@ -991,62 +1171,46 @@ class FinestraStatistiche(tk.Toplevel):
 
     def _aggiorna(self):
         """Rilegge mappa, revisione e tabella e ridisegna riepilogo e grafici."""
-        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
-        codici = [riga["codice"] for riga in mappa.values()]
-        stati = lotto.stati_prove(self.uscita / CARTELLA_REVISIONE, codici)
-        pronta = sum(1 for stato in stati.values() if stato == "pronta")
-        esclusa = sum(1 for stato in stati.values() if stato == "esclusa")
-        mancante = len(codici) - pronta - esclusa
-        da_abbinare = sum(1 for riga in mappa.values()
-                          if (riga.get("studente") or "").strip().upper() == "DA_ABBINARE")
-
-        tabella = self.uscita / lotto.FILE_VALUTAZIONI
-        riepilogo = None
-        if tabella.is_file():
-            try:
-                riepilogo = trascodifica.riepilogo_tabella(leggi_righe_csv(tabella))
-            except (OSError, RuntimeError, csv.Error):
-                riepilogo = None
-
-        righe = [f"Prove in mappa: {len(mappa)}",
-                 f"File per l'IA: {'presente' if self._bundle().exists() else 'assente'}",
-                 f"Tabella voti: {'presente' if tabella.is_file() else 'assente'}"]
+        dati = dati_statistiche(self.uscita)
+        riepilogo = dati["riepilogo"]
+        righe = [f"Prove in mappa: {dati['prove']}",
+                 f"File per l'IA: {'presente' if dati['bundle'] else 'assente'}",
+                 f"Tabella voti: {'presente' if dati['tabella'] else 'assente'}"]
         if riepilogo:
             righe.append(
                 f"Voti del docente: {len(riepilogo['voti_docente'])} validi "
-                f"(media {self._media(riepilogo['voti_docente'])}), "
+                f"(media {_media_voti(riepilogo['voti_docente'])}), "
                 f"{riepilogo['voti_docente_non_validi']} non numerici")
             righe.append(
                 f"Proposte IA: {len(riepilogo['voti_ia'])} "
-                f"(media {self._media(riepilogo['voti_ia'])}); "
+                f"(media {_media_voti(riepilogo['voti_ia'])}); "
                 f"{riepilogo['confermati']} confermate, {riepilogo['modificati']} modificate")
         self.lbl_riepilogo.configure(text="\n".join(righe))
 
         self._disegna_barre(self.canvas_stati, [
-            ("Pronta per la revisione", pronta),
-            ("Da abbinare", da_abbinare),
-            ("Esclusa dal lotto", esclusa),
-            ("Manca il testo", mancante),
+            ("Pronta per la revisione", dati["pronta"]),
+            ("Da abbinare", dati["da_abbinare"]),
+            ("Esclusa dal lotto", dati["esclusa"]),
+            ("Manca il testo", dati["mancante"]),
         ], COLORI["ok"])
 
-        voti = riepilogo["voti_docente"] if riepilogo else []
-        gruppi = self._gruppi_voti(voti)
+        gruppi = self._gruppi_voti(riepilogo["voti_docente"] if riepilogo else [])
         if gruppi:
-            dati = [(f"voto {trascodifica._formatta_voto(voto)}", numero)
-                    for voto, numero in sorted(gruppi.items())]
+            dati_barre = [(f"voto {trascodifica._formatta_voto(voto)}", numero)
+                          for voto, numero in sorted(gruppi.items())]
         else:
-            dati = [("Nessun voto del docente", 0)]
-        self._disegna_barre(self.canvas_voti, dati, COLORI["primario"])
+            dati_barre = [("Nessun voto del docente", 0)]
+        self._disegna_barre(self.canvas_voti, dati_barre, COLORI["primario"])
         _mano_sui_pulsanti(self)
 
-    def _bundle(self):
-        return self.uscita / lotto.FILE_BUNDLE
-
-    @staticmethod
-    def _media(voti):
-        if not voti:
-            return "-"
-        return trascodifica._formatta_voto(sum(voti) / len(voti))
+    def _esporta_html(self):
+        """Salva un rapporto HTML stampabile delle statistiche correnti."""
+        try:
+            destinazione = esporta_statistiche_html(self.uscita)
+        except OSError as errore:
+            messagebox.showerror("Esportazione non riuscita", str(errore), parent=self)
+            return
+        self.lbl_esito.configure(text=f"Rapporto salvato: {destinazione.name}")
 
 
 def _dimensione_leggibile(byte):
@@ -1059,33 +1223,34 @@ def _dimensione_leggibile(byte):
 
 
 class FinestraBackup(tk.Toplevel):
-    """Elenco dei backup della tabella con anteprima e ripristino in un clic."""
+    """Elenco dei backup del lotto (tabella e mappa) con anteprima e ripristino in un clic."""
 
     def __init__(self, genitore, uscita, al_ripristino=None):
         super().__init__(genitore)
-        self.title("Backup della tabella")
-        self.minsize(780, 520)
+        self.title("Backup del lotto")
+        self.minsize(820, 540)
         self.configure(bg=COLORI["sfondo"])
         self.transient(genitore)
         self.uscita = Path(uscita)
         self.al_ripristino = al_ripristino
-        self._backup = []
+        self._voci = []
         _testata_finestra(
-            self, "Backup della tabella",
-            "Copie salvate in backup/ prima di ogni ricalcolo o ripristino",
+            self, "Backup del lotto",
+            "Copie di tabella e mappa salvate in backup/ prima di ogni ricalcolo o ripristino",
             etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(
-            esterno, columns=("file", "data", "dimensione"),
+            esterno, columns=("tipo", "file", "data", "dimensione"),
             show="headings", height=7, selectmode="browse")
         for colonna, titolo, larghezza in (
-                ("file", "File di backup", 380), ("data", "Data e ora", 160),
-                ("dimensione", "Dimensione", 100)):
+                ("tipo", "Tipo", 80), ("file", "File di backup", 340),
+                ("data", "Data e ora", 160), ("dimensione", "Dimensione", 100)):
             self.tree.heading(colonna, text=titolo)
             self.tree.column(colonna, width=larghezza, anchor="w")
         self.tree.pack(fill="both", expand=True)
+        self.tree.tag_configure("dispari", background=COLORI["superficie_alt"])
         self.tree.bind("<<TreeviewSelect>>", lambda _evento: self._mostra_anteprima())
         self.tree.bind("<Double-1>", lambda _evento: self._ripristina())
 
@@ -1107,6 +1272,8 @@ class FinestraBackup(tk.Toplevel):
                    command=self._ripristina).pack(side="left")
         ttk.Button(barra, text="Aggiorna elenco", style="Secondario.TButton",
                    command=self._carica).pack(side="left", padx=(8, 0))
+        ttk.Button(barra, text="Confronta con l'attuale", style="Secondario.TButton",
+                   command=self._confronta).pack(side="left", padx=(8, 0))
         ttk.Button(barra, text="Chiudi", style="Secondario.TButton",
                    command=self.destroy).pack(side="right")
         self.lbl_conteggio = tk.Label(barra, text="", bg=COLORI["sfondo"],
@@ -1116,66 +1283,301 @@ class FinestraBackup(tk.Toplevel):
         _mano_sui_pulsanti(self)
 
     def _carica(self):
-        """Rilegge backup/ e riempie l'elenco (dal piu' recente)."""
+        """Rilegge backup/ (tabella e mappa) e riempie l'elenco dal piu' recente."""
         for elemento in self.tree.get_children():
             self.tree.delete(elemento)
-        self._backup = []
-        for percorso in trascodifica.elenco_backup_tabella(self.uscita):
+        voci = [(percorso, "Tabella")
+                for percorso in trascodifica.elenco_backup_tabella(self.uscita)]
+        voci += [(percorso, "Mappa") for percorso in lotto.elenco_backup_mappa(self.uscita)]
+
+        def _data(voce):
+            try:
+                return voce[0].stat().st_mtime
+            except OSError:
+                return 0.0
+
+        self._voci = []
+        for percorso, tipo in sorted(voci, key=_data, reverse=True):
             try:
                 stato = percorso.stat()
             except OSError:
                 continue
-            self._backup.append(percorso)
+            self._voci.append((tipo, percorso))
             self.tree.insert(
                 "", "end",
-                values=(percorso.name,
+                values=(tipo, percorso.name,
                         time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(stato.st_mtime)),
-                        _dimensione_leggibile(stato.st_size)))
+                        _dimensione_leggibile(stato.st_size)),
+                tags=("dispari",) if len(self._voci) % 2 == 0 else ())
         figli = self.tree.get_children()
         if figli:
             self.tree.selection_set(figli[0])
             self.tree.focus(figli[0])
-        self.lbl_conteggio.configure(text=f"Backup disponibili: {len(self._backup)}")
+        self.lbl_conteggio.configure(text=f"Backup disponibili: {len(self._voci)}")
 
-    def _percorso_scelto(self):
+    def _voce_scelta(self):
         selezione = self.tree.selection()
         if not selezione:
             return None
         indice = self.tree.index(selezione[0])
-        return self._backup[indice] if 0 <= indice < len(self._backup) else None
+        return self._voci[indice] if 0 <= indice < len(self._voci) else None
 
     def _mostra_anteprima(self):
-        percorso = self._percorso_scelto()
+        voce = self._voce_scelta()
         self.testo.configure(state="normal")
         self.testo.delete("1.0", "end")
-        if percorso is not None:
+        if voce is not None:
+            tipo, percorso = voce
             try:
-                contenuto = trascodifica.testo_anteprima_tabella(percorso, massimo_righe=20)
+                if tipo == "Tabella":
+                    contenuto = trascodifica.testo_anteprima_tabella(percorso, massimo_righe=20)
+                else:
+                    contenuto = leggi_testo_limitato(percorso, lotto.MAX_FILE_CSV, "backup mappa")
             except (OSError, RuntimeError, ValueError) as errore:
                 contenuto = f"(backup non leggibile: {errore})"
             self.testo.insert("1.0", contenuto)
         self.testo.configure(state="disabled")
 
-    def _ripristina(self):
-        """Ripristina il backup scelto (la tabella attuale viene prima salvata)."""
-        percorso = self._percorso_scelto()
-        if percorso is None:
+    @staticmethod
+    def _righe_confronto(righe):
+        campi = ("codice", "studente", "voto_proposto_ia", "voto_docente",
+                 "decisione_docente", "note_docente", "feedback_finale")
+        return "\n".join(
+            ";".join((riga.get(campo) or "").strip() for campo in campi) for riga in righe)
+
+    def _confronta(self):
+        """Diff affiancato tra il backup scelto (a sinistra) e lo stato attuale."""
+        voce = self._voce_scelta()
+        if voce is None:
             messagebox.showinfo("Backup", "Scegli un backup dall'elenco.", parent=self)
             return
+        tipo, percorso = voce
+        try:
+            if tipo == "Tabella":
+                vecchia = self._righe_confronto(leggi_righe_csv(percorso))
+                attuale = self._righe_confronto(
+                    leggi_righe_csv(self.uscita / lotto.FILE_VALUTAZIONI))
+                etichette = ("Backup tabella", "Tabella attuale")
+            else:
+                vecchia = leggi_testo_limitato(percorso, lotto.MAX_FILE_CSV, "backup mappa")
+                mappa = self.uscita / lotto.FILE_MAPPA
+                attuale = (leggi_testo_limitato(mappa, lotto.MAX_FILE_CSV, "mappa")
+                           if mappa.is_file() else "")
+                etichette = ("Backup mappa", "Mappa attuale")
+        except (OSError, RuntimeError, csv.Error) as errore:
+            messagebox.showerror("Confronto non riuscito", str(errore), parent=self)
+            return
+        finestra = FinestraDiff(
+            self, vecchia, attuale, titolo=f"Confronto: {etichette[0]} vs attuale",
+            etichette=etichette,
+            sottotitolo="Confronto locale tra il backup scelto e lo stato attuale")
+        finestra.focus_set()
+
+    def _ripristina(self):
+        """Ripristina il backup scelto (lo stato attuale viene prima salvato)."""
+        voce = self._voce_scelta()
+        if voce is None:
+            messagebox.showinfo("Backup", "Scegli un backup dall'elenco.", parent=self)
+            return
+        tipo, percorso = voce
         if not messagebox.askyesno(
-                "Ripristina tabella da backup",
-                f"Ripristinare la tabella da:\n{percorso.name}?\n\n"
-                "La tabella attuale verra' prima salvata in backup/.",
+                "Ripristina da backup",
+                f"Ripristinare {tipo.lower()} da:\n{percorso.name}?\n\n"
+                "Lo stato attuale verra' prima salvato in backup/.",
                 parent=self):
             return
         try:
-            esito = trascodifica.ripristina_backup_tabella(self.uscita, percorso)
+            if tipo == "Tabella":
+                esito = trascodifica.ripristina_backup_tabella(self.uscita, percorso)
+                info = {"tipo": "tabella", "backup_scelto": esito["backup_scelto"]}
+            else:
+                ripristinata = lotto.ripristina_mappa_da_backup(self.uscita, percorso)
+                info = {"tipo": "mappa", "backup_scelto": percorso,
+                        "ripristinato": ripristinata}
         except (OSError, RuntimeError, ValueError) as errore:
             messagebox.showerror("Ripristino non riuscito", str(errore), parent=self)
             return
         if self.al_ripristino:
-            self.al_ripristino(esito)
+            self.al_ripristino(info)
         self.destroy()
+
+
+class FinestraTabella(tk.Toplevel):
+    """Vista strutturata della tabella voti: righe filtrabili e dettaglio per studente."""
+
+    COLONNE = (
+        ("codice", "Codice", 70),
+        ("studente", "Studente", 180),
+        ("voto_ia", "Voto IA", 70),
+        ("voto_docente", "Voto docente", 95),
+        ("decisione", "Decisione", 110),
+        ("stato", "Stato", 150),
+    )
+    CAMPI_DETTAGLIO = (
+        ("Errori", "errori"), ("Omissioni", "omissioni"),
+        ("Punti di forza", "punti_di_forza"), ("Feedback proposto", "feedback_proposto"),
+        ("Feedback finale", "feedback_finale"), ("Motivazione voto", "motivazione_voto"),
+        ("Note docente", "note_docente"),
+    )
+
+    def __init__(self, genitore, percorso, righe=None):
+        super().__init__(genitore)
+        self.percorso = Path(percorso)
+        self.title(f"Tabella - {self.percorso.name}")
+        self.minsize(880, 560)
+        self.configure(bg=COLORI["sfondo"])
+        self.transient(genitore)
+        self._righe = []
+        _testata_finestra(
+            self, "Tabella delle valutazioni", str(self.percorso),
+            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+
+        esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
+        esterno.pack(fill="both", expand=True)
+        strumenti = ttk.Frame(esterno, style="Strumenti.TFrame", padding=(14, 10))
+        strumenti.pack(fill="x", pady=(0, 10))
+        ttk.Label(strumenti, text="Filtra", style="EtichettaStrumenti.TLabel").pack(
+            side="left", padx=(0, 8))
+        self.var_filtro = tk.StringVar()
+        self.ent_filtro = ttk.Entry(strumenti, textvariable=self.var_filtro, width=28)
+        self.ent_filtro.pack(side="left")
+        self.ent_filtro.bind("<Escape>", lambda _evento: self.var_filtro.set(""))
+        self._timer_filtro = None
+        self.bind("<Destroy>", self._annulla_timer_filtro, add="+")
+        self.var_filtro.trace_add("write", lambda *_argomenti: self._pianifica_filtro())
+        self.lbl_riepilogo = ttk.Label(strumenti, text="", style="Cerca.TLabel")
+        self.lbl_riepilogo.pack(side="right")
+
+        pannello = ttk.Panedwindow(esterno, orient="vertical")
+        pannello.pack(fill="both", expand=True)
+        elenco = ttk.Frame(pannello, style="Card.TFrame")
+        self.tree = ttk.Treeview(
+            elenco, columns=tuple(colonna for colonna, _titolo, _larghezza in self.COLONNE),
+            show="headings", selectmode="browse")
+        for colonna, titolo, larghezza in self.COLONNE:
+            self.tree.heading(colonna, text=titolo)
+            self.tree.column(colonna, width=larghezza, anchor="w")
+        self.tree.pack(side="left", fill="both", expand=True)
+        scorri = ttk.Scrollbar(elenco, command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scorri.set)
+        scorri.pack(side="right", fill="y")
+        self.tree.tag_configure("dispari", background=COLORI["superficie_alt"])
+        self.tree.bind("<<TreeviewSelect>>", lambda _evento: self._mostra_dettaglio())
+        pannello.add(elenco, weight=3)
+
+        dettaglio = ttk.Frame(pannello, style="Card.TFrame")
+        self.testo_dettaglio = tk.Text(
+            dettaglio, height=8, wrap="word", font=FONT_PICCOLO, relief="flat",
+            bg="#FFFFFF", fg=COLORI["testo"], padx=12, pady=10, state="disabled",
+            selectbackground=COLORI["selezione"], selectforeground=COLORI["testo"],
+            highlightthickness=1, highlightbackground=COLORI["bordo"])
+        self.testo_dettaglio.pack(side="left", fill="both", expand=True)
+        scorri_dettaglio = ttk.Scrollbar(dettaglio, command=self.testo_dettaglio.yview)
+        self.testo_dettaglio.configure(yscrollcommand=scorri_dettaglio.set)
+        scorri_dettaglio.pack(side="right", fill="y")
+        pannello.add(dettaglio, weight=2)
+
+        barra = ttk.Frame(esterno)
+        barra.pack(fill="x", pady=(10, 0))
+        ttk.Button(barra, text="Ricarica", style="Secondario.TButton",
+                   command=self._ricarica).pack(side="left")
+        ttk.Button(barra, text="Chiudi", style="Primario.TButton",
+                   command=self.destroy).pack(side="right")
+        self._imposta_righe(righe if righe is not None else self._leggi())
+        _mano_sui_pulsanti(self)
+
+    def _leggi(self):
+        try:
+            return leggi_righe_csv(self.percorso)
+        except (OSError, RuntimeError, csv.Error) as errore:
+            self.lbl_riepilogo.configure(text=f"Lettura non riuscita: {errore}")
+            return []
+
+    def _ricarica(self):
+        self._imposta_righe(self._leggi())
+
+    def _imposta_righe(self, righe):
+        self._righe = list(righe)
+        self._popola()
+
+    @staticmethod
+    def _stato_riga(riga):
+        voto = bool((riga.get("voto_docente") or "").strip())
+        decisione = bool((riga.get("decisione_docente") or "").strip())
+        if voto and decisione:
+            return "completa"
+        if voto:
+            return "senza decisione"
+        if decisione:
+            return "senza voto"
+        return "da compilare"
+
+    def _annulla_timer_filtro(self, _evento=None):
+        if self._timer_filtro is not None:
+            with contextlib.suppress(tk.TclError):
+                self.after_cancel(self._timer_filtro)
+            self._timer_filtro = None
+
+    def _pianifica_filtro(self):
+        """Filtra dopo 150 ms: su 1000 righe il popolamento costa ~44 ms, non va ripetuto a ogni tasto."""
+        self._annulla_timer_filtro()
+        try:
+            self._timer_filtro = self.after(150, self._filtro_programmato)
+        except tk.TclError:
+            self._timer_filtro = None
+
+    def _filtro_programmato(self):
+        # Se invocata a mano mentre un timer e' ancora pendente, annullalo:
+        # altrimenti scatterebbe dopo la chiusura della finestra (errore Tcl).
+        with contextlib.suppress(tk.TclError):
+            if self._timer_filtro is not None:
+                self.after_cancel(self._timer_filtro)
+        self._timer_filtro = None
+        self._popola()
+
+    def _popola(self):
+        for elemento in self.tree.get_children():
+            self.tree.delete(elemento)
+        filtro = senza_accenti(self.var_filtro.get().strip()).casefold()
+        mostrate = 0
+        for indice, riga in enumerate(self._righe):
+            valori = (
+                (riga.get("codice") or "").strip(),
+                " ".join((riga.get("studente") or "").split()),
+                trascodifica._ripristina_cella(riga.get("voto_proposto_ia")).strip(),
+                trascodifica._ripristina_cella(riga.get("voto_docente")).strip(),
+                trascodifica._ripristina_cella(riga.get("decisione_docente")).strip(),
+                self._stato_riga(riga),
+            )
+            if filtro and filtro not in senza_accenti(" ".join(valori)).casefold():
+                continue
+            self.tree.insert("", "end", iid=str(indice), values=valori,
+                             tags=("dispari",) if mostrate % 2 else ())
+            mostrate += 1
+        self.lbl_riepilogo.configure(
+            text=(f"{mostrate} di {len(self._righe)} righe" if filtro
+                  else f"{len(self._righe)} righe"))
+        primo = self.tree.get_children()
+        if primo:
+            self.tree.selection_set(primo[0])
+        else:
+            self._mostra_dettaglio()
+
+    def _mostra_dettaglio(self):
+        selezione = self.tree.selection()
+        self.testo_dettaglio.configure(state="normal")
+        self.testo_dettaglio.delete("1.0", "end")
+        if selezione:
+            riga = self._righe[int(selezione[0])]
+            testate = [f"{(riga.get('codice') or '').strip()} - "
+                       f"{' '.join((riga.get('studente') or '').split())}".strip(" -"),
+                       ""]
+            for etichetta, campo in self.CAMPI_DETTAGLIO:
+                valore = trascodifica._ripristina_cella(riga.get(campo))
+                if valore:
+                    testate += [f"{etichetta}:", valore, ""]
+            self.testo_dettaglio.insert("1.0", "\n".join(testate).rstrip() + "\n")
+        self.testo_dettaglio.configure(state="disabled")
 
 
 class _Tooltip:
@@ -1375,6 +1777,13 @@ class App(tk.Tk):
         stile.configure("TCheckbutton", background=COLORI["superficie"],
                         foreground=COLORI["testo"], padding=(2, 5),
                         indicatorcolor="#FFFFFF", focuscolor=COLORI["superficie"])
+        stile.configure("Strumenti.TCheckbutton", background=COLORI["superficie_alt"],
+                        foreground=COLORI["testo_tenue"], font=FONT_PICCOLO,
+                        indicatorcolor="#FFFFFF", focuscolor=COLORI["superficie_alt"])
+        stile.map("Strumenti.TCheckbutton",
+                  background=[("active", COLORI["superficie_alt"])],
+                  indicatorcolor=[("selected", COLORI["primario"]),
+                                  ("active", COLORI["primario_soft"])])
         stile.map("TCheckbutton",
                   background=[("active", COLORI["superficie"])],
                   indicatorcolor=[("selected", COLORI["primario"]),
@@ -1466,8 +1875,10 @@ class App(tk.Tk):
         titolo.grid(row=0, column=1, sticky="w", pady=14)
         riga_titolo = tk.Frame(titolo, bg=COLORI["primario_scuro"])
         riga_titolo.pack(anchor="w")
-        tk.Label(riga_titolo, text="Prove anonimizzate", bg=COLORI["primario_scuro"],
+        tk.Label(riga_titolo, text="Prove", bg=COLORI["primario_scuro"],
                  fg="#FFFFFF", font=FONT_TITOLO).pack(side="left")
+        tk.Label(riga_titolo, text=" anonimizzate", bg=COLORI["primario_scuro"],
+                 fg=COLORI["testata_accento"], font=FONT_TITOLO).pack(side="left")
         tk.Label(riga_titolo, text=f"v{VERSIONE}", bg=COLORI["testata_pillola"],
                  fg=COLORI["testata_accento"],
                  font=FONT_CHIP, padx=10, pady=3, highlightthickness=1,
@@ -1589,6 +2000,8 @@ class App(tk.Tk):
             "   mostra la tabella senza aprire Excel.\n"
             "5) Apri con Excel e compila voto_docente, decisione_docente, note_docente.\n\n"
             "Nell'editor: Ctrl+Z annulla, Ctrl+Y ripete, Ctrl+S salva.\n"
+            "Scorciatoie: F1 guida, F5 aggiorna, Ctrl+1/2/3/0 sezioni, Ctrl+F filtro,\n"
+            "Ctrl+Shift+T statistiche, Ctrl+Shift+B backup, Ctrl+Shift+V verifica file IA.\n"
             "Clic sulla barra in alto per andare a una sezione; tasto destro su un percorso\n"
             "per copiarlo o aprire la sua cartella.\n"
             "Clic sugli indicatori Pronte/Da controllare/Escluse per filtrare l'elenco.\n"
@@ -1631,7 +2044,7 @@ class App(tk.Tk):
                               command=lambda: self._apri(self._uscita() / CARTELLA_FEEDBACK))
         menu_file.add_command(label="Apri cartella backup",
                               command=lambda: self._apri(self._uscita() / CARTELLA_BACKUP))
-        menu_file.add_command(label="Ripristina tabella da backup...",
+        menu_file.add_command(label="Ripristina da backup...",
                               command=self._ripristina_backup_tabella)
         menu_file.add_command(label="Esporta registro voti...",
                               command=self._esporta_registro_voti)
@@ -1793,6 +2206,9 @@ class App(tk.Tk):
         self.bind("<F5>", lambda _evento: self._aggiorna_tutto())
         self.bind("<F1>", lambda _evento: self._mostra_aiuto())
         self.bind("<Control-f>", self._vai_al_filtro)
+        self.bind("<Control-Shift-T>", lambda _evento: self._mostra_statistiche())
+        self.bind("<Control-Shift-B>", lambda _evento: self._ripristina_backup_tabella())
+        self.bind("<Control-Shift-V>", lambda _evento: self._verifica_bundle())
         self.bind("<Control-1>", lambda _evento: self._vai_al_passo("passo1"))
         self.bind("<Control-2>", lambda _evento: self._vai_al_passo("passo2"))
         self.bind("<Control-3>", lambda _evento: self._vai_al_passo("passo3"))
@@ -1866,7 +2282,7 @@ class App(tk.Tk):
         """Card con bordo, striscia di accento e badge; restituisce (testa, corpo)."""
         cornice = tk.Frame(genitore, bg=COLORI["superficie"], highlightthickness=1,
                            highlightbackground=COLORI["bordo"], bd=0)
-        cornice.grid(row=riga, column=0, sticky="ew", pady=(0, 18))
+        cornice.grid(row=riga, column=0, sticky="ew", pady=(0, 20))
         cornice.columnconfigure(0, weight=1)
         if chiave:
             self._card_frames[chiave] = cornice
@@ -1876,7 +2292,7 @@ class App(tk.Tk):
         fascia.grid(row=1, column=0, sticky="ew")
         fascia.columnconfigure(0, weight=1)
         testa = tk.Frame(fascia, bg=COLORI["superficie"])
-        testa.grid(row=0, column=0, sticky="ew", padx=(20, 20), pady=(15, 13))
+        testa.grid(row=0, column=0, sticky="ew", padx=(22, 22), pady=(16, 14))
         testa.columnconfigure(1, weight=1)
         if numero:
             badge = tk.Canvas(testa, width=38, height=38, bg=COLORI["superficie"],
@@ -1900,7 +2316,7 @@ class App(tk.Tk):
                      font=FONT_PICCOLO, anchor="w").grid(row=1, column=1, sticky="w", pady=(3, 0))
         tk.Frame(cornice, bg=COLORI["superficie_testa"], height=1).grid(row=2, column=0, sticky="ew")
         corpo = tk.Frame(cornice, bg=COLORI["superficie"])
-        corpo.grid(row=3, column=0, sticky="nsew", padx=(20, 20), pady=(16, 18))
+        corpo.grid(row=3, column=0, sticky="nsew", padx=(22, 22), pady=(18, 20))
         corpo.columnconfigure(0, weight=1)
         tk.Frame(cornice, bg=COLORI["ombra"], height=1).grid(
             row=4, column=0, sticky="ew")
@@ -2505,20 +2921,24 @@ class App(tk.Tk):
         self._apri(xlsx if xlsx.exists() else self._tabella())
 
     def _ripristina_backup_tabella(self):
-        """Apre l'elenco dei backup della tabella con anteprima e ripristino."""
+        """Apre l'elenco dei backup del lotto (tabella e mappa) con anteprima e ripristino."""
         uscita = self._uscita()
-        if not trascodifica.elenco_backup_tabella(uscita):
-            messagebox.showinfo("Backup tabella", "Nessun backup della tabella in backup/.")
+        if not (trascodifica.elenco_backup_tabella(uscita) or lotto.elenco_backup_mappa(uscita)):
+            messagebox.showinfo("Backup", "Nessun backup in backup/.")
             return
         finestra = FinestraBackup(self, uscita, al_ripristino=self._dopo_ripristino_backup)
         finestra.focus_set()
 
-    def _dopo_ripristino_backup(self, esito):
+    def _dopo_ripristino_backup(self, info):
         self._aggiorna_tabella()
         self._aggiorna_stepper()
-        self.lbl_esito.configure(
-            text=f"Tabella ripristinata da backup: {esito['backup_scelto'].name}")
-        self._stato(f"Tabella ripristinata dal backup {esito['backup_scelto'].name}.")
+        nome = info["backup_scelto"].name
+        if info.get("tipo") == "mappa":
+            self.lbl_esito.configure(text=f"Mappa ripristinata da backup: {nome}")
+            self._stato(f"Mappa ripristinata dal backup {nome}.")
+        else:
+            self.lbl_esito.configure(text=f"Tabella ripristinata da backup: {nome}")
+            self._stato(f"Tabella ripristinata dal backup {nome}.")
 
     def _esporta_registro_voti(self):
         """Registro compatto dei voti (CSV e XLSX), con nomi oppure anonimo."""
@@ -2541,7 +2961,8 @@ class App(tk.Tk):
         if messagebox.askyesno(
                 "Registro creato",
                 f"Registro voti con {esito['righe']} righe:\n"
-                f"{esito['csv'].name}\n{esito['xlsx'].name}\n\nAprirlo ora?"):
+                f"{esito['csv'].name}\n{esito['xlsx'].name}\n{esito['html'].name}\n\n"
+                "Aprirlo ora?"):
             self._apri(esito["xlsx"])
 
     def _mostra_statistiche(self):
@@ -2740,17 +3161,17 @@ class App(tk.Tk):
         self._stato(f"Risposta dell'IA salvata in {percorso.name}.")
 
     def _anteprima_tabella(self):
-        """Mostra la tabella in una finestra di sola lettura, senza aprire Excel."""
+        """Mostra la tabella in una finestra strutturata (filtro, righe, dettaglio)."""
         tabella = self._tabella()
         if not tabella.exists():
             messagebox.showinfo("Tabella mancante", "Premi prima '3) Crea la tabella finale'.")
             return
         try:
-            testo = trascodifica.testo_anteprima_tabella(tabella)
+            righe = leggi_righe_csv(tabella)
         except (OSError, RuntimeError, csv.Error) as errore:
             messagebox.showerror("Lettura non riuscita", str(errore))
             return
-        AnteprimaTesto(self, titolo="Anteprima tabella", nome=tabella.name, contenuto=testo)
+        FinestraTabella(self, tabella, righe)
 
     def _modifica_file_var(self, variabile, titolo):
         testo = variabile.get().strip()

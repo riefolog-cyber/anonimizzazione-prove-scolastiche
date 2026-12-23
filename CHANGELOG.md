@@ -2,6 +2,65 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.41.13
+
+- **Corretto un difetto del registro voti**: l'esportazione scrive anche gli `.xlsx` (e ora gli
+  `.html`), ma "Svuota lotto" conosceva solo i `.csv`: dopo un export la cartella non sarebbe
+  più stata riconosciuta come lotto. Ora `comuni.FILE_REGISTRI` elenca tutti i file prodotti e
+  sia l'azzeramento sia il riconoscimento del lotto li includono.
+- **Registro voti anche in HTML**: `esporta_registro` salva oltre a CSV e XLSX un rapporto HTML
+  stampabile (tabella con righe alternate, nota sulla privacy). Righe condivise da un'unica
+  funzione (`_righe_registro`).
+- **Backup della mappa gestiti dalla finestra Backup**: l'elenco ora mostra tabella e mappa
+  (colonna Tipo, ordinamento per data), con anteprima, confronto affiancato con lo stato
+  attuale e ripristino sicuro (`lotto.ripristina_mappa_da_backup`, che valida il percorso e
+  salva prima la mappa corrente).
+- **Numeri di riga nell'editor**: visibili quando il capo automatico è disattivato (o quando
+  si legge un testo con righe lunghe), sincronizzati con lo scorrimento e lo zoom.
+- **Scorciatoie da tastiera**: Ctrl+Shift+T statistiche, Ctrl+Shift+B backup, Ctrl+Shift+V
+  verifica del file per l'IA (riportate nella guida).
+- **Test**: 148 test verdi (113 di logica + 35 GUI); `ruff check` pulito anche con regole
+  estese.
+
+## 0.41.12
+
+- **Nuova funzione: esporta statistiche in HTML**: dalla finestra Statistiche il pulsante
+  "Esporta HTML" salva `rapporto_statistiche.html`, un rapporto stampabile (CSS coerente con
+  il tema, barre percentuali) con prove, file per l'IA, tabella, medie, conferme/modifiche e
+  distribuzione dei voti; contiene solo conteggi, nessun nome. Dati raccolti da un'unica
+  funzione condivisa (`dati_statistiche`) usata da finestra ed export.
+- **Nuova funzione: capo automatico on/off** in editor e anteprime: disattivandolo compare la
+  barra orizzontale per leggere righe lunghe (utile per tabelle e testi incollati).
+- **Performance**: il filtro della vista tabella è ritardato (debounce 150 ms). Misura: il
+  popolamento con 1000 righe costa ~44,5 ms (4,2 ms con 200), quindi non va ripetuto a ogni
+  tasto premuto.
+- **Pulizia**: rimossi gli alias ridondanti `MAX_FILE_BACKUP`/`MAX_BACKUP_MAPPA` (ora si usa
+  `comuni.MAX_BACKUP`); rotazione backup già unificata in `comuni.pota_backup`.
+- **Robustezza**: annullati i timer di debounce pendenti alla chiusura delle finestre (niente
+  errori Tcl "invalid command name" nell'event loop).
+- **Grafica**: righe alternate nelle finestre Tabella e Backup, titolo della testata
+  bicolore, separatore sopra la barra comandi dell'editor.
+- **Test**: 145 test verdi (112 di logica + 33 GUI); `ruff check` pulito anche con regole
+  estese.
+
+## 0.41.11
+
+- **Grafica, quinto passaggio**: titolo della testata bicolore ("Prove" bianco +
+  "anonimizzate" ottone), ritmo delle spaziature nelle card rivisto e sottile separatore tra
+  area di testo e barra comandi in editor e anteprime.
+- **Nuova funzione: vista tabella strutturata**: "Anteprima tabella" ora apre una finestra con
+  filtro di ricerca, righe con codice, studente, voto IA, voto docente, decisione e stato di
+  compilazione, più il dettaglio completo dello studente selezionato e il pulsante Ricarica.
+- **Nuova funzione: confronto backup/tabella attuale**: nella finestra dei backup il pulsante
+  "Confronta con l'attuale" apre il Diff affiancato (backup a sinistra, tabella attuale a
+  destra) prima di decidere se ripristinare; la finestra Diff accetta etichette e sottotitolo
+  personalizzati.
+- **Pulizia**: la rotazione dei backup, prima duplicata in `lotto` e `trascodifica`, ora è un
+  unico helper condiviso `comuni.pota_backup` (con costante `MAX_BACKUP`); i wrapper esistenti
+  restano per compatibilità.
+- **Test**: 143 test verdi (112 di logica + 31 GUI); `ruff check .` pulito anche con regole
+  estese.
+
 ## 0.41.10
 
 - **Grafica, quarto passaggio**: marchio e spaziature della testata delle finestre secondarie

@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.10** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.41.13** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -31,7 +31,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   clic** (o **Invio**) apre il testo anonimizzato in un editor integrato (Ctrl+S per salvare, Ctrl+F per
   cercare con evidenziazione e contatore, **Ctrl+Z** annulla e **Ctrl+Y** ripete, **trova e
   sostituisci** con "Sostituisci"/"Sostituisci tutti" annullabili, **Ctrl+più/meno o Ctrl+rotella**
-  per lo zoom del testo, riga corrente evidenziata, conteggio
+  per lo zoom del testo, riga corrente evidenziata, **numeri di riga** (con capo automatico
+  disattivato), conteggio
   parole/caratteri e posizione del cursore "Riga X, colonna Y"; segnala con `*` se si
   chiude senza salvare; se il file viene modificato da un altro programma dopo l'apertura,
   il salvataggio chiede conferma, con risposta predefinita no, prima di sovrascriverlo).
@@ -62,9 +63,8 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
 - **3 - Risposta dell'agente IA e tabella finale**: all'avvio la GUI ricarica l'ultima risposta
   da `risposta_agente.txt` se presente; incolla la risposta (o "Carica risposta
   da file…"), premi "Crea la tabella finale", poi "Apri tabella (Excel)" o **"Anteprima
-  tabella"** (finestra in sola lettura con riepilogo righe/voti: media, minimo, massimo,
-  distribuzione dei voti del docente, media delle proposte IA, conferme/modifiche,
-  voti non numerici e stato di compilazione; dettagli per studente e pulsante **Ricarica**).
+  tabella"** (finestra strutturata: filtro di ricerca, righe con codice, studente, voti,
+  decisione e stato di compilazione, dettaglio per studente e pulsante **Ricarica**).
   **"Salva risposta"** conserva il testo in `risposta_agente.txt` senza creare la tabella;
   una risposta oltre 2 MB viene rifiutata al salvataggio e segnalata come troncata al
   caricamento. Vengono creati un
@@ -74,11 +74,12 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   data e ora e i valori già inseriti dal docente (`voto_docente`, `decisione_docente`,
   `note_docente`) vengono **conservati** per codice, insieme a un eventuale `feedback_finale`
   modificato a mano (se diverso da `feedback_proposto`). Dal menu **File → Ripristina tabella
-  da backup…** si apre l'elenco dei backup con data, dimensione e anteprima della tabella:
+  da backup…** si apre l'elenco dei backup (tabella e mappa) con data, dimensione e anteprima:
   il ripristino (doppio clic o pulsante) controlla che il file sia davvero nella cartella
   `backup/` del lotto, salva prima la tabella attuale e ripristina CSV e `.xlsx` abbinato
   (se il backup non contiene l'Excel, quello attuale viene rimosso per evitare
-  disallineamenti).
+  disallineamenti). Il pulsante **Confronta con l'attuale** apre il Diff affiancato tra il
+  backup scelto e la tabella corrente, per decidere prima di ripristinare.
   La tabella riporta,
   oltre alle segnalazioni, `voto_proposto_ia` e `motivazione_voto` dell'IA e le tre colonne
   vuote del docente: `voto_docente`, `decisione_docente`, `note_docente`. Il pulsante
@@ -88,7 +89,7 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   l'IA chiedeva la proposta di voto e la risposta non la contiene, la GUI mostra un avviso
   e prepara `richiesta_voto.txt` (istruzioni + file per l'IA) da copiare negli appunti con
   un clic per chiedere di nuovo le due colonne. Dal menu **File → Esporta registro voti…**
-  salvi un registro compatto (CSV + XLSX) delle sole righe compilate dal docente, ordinato per
+  salvi un registro compatto (CSV, XLSX e HTML) delle sole righe compilate dal docente, ordinato per
   studente: con i nomi oppure anonimo (soli codici). I registri restano in locale e vengono
   rimossi da "Svuota lotto".
 - **Grafica rinnovata**: tema **"petrolio e ottone"**, con fondo carta calda, superfici
@@ -130,7 +131,7 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   del mouse): se lo schermo è piccolo o il zoom di Windows è alto, le sezioni in basso non
   vengono tagliate ma si raggiungono scorrendo.
 - Barra dei menu **File** (Aggiorna elenco con **F5**, apri cartelle uscita/revisione/feedback/
-  backup/profili, **Ripristina tabella da backup…**, **Esporta registro voti…**, **Statistiche
+  backup/profili, **Ripristina da backup…**, **Esporta registro voti…**, **Statistiche
   del lotto…**, **Verifica file per l'IA…**, svuota lotto, esci) e **Guida** (Come si usa, **Guida rapida (file)**,
   **Diagnostica**, Informazioni con versione e link al repository). Con **F5** la barra di
   stato riporta anche righe con voto del docente, decisioni, note, feedback, voti non
@@ -138,9 +139,11 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
 - **Statistiche del lotto**: finestra con riepilogo numerico (prove in mappa, file per l'IA,
   tabella, medie dei voti e delle proposte IA, conferme/modifiche) e grafici a barre
   disegnati su Canvas per lo stato delle prove, gli studenti da abbinare e la distribuzione
-  dei voti del docente; pulsante **Aggiorna** per rileggere i file.
+  dei voti del docente; pulsante **Aggiorna** per rileggere i file e **Esporta HTML** per un
+  rapporto stampabile (`rapporto_statistiche.html`, solo conteggi, senza nomi).
 - **Zoom del testo** in editor e anteprime: **Ctrl+più / Ctrl+meno**, **Ctrl+rotella** del
-  mouse e **Ctrl+0** per ripristinare la dimensione.
+  mouse e **Ctrl+0** per ripristinare la dimensione. Il **capo automatico** si può
+  disattivare dalla barra di ricerca (compare la barra orizzontale per le righe lunghe).
 
 ### Cosa condividere e cosa no
 
@@ -381,7 +384,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `profili.py` | profili di valutazione (cartelle con consegna/griglia/istruzioni) |
 | `anonimizza.py` | regole di rilevamento: pattern strutturati + termini dell'elenco locale |
 | `estrai_testo.py` | estrazione locale: TXT, DOCX, ODT, PDF (Poppler o lettore interno), immagini e scansioni (Tesseract) |
-| `comuni.py` | nomi file condivisi, scritture atomiche, CSV sicuri, protezione formule |
+| `comuni.py` | nomi file condivisi, scritture atomiche, CSV sicuri, protezione formule, rotazione backup |
 | `test_prototipo.py` | test automatici (solo libreria standard) |
 | `test_gui.py` | test automatici dell'interfaccia grafica (finestra nascosta) |
 | `demo/` | prova dimostrativa pronta: due studenti sintetici, uscita completa |
@@ -396,7 +399,8 @@ confronto Diff), `NON_CONDIVIDERE_mappa_identita.csv`,
 `NON_CONDIVIDERE_rapporto_revisione.md`, `rapporto_revisione.html` (se esportato),
 `DA_CONDIVIDERE_con_agente.md`, `risposta_agente.txt` (salvata dalla GUI),
 `richiesta_voto.txt` (se serve richiedere di nuovo la proposta di voto all'IA),
-`NON_CONDIVIDERE_registro_voti.csv`/`.xlsx` (registro esportato, anche nella versione anonima),
+`rapporto_statistiche.html` (statistiche esportate, solo conteggi),
+`NON_CONDIVIDERE_registro_voti.csv`/`.xlsx`/`.html` (registro esportato, anche nella versione anonima),
 `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `.xlsx`, `backup/` (copie con data/ora
 della mappa e delle tabelle precedenti, se ricalcolate; restano le 20 più recenti per
 ciascun tipo), `NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate),
@@ -411,7 +415,7 @@ python -m unittest test_gui -v          # 22 test dell'interfaccia (finestra nas
 
 Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
 
-112 test di logica (pochi secondi) + 30 test GUI (saltati se non c'è un desktop):
+112 test di logica (pochi secondi) + 35 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -452,7 +456,7 @@ incorporato, azzeramento con mappa cifrata, limite del file cifrato, palette del
 HTML, cache degli indicatori OCR/PDF, statistiche del riepilogo tabella (medie,
 distribuzione, voti non validi, conferme/modifiche) e ripristino della tabella da backup
 (con o senza `.xlsx`, rifiuto di file estranei), dati personali residui nel testo e
-registro voti (CSV/XLSX con nomi e anonimo), lettore PDF interno (flussi compressi e non,
+registro voti (CSV/XLSX/HTML con nomi e anonimo), lettore PDF interno (flussi compressi e non,
 immagini escluse, escape e stringhe esadecimali, PDF non valido, fallback senza Poppler e
 lettura del PDF di esempio).
 
@@ -464,12 +468,16 @@ controllo di fuga dei nomi nel file per l'IA, verifica su richiesta del file per
 dati personali residui), colonna del voto nell'elenco prove, gestione dell'errore senza console (pythonw),
 controllo della proposta di voto nel file per l'IA, riepilogo voti della tabella (F5),
 riepilogo dettagliato con decisioni/note/feedback e voti non numerici, ripristino della
-tabella da backup dal menu File, esportazione del registro voti, conferma con dati
-personali residui nel file per l'IA, zoom del testo nell'editor, finestra Statistiche del
+tabella da backup dal menu File, ripristino della mappa da backup, esportazione del registro voti,
+conferma con dati
+personali residui nel file per l'IA, zoom del testo nell'editor, capo automatico on/off,
+numeri di riga nell'editor,
+finestra Statistiche del
 lotto (grafici su Canvas), riepilogo della cartella prove, impostazioni vecchie con percorsi spariti (scartate con
 avviso), percorsi inesistenti che bloccano i passi, avviso di modifica esterna prima del
 salvataggio nell'editor, guida agli strumenti OCR/PDF, filtro per stato, posizione del cursore,
-anteprima tabella, salvataggio della risposta, annulla/ripeti nell'editor, blocco del
+vista tabella strutturata con filtro e dettaglio, confronto backup/tabella attuale,
+salvataggio della risposta, annulla/ripeti nell'editor, blocco del
 salvataggio se il file non è stato letto e ricarica dell'anteprima; barra di avanzamento
 con ✓ dopo i passi; cartella di uscita dentro la cartella prove bloccata; filtro senza
 accenti e finestra Diff con originale/anonimizzato; apertura consentita solo per cartelle
