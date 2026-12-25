@@ -11,21 +11,15 @@ for /d %%D in ("C:\Program Files\poppler*" "C:\tools\poppler*" "%~dp0poppler*") 
     if exist "%%D\Library\bin\pdftotext.exe" set "PATH=%%D\Library\bin;!PATH!"
 )
 
-set "PY=python"
-where python >nul 2>nul
-if not errorlevel 1 goto avvia
-where py >nul 2>nul
-if errorlevel 1 goto senza_python
-set "PY=py -3"
-goto avvia
-
-:senza_python
-echo.
-echo Python non trovato. Installa Python 3 da https://www.python.org
-echo e spunta "Add to PATH" durante l'installazione, poi riprova.
-echo.
-pause
-exit /b 1
+rem Interprete: verifica che funzioni davvero (l'alias di Microsoft Store "python"
+rem esiste ma non esegue Python).
+set "PY="
+python --version >nul 2>nul
+if not errorlevel 1 set "PY=python"
+if defined PY goto avvia
+py -3 --version >nul 2>nul
+if not errorlevel 1 set "PY=py -3"
+if not defined PY goto senza_python
 
 :avvia
 %PY% gui_lotto.py
@@ -35,6 +29,14 @@ exit /b 0
 :errore
 echo.
 echo La finestra si e' chiusa con un errore: riporta il messaggio qui sopra.
+echo.
+pause
+exit /b 1
+
+:senza_python
+echo.
+echo Python non trovato. Installa Python 3 da https://www.python.org
+echo e spunta "Add to PATH" durante l'installazione, poi riprova.
 echo.
 pause
 exit /b 1

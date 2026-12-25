@@ -19,8 +19,9 @@
    conferma prima di sovrascriverlo. Per escludere una prova premi **Escludi dal lotto**.
    Se compare `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
    Dagli strumenti in cima alla sezione: **Apri revisione/rapporto**, **Esporta HTML**,
-   **Sostituzioni**, **Diff** (confronto affiancato originale/anonimizzato) e **Cifra/Decifra
-   mappa** (opzionale, serve `cryptography`).
+   **Sostituzioni**, **Diff** (confronto affiancato originale/anonimizzato), **Cifra/Decifra
+   mappa** (opzionale, serve `cryptography`) e **Cerca nelle prove** (trova e sostituisce un
+   testo in tutti i file di `revisione/`, con copia in `backup/`).
 4. **2) Crea il file per l'agente IA** (spunta la conferma; la casella "proposta di voto" è
    facoltativa). Se rilanci il punto 1 o cambi cartella prove/uscita, la conferma si azzera:
    rileggi i testi prima di premere 2). → usa **Anteprima** (barra in basso con Copia testo/Ricarica/Chiudi sempre visibile)
@@ -31,11 +32,15 @@
 5. **3) Crea la tabella finale**: incolla la risposta dell'IA (puoi conservarla con **Salva
    risposta**), premi il pulsante e apri l'`.xlsx` oppure guarda **Anteprima tabella** senza
    aprire Excel (filtro, righe e dettaglio per studente, con pulsante **Ricarica** per rileggere il file). Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
-   tuo**. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`);
+   tuo**. Se compili l'`.xlsx`, premi **Importa da Excel** (o **Ctrl+Shift+I**) per riportare voti, decisioni e note
+   nella tabella letta dal programma (con copia in `backup/`); **File → Annulla ultima
+   importazione da Excel** torna indietro senza toccare il file Excel. Se ricalcoli la tabella, i tuoi valori vengono conservati (e salvati in `backup/`);
    dal menu **File → Ripristina da backup…** puoi recuperare una copia precedente
    (con anteprima) e
    con **File → Esporta registro voti…** salvare un registro compatto (con nomi o anonimo).
    Il menu **File → Statistiche del lotto…** mostra grafici di stati, voti e proposte IA;
+   **File → Controllo del lotto…** (**Ctrl+Shift+K**) elenca cosa controllare prima di
+   condividere il file per l'IA (testi mancanti, nomi residui, righe incomplete);
    nell'editor **Ctrl+rotella** (o Ctrl+più/Ctrl+meno) ingrandisce il testo.
 6. **Crea schede feedback** per avere un `.txt` per studente (le schede di studenti non più
    presenti in tabella vengono rimosse); **Svuota lotto…** per ricominciare (rimuove anche

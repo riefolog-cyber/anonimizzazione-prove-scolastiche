@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.41.13** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.42.1** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -21,7 +21,9 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   destro su un campo percorso puoi **copiare il percorso** o aprire la sua cartella.
   Scegliendo la cartella prove la barra di stato dice subito **quanti file supportati** contiene
   (`.txt`, `.docx`, `.odt`, `.pdf`, immagini) o perché non ne trova.
-  I percorsi scelti (e il profilo selezionato) vengono **ricordati** (`impostazioni_gui.json`).
+  I percorsi scelti (e il profilo selezionato) vengono **ricordati** (`impostazioni_gui.json`);
+  nella stessa cartella si può aggiungere `"larghezza_compatto": 1000` per cambiare la soglia
+  (in pixel, predefinita 900) sotto la quale la finestra usa il layout compatto.
 - **1 - Anonimizza e rivedi**: elenco delle prove con codice casuale, studente, file, stato
   e **colonna con il voto del docente** (dalla tabella, se già compilato);
   filtro di ricerca (**Ctrl+F** per raggiungerlo, **Esc** per svuotarlo) con conteggio
@@ -42,6 +44,11 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   **Modifica testo**, **Escludi dal lotto / Reincludi** (esclusione reversibile, file `.escluso`)
   e **Studente…** per correggere l'abbinamento del codice selezionato (le righe `DA_ABBINARE`
   sono evidenziate e contate nel riquadro "da abbinare").
+  Dallo strumento **Cerca nelle prove** si apre una finestra che cerca un testo in tutti i
+  file di `revisione/` (le prove escluse restano fuori) mostrando codice, occorrenze e prima
+  riga trovata, e lo **sostituisce in blocco**: prima di sostituire i testi attuali vengono
+  copiati in `backup/` (`revisione_*.txt.bak`), `testo_originale.txt` non viene toccato e la
+  conferma di revisione si azzera (il file per l'IA va rigenerato).
 - **2 - Crea il file da dare all'agente IA**: si abilita solo dopo aver spuntato
   "Ho letto e corretto i testi in revisione/" (la conferma si azzera quando rilanci il
   punto 1 o cambi cartella prove/uscita); se consegna o griglia mancano (o il file non
@@ -80,6 +87,14 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   (se il backup non contiene l'Excel, quello attuale viene rimosso per evitare
   disallineamenti). Il pulsante **Confronta con l'attuale** apre il Diff affiancato tra il
   backup scelto e la tabella corrente, per decidere prima di ripristinare.
+  Se compili il file **`.xlsx`** con Excel (voti, decisioni, note, `feedback_finale`),
+  **Importa da Excel** (pulsante al punto 3 o menu File) riporta quei valori nella tabella
+  CSV letta dal programma; una cella vuota in Excel non cancella un valore già presente, i
+  numeri scritti da Excel (`6.5`) tornano in formato italiano (`6,5`), i codici sconosciuti
+  vengono segnalati e prima di scrivere la tabella CSV viene salvata in `backup/`. Quando
+  l'Excel è stato salvato dopo il CSV, la card 3 lo ricorda con un avviso. La scorciatoia
+  **Ctrl+Shift+I** esegue lo stesso import; dal menu **File → Annulla ultima importazione da
+  Excel** si torna allo stato precedente (l'Excel compilato non viene toccato).
   La tabella riporta,
   oltre alle segnalazioni, `voto_proposto_ia` e `motivazione_voto` dell'IA e le tre colonne
   vuote del docente: `voto_docente`, `decisione_docente`, `note_docente`. Il pulsante
@@ -110,7 +125,7 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   rapida; la sezione 3 mostra un riepilogo dell'ultima tabella creata. Editor, anteprime e
   finestra **Diff** condividono la stessa testata con etichetta "Modifica"/"Sola lettura"/
   "Solo locale"; gli strumenti del punto 1 (Apri revisione/rapporto, Esporta HTML,
-  Sostituzioni, Cifra/Decifra mappa, Diff) sono in una griglia ordinata di pulsanti. Gli
+  Sostituzioni, Cifra/Decifra mappa, Diff, Cerca nelle prove) sono in una griglia ordinata di pulsanti. Gli
   avvisi importanti compaiono in una finestrella (es. impostazioni non più valide, prove
   senza testo, proposta di voto mancante, codici sconosciuti nella risposta).
 - **Diff affiancato**: il pulsante **Diff** apre una finestra con testo originale e testo
@@ -131,11 +146,23 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   del mouse): se lo schermo è piccolo o il zoom di Windows è alto, le sezioni in basso non
   vengono tagliate ma si raggiungono scorrendo.
 - Barra dei menu **File** (Aggiorna elenco con **F5**, apri cartelle uscita/revisione/feedback/
-  backup/profili, **Ripristina da backup…**, **Esporta registro voti…**, **Statistiche
+  backup/profili, **Ripristina da backup…**, **Importa modifiche da Excel…** (Ctrl+Shift+I),
+  **Annulla ultima importazione da Excel**, **Cerca e
+  sostituisci nelle prove…**, **Controllo del lotto…**, **Esporta registro voti…**, **Statistiche
   del lotto…**, **Verifica file per l'IA…**, svuota lotto, esci) e **Guida** (Come si usa, **Guida rapida (file)**,
   **Diagnostica**, Informazioni con versione e link al repository). Con **F5** la barra di
   stato riporta anche righe con voto del docente, decisioni, note, feedback, voti non
   numerici e righe incomplete (decisione senza voto o voto senza decisione).
+- **Controllo del lotto** (menu File o **Ctrl+Shift+K**): finestra con i controlli prima di
+  condividere il file per l'IA o chiudere il lotto (testi mancanti, codici da abbinare, file
+  per l'IA assente o non allineato alla casella voto, nomi o dati personali residui, righe
+  senza esito o incomplete, Excel più recente del CSV, mappa in chiaro o cifrata), con esito,
+  situazione e "cosa fare".
+- **Tastiera e schermi piccoli**: gli indicatori OCR/PDF, la barra di avanzamento e gli
+  indicatori Pronte/Da controllare/Escluse si raggiungono con **Tab** e si attivano con
+  **Invio/Spazio** (anello di focus visibile). Sotto i 900 px di larghezza la finestra usa un
+  layout compatto: testata ridotta, sottotitoli delle card nascosti, barra di stato breve e
+  scorrimento orizzontale dell'elenco prove.
 - **Statistiche del lotto**: finestra con riepilogo numerico (prove in mappa, file per l'IA,
   tabella, medie dei voti e delle proposte IA, conferme/modifiche) e grafici a barre
   disegnati su Canvas per lo stato delle prove, gli studenti da abbinare e la distribuzione
@@ -272,6 +299,15 @@ file (con le correzioni del docente) invece di rigenerarlo.
   conferma (risposta predefinita: no) prima di sovrascriverlo.
 - **Esclusione reversibile**: "Escludi dal lotto" rinomina il testo in `.escluso`; i rilanci
   mantengono l'esclusione e la prova resta fuori dal file per l'IA.
+- **Sostituzione in blocco reversibile**: la ricerca/sostituzione su `revisione/` tocca solo i
+  file `CODICE.txt` attivi (non le prove escluse, non `testo_originale.txt`), sostituisce un
+  testo letterale (nessuna espressione regolare scritta dall'utente) e copia i testi originali
+  in `backup/` prima di scrivere; la rotazione tiene gli ultimi 20 backup di questo tipo.
+- **Lettura Excel difensiva**: il `.xlsx` viene letto con soli zip + XML, con limite di 20 MB
+  per il file e 30 MB per ogni XML interno, rifiuto di DTD/entità, celle limitate a 32.767
+  caratteri; durante l'importazione i valori vengono ripuliti dai caratteri di controllo,
+  neutralizzati per Excel come il resto della tabella e il file Excel non viene mai
+  sovrascritto dal programma.
 - **Protezione da formule Excel (CSV injection)**: la risposta dell'IA è testo esterno; tutte
   le celle vengono neutralizzate (`=`, `+`, `-`, `@` preceduti da `'`, anche dopo spazi
   iniziali), i caratteri di controllo, invisibili e bidirezionali rimossi e le celle troppo
@@ -374,13 +410,14 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | File | Ruolo |
 |---|---|
 | `avvia_gui.bat` | avvio con doppio clic della finestra grafica |
-| `avvia_test.bat` | doppio clic: esegue tutte le suite di test |
+| `avvia_test.bat` | doppio clic: esegue tutte le suite di test e mostra gli strumenti opzionali presenti |
+| `verifiche_sviluppo.bat` | doppio clic: strumenti di sviluppo mancanti, installazione guidata, test e `ruff check .` |
 | `pubblica.bat` | doppio clic: esegue i test e pubblica su GitHub (commit, tag, push) |
 | `GUIDA_RAPIDA.md` | foglio di una pagina per il docente (6 passi) |
 | `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
-| `excel.py` | scrittura del file `.xlsx` leggibile (testo a capo, larghezze, prima riga fissa) |
+| `excel.py` | scrittura del file `.xlsx` leggibile (testo a capo, larghezze, prima riga fissa) e lettura dello stesso formato per riportare in tabella le modifiche fatte in Excel |
 | `profili.py` | profili di valutazione (cartelle con consegna/griglia/istruzioni) |
 | `anonimizza.py` | regole di rilevamento: pattern strutturati + termini dell'elenco locale |
 | `estrai_testo.py` | estrazione locale: TXT, DOCX, ODT, PDF (Poppler o lettore interno), immagini e scansioni (Tesseract) |
@@ -392,6 +429,8 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
 | `profili/` | profili di valutazione pronti (es. `Tema argomentativo/`) |
 | `requirements.txt` | Pillow e cryptography (opzionali, consigliati) |
+| `requirements-dev.txt` | strumenti per sviluppo e verifiche (ruff, cryptography, Pillow) |
+| `pyproject.toml` | configurazione di ruff (analisi statica) con regole estese |
 
 File prodotti in una cartella di uscita: `revisione/CODICE.txt` (testi anonimizzati, più
 eventuali `.txt.escluso`), `revisione/testo_originale.txt` (trascrizioni originali per il
@@ -402,20 +441,36 @@ confronto Diff), `NON_CONDIVIDERE_mappa_identita.csv`,
 `rapporto_statistiche.html` (statistiche esportate, solo conteggi),
 `NON_CONDIVIDERE_registro_voti.csv`/`.xlsx`/`.html` (registro esportato, anche nella versione anonima),
 `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `.xlsx`, `backup/` (copie con data/ora
-della mappa e delle tabelle precedenti, se ricalcolate; restano le 20 più recenti per
-ciascun tipo), `NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate),
+della mappa e delle tabelle precedenti, se ricalcolate, e dei testi di `revisione/`
+sostituiti in blocco; restano le 20 più recenti per ciascun tipo),
+`NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate),
 marcatore `.lotto-docente`.
 
 ## Test automatici
 
 ```bash
-python -m unittest test_prototipo -v    # 102 test di logica
-python -m unittest test_gui -v          # 22 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 125 test di logica
+python -m unittest test_gui -v          # 42 test dell'interfaccia (finestra nascosta)
 ```
 
-Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito.
+Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito (e quali
+strumenti opzionali sono presenti). Con `cryptography` e `Pillow` installati nessun test di
+logica viene saltato, salvo quello opzionale con LibreOffice (se `soffice` non è nel PATH).
 
-112 test di logica (pochi secondi) + 35 test GUI (saltati se non c'è un desktop):
+### Ambiente di sviluppo (verifiche riproducibili)
+
+```bash
+python -m pip install -r requirements-dev.txt   # ruff, cryptography, Pillow
+python -m ruff check .                          # analisi statica (configurazione in pyproject.toml)
+python -m unittest test_prototipo test_gui
+```
+
+In alternativa doppio clic su `verifiche_sviluppo.bat`: elenca gli strumenti mancanti,
+propone l'installazione, esegue i test e poi `ruff check .`. La configurazione di ruff in
+`pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET), escludendo solo
+E501 (stringhe HTML/CSS e modelli di prompt) e SIM108.
+
+125 test di logica (pochi secondi) + 42 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -458,7 +513,13 @@ distribuzione, voti non validi, conferme/modifiche) e ripristino della tabella d
 (con o senza `.xlsx`, rifiuto di file estranei), dati personali residui nel testo e
 registro voti (CSV/XLSX/HTML con nomi e anonimo), lettore PDF interno (flussi compressi e non,
 immagini escluse, escape e stringhe esadecimali, PDF non valido, fallback senza Poppler e
-lettura del PDF di esempio).
+lettura del PDF di esempio), importazione delle modifiche da Excel (round-trip del lettore
+`.xlsx`, testi condivisi e celle sparse, celle vuote che non cancellano, codici sconosciuti,
+colonna `codice` obbligatoria, Excel più recente del CSV), ricerca e sostituzione in blocco
+nei testi di `revisione/` (solo prove non escluse, copia di backup, `testo_originale.txt`
+intatto, termine vuoto rifiutato), annullamento di un'importazione (CSV ripristinato, Excel
+non toccato, tabella attuale salvata in backup), lettore `.xlsx` con più fogli, target non
+standard, testo condiviso con frammenti, celle senza riferimento, numeri e testo calcolato.
 
 I test GUI (`test_gui.py`) coprono il flusso completo in finestra nascosta (anonimizza →
 bundle → tabella CSV/XLSX → schede feedback → svuota lotto), editor di revisione (apertura,
@@ -482,7 +543,11 @@ salvataggio se il file non è stato letto e ricarica dell'anteprima; barra di av
 con ✓ dopo i passi; cartella di uscita dentro la cartella prove bloccata; filtro senza
 accenti e finestra Diff con originale/anonimizzato; apertura consentita solo per cartelle
 e formati noti (eseguibili bloccati); cache dei pulsanti secondari con filtro dei widget
-distrutti e degli indicatori OCR/PDF.
+distrutti e degli indicatori OCR/PDF; importazione da Excel con avviso nella card 3;
+ricerca e sostituzione nelle prove con backup e azzeramento della conferma; finestra
+Controllo del lotto (esiti e riepilogo); accessibilità da tastiera delle etichette
+cliccabili (Tab, Invio, Spazio); annullamento dell'importazione da Excel; soglia del layout
+compatto letta da `impostazioni_gui.json`.
 
 ## Limiti
 

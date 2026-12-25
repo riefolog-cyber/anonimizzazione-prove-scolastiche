@@ -54,9 +54,14 @@ from comuni import (
     scrivi_righe_csv,
     scrivi_testo_sicuro,
 )
-from excel import scrivi_xlsx
+from excel import leggi_xlsx, scrivi_xlsx
 
 COLONNE_DOCENTE = ["voto_docente", "decisione_docente", "note_docente"]
+# Colonne che il docente puo' compilare in Excel e riportare nella tabella CSV.
+COLONNE_IMPORTABILI = (*COLONNE_DOCENTE, "feedback_finale")
+# I due file vengono scritti insieme dal programma: oltre questa tolleranza l'Excel
+# e' stato salvato dopo (quindi puo' contenere voti e note non ancora importati).
+SOGLIA_EXCEL_RECENTE_NS = 5_000_000_000
 
 LARGHEZZE_COLONNE = {
     "codice": 9, "studente": 22,
@@ -321,8 +326,8 @@ def _backup_xlsx(backup_csv):
     return None
 
 
-def ripristina_backup_tabella(uscita, backup_csv):
-    """Ripristina la tabella da un backup in backup/, salvando prima l'attuale in backup/."""
+def _risolvi_backup_tabella(uscita, backup_csv):
+    """Percorso risolto di un backup valido della tabella (dentro backup/), altrimenti errore."""
     uscita = Path(uscita)
     backup_csv = Path(backup_csv)
     cartella_backup = uscita / CARTELLA_BACKUP
@@ -336,6 +341,13 @@ def ripristina_backup_tabella(uscita, backup_csv):
             or backup_risolto.suffix.lower() != ".csv"
             or not backup_risolto.name.startswith(PREFISSO_BACKUP_TABELLA)):
         raise RuntimeError("Il file scelto non e' un backup della tabella del programma.")
+    return backup_risolto
+
+
+def ripristina_backup_tabella(uscita, backup_csv):
+    """Ripristina la tabella da un backup in backup/, salvando prima l'attuale in backup/."""
+    uscita = Path(uscita)
+    backup_risolto = _risolvi_backup_tabella(uscita, backup_csv)
     dati_csv = leggi_bytes_limitato(backup_risolto, MAX_FILE_CSV, "backup tabella")
     percorso_xlsx_backup = _backup_xlsx(backup_risolto)
     dati_xlsx = (leggi_bytes_limitato(percorso_xlsx_backup, MAX_FILE_CSV, "backup Excel")
@@ -352,6 +364,115 @@ def ripristina_backup_tabella(uscita, backup_csv):
     return {
         "ripristinato": destinazione_csv,
         "xlsx": destinazione_xlsx if dati_xlsx is not None else None,
+        "backup_scelto": backup_risolto,
+        "backup_corrente": creati,
+    }
+
+
+def _testo_da_excel(valore):
+    """Testo di una cella Excel pronto per il CSV: a capo normalizzati, senza controlli."""
+    testo = _RE_CONTROLLO.sub(" ", str(valore or "")).replace("\r\n", "\n").replace("\r", "\n")
+    testo = "\n".join(riga.rstrip() for riga in testo.split("\n")).strip()
+    if len(testo) > MAX_LUNGHEZZA_CELLA:
+        testo = testo[:MAX_LUNGHEZZA_CELLA].rstrip() + " [...]"
+    return testo
+
+
+def tabella_excel_piu_recente(uscita):
+    """True se l'Excel della tabella e' stato salvato dopo il CSV: ci sono modifiche da importare."""
+    uscita = Path(uscita)
+    try:
+        stato_csv = (uscita / FILE_VALUTAZIONI).stat()
+        stato_xlsx = (uscita / FILE_VALUTAZIONI_XLSX).stat()
+    except OSError:
+        return False
+    return stato_xlsx.st_mtime_ns - stato_csv.st_mtime_ns > SOGLIA_EXCEL_RECENTE_NS
+
+
+def importa_modifiche_tabella(uscita, percorso_xlsx=None):
+    """Riporta nella tabella CSV i valori che il docente ha compilato nel file Excel.
+
+    Il CSV resta la tabella letta dal programma (elenco, statistiche, schede, registro);
+    Excel e' il modo piu' comodo di compilare. Si importano solo le colonne del docente
+    (voto, decisione, note) e il feedback_finale; una cella vuota nell'Excel non cancella
+    un valore gia' presente nel CSV. Prima di scrivere, la tabella attuale va in backup/.
+    Restituisce un riepilogo con le modifiche fatte.
+    """
+    uscita = Path(uscita)
+    tabella = uscita / FILE_VALUTAZIONI
+    if not tabella.is_file():
+        raise FileNotFoundError(f"Tabella non trovata: {tabella}")
+    excel_percorso = Path(percorso_xlsx) if percorso_xlsx else uscita / FILE_VALUTAZIONI_XLSX
+    if not excel_percorso.is_file():
+        raise FileNotFoundError(
+            f"File Excel della tabella non trovato: {excel_percorso}. "
+            "Apri la tabella con Excel, compila e salva, poi riprova.")
+    campi_excel, righe_excel = leggi_xlsx(excel_percorso)
+    if "codice" not in campi_excel:
+        raise RuntimeError(
+            "Il file Excel non contiene la colonna 'codice': non sembra la tabella del programma.")
+    campi = [campo for campo in COLONNE_IMPORTABILI if campo in campi_excel]
+    righe_csv = leggi_righe_csv(tabella)
+    per_codice = {}
+    for riga in righe_csv:
+        codice = (riga.get("codice") or "").strip().upper()
+        if codice:
+            per_codice[codice] = riga
+    modifiche = 0
+    codici_modificati = set()
+    sconosciuti = []
+    for riga_excel in righe_excel:
+        codice = (riga_excel.get("codice") or "").strip().upper()
+        if not codice_valido(codice):
+            continue
+        riga_csv = per_codice.get(codice)
+        if riga_csv is None:
+            if codice not in sconosciuti:
+                sconosciuti.append(codice)
+            continue
+        for campo in campi:
+            nuovo = _testo_da_excel(riga_excel.get(campo))
+            if not nuovo:
+                continue  # cella vuota: non cancella il valore presente nel CSV
+            if campo == "voto_docente":
+                # Excel scrive i numeri con il punto ("6.5"): torna al formato italiano.
+                normale = _normalizza_voto(nuovo)
+                nuovo = normale or nuovo[:40]
+            attuale = _ripristina_cella(riga_csv.get(campo)).strip()
+            if nuovo == attuale:
+                continue
+            riga_csv[campo] = nuovo
+            modifiche += 1
+            codici_modificati.add(codice)
+    backup = []
+    if modifiche:
+        backup = _backup_tabella([tabella])
+        scrivi_righe_csv(tabella, CAMPI_TABELLA, righe_csv)
+    return {
+        "modificate": modifiche,
+        "righe_modificate": len(codici_modificati),
+        "campi": campi,
+        "righe_excel": len(righe_excel),
+        "sconosciuti": sorted(sconosciuti),
+        "backup": backup,
+        "tabella": tabella,
+    }
+
+
+def annulla_importazione(uscita, backup_csv):
+    """Riporta la tabella CSV allo stato precedente l'ultima importazione da Excel.
+
+    Il file Excel non viene toccato (resta quello compilato dal docente): viene ripristinato
+    solo il CSV letto dal programma, dopo aver salvato in backup/ la tabella attuale.
+    """
+    uscita = Path(uscita)
+    backup_risolto = _risolvi_backup_tabella(uscita, backup_csv)
+    dati_csv = leggi_bytes_limitato(backup_risolto, MAX_FILE_CSV, "backup tabella")
+    destinazione = uscita / FILE_VALUTAZIONI
+    creati = _backup_tabella([destinazione])
+    scrivi_bytes_sicuro(destinazione, dati_csv)
+    return {
+        "ripristinato": destinazione,
         "backup_scelto": backup_risolto,
         "backup_corrente": creati,
     }

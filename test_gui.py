@@ -6,6 +6,7 @@ Senza desktop/interfaccia i test vengono saltati automaticamente.
 """
 
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -13,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 import comuni
+import excel
 import lotto
 import profili
 import trascodifica
@@ -1010,6 +1012,236 @@ class TestGui(unittest.TestCase):
             if app._timer_filtro is not None:
                 app.after_cancel(app._timer_filtro)
                 app._timer_filtro = None
+            app.destroy()
+
+
+    def test_importa_da_excel_gui(self):
+        uscita = self.tmp / "uscita-excel"
+        lotto.elabora_lotto(self.tmp / "prove", classe=self.tmp / "classe.txt",
+                            uscita=uscita, log=lambda *_a: None)
+        mappa = lotto.leggi_mappa(uscita / lotto.FILE_MAPPA)
+        codice = next(r["codice"] for r in mappa.values() if r["studente"] == "Mario Rossi")
+        risposta = self.tmp / "risposta_excel.txt"
+        risposta.write_text(
+            "codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza\n"
+            f"{codice};nessuno;nessuna;tesi;feedback;bassa\n", encoding="utf-8")
+        trascodifica.esegui_trascodifica(risposta, lotto=uscita)
+        tabella = uscita / lotto.FILE_VALUTAZIONI
+        excel_percorso = uscita / lotto.FILE_VALUTAZIONI_XLSX
+        righe = [dict(riga) for riga in comuni.leggi_righe_csv(tabella)]
+        for riga in righe:
+            if riga["codice"] == codice:
+                riga["voto_docente"] = "7,5"
+                riga["decisione_docente"] = "Confermo"
+        excel.scrivi_xlsx(excel_percorso, trascodifica.CAMPI_TABELLA, righe,
+                          trascodifica.LARGHEZZE_COLONNE)
+        stato = tabella.stat()
+        os.utime(excel_percorso, ns=(stato.st_atime_ns, stato.st_mtime_ns + 60_000_000_000))
+        app = self._nuova_app()
+        try:
+            app.var_uscita.set(str(uscita))
+            app.var_classe.set(str(self.tmp / "classe.txt"))
+            app._aggiorna_tutto()
+            self.assertEqual(app.lbl_esito.cget("text"), self.gui.HINT_EXCEL)
+            app._importa_da_excel()
+            self.assertIn("Importate 2 modifiche", app.lbl_esito.cget("text"))
+            self.assertNotEqual(app.lbl_esito.cget("text"), self.gui.HINT_EXCEL)
+            voti = {app.tree.item(i, "values")[0]: app.tree.item(i, "values")[4]
+                    for i in app.tree.get_children()}
+            self.assertEqual(voti[codice], "7,5")
+            riga = next(r for r in comuni.leggi_righe_csv(tabella) if r["codice"] == codice)
+            self.assertEqual((riga["voto_docente"], riga["decisione_docente"]),
+                             ("7,5", "Confermo"))
+            self.assertEqual(len(list((uscita / comuni.CARTELLA_BACKUP)
+                                      .glob("NON_CONDIVIDERE_valutazioni*.csv"))), 1)
+        finally:
+            app.destroy()
+
+
+    def test_cerca_e_sostituisci_nelle_prove_gui(self):
+        uscita = self.tmp / "uscita-cerca"
+        app = self._nuova_app()
+        try:
+            app.var_prove.set(str(self.tmp / "prove"))
+            app.var_classe.set(str(self.tmp / "classe.txt"))
+            app.var_uscita.set(str(uscita))
+            app.var_consegna.set("")
+            app.var_griglia.set("")
+            app.var_istruzioni.set("")
+            app.var_elenco.set("")
+            app._passo1()
+            mappa = lotto.leggi_mappa(uscita / lotto.FILE_MAPPA)
+            codice = mappa["a.txt"]["codice"]
+            revisione = uscita / "revisione"
+            (revisione / f"{codice}.txt").write_text("Segreto di prova\n", encoding="utf-8")
+            app.var_conferma.set(True)
+            finestra = self.gui.FinestraCercaRevisione(
+                app, uscita, al_dopo=app._dopo_sostituzione_blocco)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                finestra.var_trova.set("inesistente")
+                self.assertEqual(finestra._cerca(), [])
+                self.assertEqual(str(finestra.btn_sostituisci.cget("state")), "disabled")
+                finestra.var_trova.set("segreto")
+                risultati = finestra._cerca()
+                self.assertEqual(len(risultati), 1)
+                self.assertEqual(len(finestra.tree.get_children()), 1)
+                self.assertEqual(str(finestra.btn_sostituisci.cget("state")), "normal")
+                finestra.var_sostituisci.set("[X]")
+                finestra._sostituisci()
+                self.assertEqual((revisione / f"{codice}.txt").read_text(encoding="utf-8"),
+                                 "[X] di prova\n")
+                self.assertIn("Sostituite 1 occorrenze", finestra.lbl_esito.cget("text"))
+                self.assertFalse(app.var_conferma.get())
+                self.assertIn("revisione/", app.lbl_stato.cget("text"))
+                copie = list((uscita / comuni.CARTELLA_BACKUP).glob("revisione_*.bak"))
+                self.assertEqual(len(copie), 1)
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+
+    def test_controllo_del_lotto(self):
+        uscita = self.tmp / "uscita-controllo"
+        app = self._nuova_app()
+        try:
+            app.var_prove.set(str(self.tmp / "prove"))
+            app.var_classe.set(str(self.tmp / "classe.txt"))
+            app.var_uscita.set(str(uscita))
+            app.var_consegna.set(str(self.tmp / "consegna.txt"))
+            app.var_griglia.set(str(self.tmp / "griglia.txt"))
+            app.var_istruzioni.set("")
+            app.var_elenco.set("")
+            app._passo1()
+            voci = {voce["titolo"]: voce for voce in self.gui.dati_controllo(
+                uscita, classe=str(self.tmp / "classe.txt"), proponi_voto=True)}
+            self.assertEqual(voci["Testi in revisione"]["livello"], "ok")
+            self.assertEqual(voci["Abbinamenti"]["livello"], "ok")
+            self.assertEqual(voci["File per l'IA"]["livello"], "problema")
+            self.assertEqual(voci["Tabella voti"]["livello"], "attenzione")
+            (uscita / lotto.FILE_BUNDLE).write_text("Testo con Mario Rossi\n", encoding="utf-8")
+            voci = {voce["titolo"]: voce for voce in self.gui.dati_controllo(
+                uscita, classe=str(self.tmp / "classe.txt"), proponi_voto=True)}
+            self.assertEqual(voci["Dati nel file per l'IA"]["livello"], "problema")
+            self.assertIn("Mario Rossi", voci["Dati nel file per l'IA"]["dettaglio"])
+            finestra = self.gui.FinestraControllo(
+                app, uscita, classe=str(self.tmp / "classe.txt"), proponi_voto=True)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                self.assertGreaterEqual(len(finestra.tree.get_children()), 5)
+                self.assertIn("da sistemare", finestra.lbl_riepilogo.cget("text"))
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+
+    def test_accessibilita_tastiera_etichette(self):
+        app = self._nuova_app()
+        try:
+            for widget in (app.chip_ocr, app.chip_pdf, app.lbl_stato_pronte,
+                           app.lbl_stato_attenzione, app.lbl_stato_escluse,
+                           app._lbl_stepper["passo1"]):
+                self.assertTrue(widget.bind("<Return>"))
+                self.assertTrue(widget.bind("<space>"))
+                self.assertEqual(str(widget.cget("takefocus")), "1")
+            app._aggiorna_tabella()
+            # I widget devono essere visibili perche' l'evento di tastiera venga consegnato:
+            # la finestra viene spostata fuori schermo e mostrata un istante.
+            app.geometry("+6000+6000")
+            app.deiconify()
+            app.update()
+            app.lbl_stato_pronte.focus_set()
+            app.lbl_stato_pronte.event_generate("<Return>")
+            app.update()
+            self.assertEqual(app._filtro_stato, "pronta")
+        finally:
+            app.destroy()
+
+    def test_layout_compatto(self):
+        app = self._nuova_app()
+        try:
+            app.update()
+            self.assertFalse(app._testata_compatta)
+            self.assertEqual(app.lbl_riservatezza.cget("text"), self.gui.TESTO_RISERVATEZZA)
+            app._adatta_layout(mock.Mock(widget=app, width=740))
+            self.assertTrue(app._testata_compatta)
+            self.assertEqual(app.lbl_riservatezza.cget("text"), "Solo locale")
+            chip = app.chip_ocr.cget("text")
+            self.assertIn("OCR ok" if chip.startswith("\u25cf") else "OCR no", chip)
+            self.assertEqual(app.lbl_sottotitolo_testata.winfo_manager(), "")
+            self.assertEqual(app.scorri_elenco_orizzontale.winfo_manager(), "grid")
+            self.assertTrue(app._sottotitoli_card)
+            self.assertTrue(all(lbl.winfo_manager() == "" for lbl in app._sottotitoli_card))
+            app._adatta_layout(mock.Mock(widget=app, width=1120))
+            self.assertFalse(app._testata_compatta)
+            self.assertEqual(app.lbl_riservatezza.cget("text"), self.gui.TESTO_RISERVATEZZA)
+            self.assertEqual(app.lbl_sottotitolo_testata.winfo_manager(), "pack")
+            self.assertEqual(app.scorri_elenco_orizzontale.winfo_manager(), "")
+            self.assertTrue(all(lbl.winfo_manager() == "grid" for lbl in app._sottotitoli_card))
+        finally:
+            app.destroy()
+
+
+    def test_soglia_layout_da_impostazioni(self):
+        impostazioni = self.tmp / self.gui.FILE_IMPOSTAZIONI
+        impostazioni.write_text('{"larghezza_compatto": 1200}', encoding="utf-8")
+        app = self._nuova_app()
+        try:
+            self.assertEqual(app._larghezza_compatto, 1200)
+            app._adatta_layout(mock.Mock(widget=app, width=1100))
+            self.assertTrue(app._testata_compatta)
+            app._adatta_layout(mock.Mock(widget=app, width=1300))
+            self.assertFalse(app._testata_compatta)
+        finally:
+            app.destroy()
+            impostazioni.unlink(missing_ok=True)
+        # Un valore assurdo viene ignorato: resta la soglia predefinita.
+        impostazioni.write_text('{"larghezza_compatto": 50}', encoding="utf-8")
+        app = self._nuova_app()
+        try:
+            self.assertEqual(app._larghezza_compatto, self.gui.LARGHEZZA_LAYOUT_COMPATTO)
+        finally:
+            app.destroy()
+            impostazioni.unlink(missing_ok=True)
+
+    def test_annulla_importazione_gui(self):
+        uscita = self.tmp / "uscita-annulla"
+        lotto.elabora_lotto(self.tmp / "prove", classe=self.tmp / "classe.txt",
+                            uscita=uscita, log=lambda *_a: None)
+        mappa = lotto.leggi_mappa(uscita / lotto.FILE_MAPPA)
+        codice = next(r["codice"] for r in mappa.values() if r["studente"] == "Mario Rossi")
+        risposta = self.tmp / "risposta_annulla.txt"
+        risposta.write_text(
+            "codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza\n"
+            f"{codice};nessuno;nessuna;tesi;feedback;bassa\n", encoding="utf-8")
+        trascodifica.esegui_trascodifica(risposta, lotto=uscita)
+        tabella = uscita / lotto.FILE_VALUTAZIONI
+        excel_percorso = uscita / lotto.FILE_VALUTAZIONI_XLSX
+        prima = tabella.read_text(encoding="utf-8")
+        righe = [dict(riga) for riga in comuni.leggi_righe_csv(tabella)]
+        for riga in righe:
+            if riga["codice"] == codice:
+                riga["voto_docente"] = "8"
+        excel.scrivi_xlsx(excel_percorso, trascodifica.CAMPI_TABELLA, righe,
+                          trascodifica.LARGHEZZE_COLONNE)
+        excel_prima = excel_percorso.read_bytes()
+        app = self._nuova_app()
+        try:
+            app.var_uscita.set(str(uscita))
+            app._importa_da_excel()
+            self.assertIsNotNone(app._ultimo_backup_import)
+            riga = next(r for r in comuni.leggi_righe_csv(tabella) if r["codice"] == codice)
+            self.assertEqual(riga["voto_docente"], "8")
+            app._annulla_importazione()
+            self.assertIsNone(app._ultimo_backup_import)
+            self.assertEqual(tabella.read_text(encoding="utf-8"), prima)
+            self.assertEqual(excel_percorso.read_bytes(), excel_prima)
+            self.assertIn("Importazione annullata", app.lbl_esito.cget("text"))
+            # Secondo clic: non c'e' piu' nulla da annullare (avviso, nessuna eccezione).
+            app._annulla_importazione()
+        finally:
             app.destroy()
 
 

@@ -10,6 +10,7 @@ trascodifica (formati di risposta, protezione CSV injection), estrazione testo.
 
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -374,6 +375,133 @@ class TestExcel(unittest.TestCase):
             self.assertIn('name="Foglio &quot;1&quot;"', workbook)
             ET.fromstring(workbook)
 
+    def test_leggi_xlsx_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "tabella.xlsx"
+            righe = [{"codice": "ABCDE", "studente": "Mario Rossi", "voto_docente": "6.5"},
+                     {"codice": "FGHIJ", "studente": "Giulia Bianchi", "voto_docente": ""}]
+            excel.scrivi_xlsx(percorso, ["codice", "studente", "voto_docente"], righe)
+            campi, lette = excel.leggi_xlsx(percorso)
+            self.assertEqual(campi, ["codice", "studente", "voto_docente"])
+            self.assertEqual(lette, righe)
+
+    def test_leggi_xlsx_shared_strings(self):
+        """Un file salvato da Excel usa sharedStrings e celle sparse."""
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "excel.xlsx"
+            condivisi = "".join(f"<si><t>{testo}</t></si>" for testo in
+                                ["codice", "studente", "note_docente", "ABCDE", "Bravo"])
+            foglio = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                '<sheetData>'
+                '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c>'
+                '<c r="C1" t="s"><v>2</v></c></row>'
+                '<row r="3"><c r="A3" t="s"><v>3</v></c><c r="C3" t="s"><v>4</v></c></row>'
+                '</sheetData></worksheet>')
+            with zipfile.ZipFile(percorso, "w") as pacchetto:
+                pacchetto.writestr(
+                    "xl/workbook.xml",
+                    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                    '<sheets><sheet name="Foglio1" sheetId="1" r:id="rId1"/></sheets></workbook>')
+                pacchetto.writestr(
+                    "xl/_rels/workbook.xml.rels",
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" '
+                    'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+                    'Target="worksheets/sheet1.xml"/></Relationships>')
+                pacchetto.writestr(
+                    "xl/sharedStrings.xml",
+                    '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                    f"{condivisi}</sst>")
+                pacchetto.writestr("xl/worksheets/sheet1.xml", foglio)
+            campi, righe = excel.leggi_xlsx(percorso)
+            self.assertEqual(campi, ["codice", "studente", "note_docente"])
+            self.assertEqual(righe,
+                             [{"codice": "ABCDE", "studente": "", "note_docente": "Bravo"}])
+
+    def test_leggi_xlsx_foglio_custom_e_testi_ricchi(self):
+        """File simili a quelli di Excel: piu' fogli, target non standard, testo ricco, numeri."""
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = Path(tmp) / "altro.xlsx"
+            condivisi = ("<si><r><t>Cia</t></r><r><t>o</t></r></si>"
+                         "<si><t>codice</t></si><si><t>voto_docente</t></si>")
+            foglio = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                '<sheetData>'
+                '<row r="1"><c r="A1" t="s"><v>1</v></c><c r="B1" t="s"><v>2</v></c>'
+                '<c r="C1" t="inlineStr"><is><t>note</t></is></c></row>'
+                '<row r="2"><c r="A2" t="s"><v>0</v></c><c r="B2"><v>6.5</v></c>'
+                '<c r="C2" t="str"><v>testo calcolato</v></c></row>'
+                '<row r="3"><c t="s"><v>1</v></c><c r="B3"><v>8</v></c></row>'
+                '</sheetData></worksheet>')
+            with zipfile.ZipFile(percorso, "w") as pacchetto:
+                pacchetto.writestr(
+                    "xl/workbook.xml",
+                    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                    '<sheets><sheet name="Primo" sheetId="1" r:id="rId9"/>'
+                    '<sheet name="Secondo" sheetId="2" r:id="rId2"/></sheets></workbook>')
+                pacchetto.writestr(
+                    "xl/_rels/workbook.xml.rels",
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                    'relationships/worksheet" Target="worksheets/foglio_dati.xml"/>'
+                    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                    'relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>')
+                pacchetto.writestr(
+                    "xl/sharedStrings.xml",
+                    '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                    f"{condivisi}</sst>")
+                pacchetto.writestr("xl/worksheets/foglio_dati.xml", foglio)
+                pacchetto.writestr(
+                    "xl/worksheets/sheet2.xml",
+                    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                    '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>sbagliato</t></is></c>'
+                    '</row></sheetData></worksheet>')
+            campi, righe = excel.leggi_xlsx(percorso)
+            self.assertEqual(campi, ["codice", "voto_docente", "note"])
+            self.assertEqual(righe[0],
+                             {"codice": "Ciao", "voto_docente": "6.5", "note": "testo calcolato"})
+            # Cella senza riferimento: occupa la prima colonna libera della riga.
+            self.assertEqual(righe[1]["codice"], "codice")
+            self.assertEqual(righe[1]["voto_docente"], "8")
+
+    @unittest.skipUnless(shutil.which("soffice"), "LibreOffice non installato")
+    def test_leggi_xlsx_da_foglio_di_calcolo(self):
+        """Verifica con un .xlsx prodotto da un foglio di calcolo vero, se disponibile."""
+        with tempfile.TemporaryDirectory() as tmp:
+            sorgente = Path(tmp) / "tabella.csv"
+            sorgente.write_text("codice;voto_docente;note_docente\nABCDE;6,5;ok\n",
+                                encoding="utf-8")
+            try:
+                esito = subprocess.run(
+                    ["soffice", "--headless", "--convert-to", "xlsx", "--outdir", tmp, str(sorgente)],
+                    capture_output=True, timeout=120, check=False)
+            except (OSError, subprocess.SubprocessError):
+                self.skipTest("conversione con LibreOffice non riuscita")
+            prodotto = Path(tmp) / "tabella.xlsx"
+            if esito.returncode != 0 or not prodotto.is_file():
+                self.skipTest("conversione con LibreOffice non riuscita")
+            campi, righe = excel.leggi_xlsx(prodotto)
+            self.assertIn("codice", campi)
+            self.assertEqual(righe[0]["codice"], "ABCDE")
+            self.assertEqual(righe[0]["note_docente"], "ok")
+
+    def test_leggi_xlsx_file_non_valido(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            finto = Path(tmp) / "finto.xlsx"
+            finto.write_text("non e' uno zip", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                excel.leggi_xlsx(finto)
+            senza_foglio = Path(tmp) / "senza_foglio.xlsx"
+            with zipfile.ZipFile(senza_foglio, "w") as pacchetto:
+                pacchetto.writestr("xl/workbook.xml", "<workbook/>")
+            with self.assertRaises(RuntimeError):
+                excel.leggi_xlsx(senza_foglio)
+
 
 class TestLotto(unittest.TestCase):
     def setUp(self):
@@ -615,7 +743,6 @@ class TestLotto(unittest.TestCase):
         self.assertEqual(lotto.elenco_prove(self.base / "prove" / "a.txt"),
                          [self.base / "prove" / "a.txt"])
 
-    @unittest.skipUnless(_HA_CRITTOGRAFIA, "cryptography non installata")
     def test_ripristina_mappa_da_backup(self):
         self._elabora()
         mappa = self.uscita / lotto.FILE_MAPPA
@@ -636,6 +763,7 @@ class TestLotto(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             lotto.ripristina_mappa_da_backup(self.uscita, self.base / "manca.bak")
 
+    @unittest.skipUnless(_HA_CRITTOGRAFIA, "cryptography non installata")
     def test_cifra_e_decifra_mappa(self):
         uscita = self.base / "cifrata"
         uscita.mkdir()
@@ -881,6 +1009,55 @@ class TestLotto(unittest.TestCase):
                         rapporto.index(mappa["b.txt"]["codice"]))
         self.assertLess(rapporto.index(mappa["b.txt"]["codice"]),
                         rapporto.index(mappa["c.txt"]["codice"]))
+
+
+    def test_cerca_e_sostituisci_in_revisione(self):
+        self._elabora()
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        codice = mappa["a.txt"]["codice"]
+        altro = mappa["b.txt"]["codice"]
+        revisione = self.uscita / "revisione"
+        testo_originale = revisione / "testo_originale.txt"
+        prima = testo_originale.read_text(encoding="utf-8")
+        (revisione / f"{codice}.txt").write_text("Mario Rossi cita MARIO e ancora mario.\n",
+                                                 encoding="utf-8")
+        (revisione / f"{altro}.txt").write_text("Nessun nome qui.\n", encoding="utf-8")
+        self.assertEqual([v.name for v in lotto.testi_revisione(self.uscita)],
+                         [f"{c}.txt" for c in sorted([codice, altro])])
+        trovati = lotto.cerca_in_revisione(self.uscita, "mario")
+        self.assertEqual(len(trovati), 1)
+        self.assertEqual(trovati[0]["codice"], codice)
+        self.assertEqual(trovati[0]["occorrenze"], 3)
+        self.assertIn("MARIO", trovati[0]["esempio"])
+        self.assertEqual(
+            lotto.cerca_in_revisione(self.uscita, "Mario", ignora_maiuscole=False)[0]["occorrenze"], 1)
+        esito = lotto.sostituisci_in_revisione(self.uscita, "mario", "[NOME]")
+        self.assertEqual((esito["file"], esito["sostituzioni"]), (1, 3))
+        self.assertEqual((revisione / f"{codice}.txt").read_text(encoding="utf-8"),
+                         "[NOME] Rossi cita [NOME] e ancora [NOME].\n")
+        self.assertEqual((revisione / f"{altro}.txt").read_text(encoding="utf-8"),
+                         "Nessun nome qui.\n")
+        self.assertEqual(testo_originale.read_text(encoding="utf-8"), prima)
+        copie = list((self.uscita / comuni.CARTELLA_BACKUP).glob("revisione_*.bak"))
+        self.assertEqual(len(copie), 1)
+        self.assertIn("Mario Rossi", copie[0].read_text(encoding="utf-8"))
+        with self.assertRaises(RuntimeError):
+            lotto.sostituisci_in_revisione(self.uscita, "  ", "x")
+        with self.assertRaises(RuntimeError):
+            lotto.cerca_in_revisione(self.uscita, "")
+
+    def test_sostituzione_ignora_prove_escluse(self):
+        self._elabora()
+        mappa = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)
+        codice = mappa["a.txt"]["codice"]
+        revisione = self.uscita / "revisione"
+        (revisione / f"{codice}.txt").write_text("Segreto da togliere\n", encoding="utf-8")
+        self.assertTrue(lotto.escludi_prova(self.uscita, codice))
+        self.assertEqual(lotto.cerca_in_revisione(self.uscita, "Segreto"), [])
+        esito = lotto.sostituisci_in_revisione(self.uscita, "Segreto", "x")
+        self.assertEqual((esito["file"], esito["sostituzioni"]), (0, 0))
+        escluso = revisione / f"{codice}.txt{lotto.SUFFISSO_ESCLUSO}"
+        self.assertEqual(escluso.read_text(encoding="utf-8"), "Segreto da togliere\n")
 
 
 class TestTrascodifica(unittest.TestCase):
@@ -1368,6 +1545,108 @@ class TestTrascodifica(unittest.TestCase):
         self.assertNotEqual(primo[0], secondo[0])
         cartella = self.base / comuni.CARTELLA_BACKUP
         self.assertEqual(len(list(cartella.glob("tabella_*.csv"))), 2)
+
+
+    def _crea_tabella_con_excel(self):
+        codice_mario = self.codici["Mario Rossi"]
+        codice_giulia = self.codici["Giulia Bianchi"]
+        contenuto = ("codice;errori;omissioni;punti_di_forza;feedback_proposto;incertezza\n"
+                     f"{codice_mario};nessuno;nessuna;tesi;feedback uno;bassa\n"
+                     f"{codice_giulia};nessuno;nessuna;tesi;feedback due;media\n")
+        trascodifica.esegui_trascodifica(self._risposta(contenuto), lotto=self.uscita)
+        tabella = self.uscita / lotto.FILE_VALUTAZIONI
+        excel_percorso = self.uscita / lotto.FILE_VALUTAZIONI_XLSX
+        return codice_mario, codice_giulia, tabella, excel_percorso, comuni.leggi_righe_csv(tabella)
+
+    def test_importa_modifiche_da_excel(self):
+        codice_mario, codice_giulia, tabella, excel_percorso, righe = \
+            self._crea_tabella_con_excel()
+        modificate = [dict(riga) for riga in righe]
+        for riga in modificate:
+            if riga["codice"] == codice_mario:
+                riga["voto_docente"] = "6.5"
+                riga["decisione_docente"] = "Confermo"
+                riga["note_docente"] = "Da rivedere"
+                riga["feedback_finale"] = "Bravo, ma completa la conclusione."
+            if riga["codice"] == codice_giulia:
+                riga["codice"] = "ZZZZZ"  # riga con codice sconosciuto: ignorata
+        excel.scrivi_xlsx(excel_percorso, trascodifica.CAMPI_TABELLA, modificate,
+                          trascodifica.LARGHEZZE_COLONNE)
+        esito = trascodifica.importa_modifiche_tabella(self.uscita)
+        self.assertEqual(esito["sconosciuti"], ["ZZZZZ"])
+        self.assertEqual(esito["righe_modificate"], 1)
+        self.assertEqual(len(esito["backup"]), 1)
+        aggiornate = {r["codice"]: r for r in comuni.leggi_righe_csv(tabella)}
+        mario = aggiornate[codice_mario]
+        self.assertEqual(mario["voto_docente"], "6,5")  # numero Excel in formato italiano
+        self.assertEqual(mario["decisione_docente"], "Confermo")
+        self.assertEqual(mario["note_docente"], "Da rivedere")
+        self.assertEqual(mario["feedback_finale"], "Bravo, ma completa la conclusione.")
+        self.assertEqual(aggiornate[codice_giulia]["voto_docente"], "")
+        # Seconda importazione: nessuna modifica e nessun nuovo backup.
+        self.assertEqual(trascodifica.importa_modifiche_tabella(self.uscita)["modificate"], 0)
+        self.assertEqual(len(trascodifica.elenco_backup_tabella(self.uscita)), 1)
+
+    def test_importa_non_cancella_celle_vuote(self):
+        codice_mario, _codice_giulia, tabella, excel_percorso, righe = \
+            self._crea_tabella_con_excel()
+        comuni.scrivi_righe_csv(tabella, trascodifica.CAMPI_TABELLA,
+                                [dict(riga, voto_docente="7", note_docente="nota locale")
+                                 for riga in righe])
+        excel.scrivi_xlsx(excel_percorso, trascodifica.CAMPI_TABELLA, righe,
+                          trascodifica.LARGHEZZE_COLONNE)
+        esito = trascodifica.importa_modifiche_tabella(self.uscita)
+        self.assertEqual(esito["modificate"], 0)
+        self.assertEqual(esito["backup"], [])
+        mario = {r["codice"]: r for r in comuni.leggi_righe_csv(tabella)}[codice_mario]
+        self.assertEqual((mario["voto_docente"], mario["note_docente"]),
+                         ("7", "nota locale"))
+
+    def test_importa_richiede_colonna_codice(self):
+        _mario, _giulia, _tabella, excel_percorso, _righe = self._crea_tabella_con_excel()
+        excel.scrivi_xlsx(excel_percorso, ["studente"], [{"studente": "Mario Rossi"}])
+        with self.assertRaises(RuntimeError):
+            trascodifica.importa_modifiche_tabella(self.uscita)
+        excel_percorso.unlink()
+        with self.assertRaises(FileNotFoundError):
+            trascodifica.importa_modifiche_tabella(self.uscita)
+
+    def test_tabella_excel_piu_recente(self):
+        _mario, _giulia, tabella, excel_percorso, _righe = self._crea_tabella_con_excel()
+        # Scritti insieme dal programma: nessun avviso.
+        self.assertFalse(trascodifica.tabella_excel_piu_recente(self.uscita))
+        stato = tabella.stat()
+        os.utime(excel_percorso,
+                 ns=(stato.st_atime_ns, stato.st_mtime_ns + 60_000_000_000))
+        self.assertTrue(trascodifica.tabella_excel_piu_recente(self.uscita))
+        excel_percorso.unlink()
+        self.assertFalse(trascodifica.tabella_excel_piu_recente(self.uscita))
+
+
+    def test_annulla_importazione(self):
+        codice_mario, _codice_giulia, tabella, excel_percorso, righe = \
+            self._crea_tabella_con_excel()
+        prima = tabella.read_text(encoding="utf-8")
+        modificate = [dict(riga) for riga in righe]
+        for riga in modificate:
+            if riga["codice"] == codice_mario:
+                riga["voto_docente"] = "7"
+                riga["decisione_docente"] = "Confermo"
+        excel.scrivi_xlsx(excel_percorso, trascodifica.CAMPI_TABELLA, modificate,
+                          trascodifica.LARGHEZZE_COLONNE)
+        excel_prima = excel_percorso.read_bytes()
+        esito = trascodifica.importa_modifiche_tabella(self.uscita)
+        backup = esito["backup"][0]
+        aggiornate = {r["codice"]: r for r in comuni.leggi_righe_csv(tabella)}
+        self.assertEqual(aggiornate[codice_mario]["voto_docente"], "7")
+        annullata = trascodifica.annulla_importazione(self.uscita, backup)
+        self.assertEqual(annullata["backup_scelto"], Path(backup).resolve())
+        self.assertEqual(tabella.read_text(encoding="utf-8"), prima)
+        # Il file Excel compilato dal docente non viene toccato dall'annullamento.
+        self.assertEqual(excel_percorso.read_bytes(), excel_prima)
+        self.assertTrue(annullata["backup_corrente"])
+        with self.assertRaises(RuntimeError):
+            trascodifica.annulla_importazione(self.uscita, self.base / "estraneo.csv")
 
 
 class TestEstrazione(unittest.TestCase):

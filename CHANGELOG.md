@@ -2,6 +2,71 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.42.1
+
+- **Verifiche riproducibili**: nuovo `pyproject.toml` con la configurazione di `ruff` usata
+  per l'analisi statica (regole estese: E, F, W, B, UP, SIM, C4, PIE, RET; ignorate solo
+  E501 per le stringhe HTML/prompt e SIM108), nuovo `requirements-dev.txt` (ruff,
+  cryptography, Pillow) e `verifiche_sviluppo.bat` che mostra gli strumenti mancanti, propone
+  l'installazione, esegue i test e poi `ruff check .`. `avvia_test.bat` ora indica quali
+  strumenti opzionali sono presenti e perché eventuali test risultano saltati.
+  Con `cryptography` e `Pillow` installati i 3 test della mappa cifrata girano (0 test
+  saltati salvo LibreOffice assente).
+- **Nuova funzione: Annulla ultima importazione da Excel** (menu File): riporta la tabella
+  CSV allo stato precedente l'importazione salvato in `backup/`, senza toccare il file Excel
+  compilato dal docente e salvando prima la tabella attuale
+  (`trascodifica.annulla_importazione`). La validazione dei backup della tabella è ora
+  condivisa (`_risolvi_backup_tabella`).
+- **Soglia del layout compatto configurabile**: voce `larghezza_compatto` in
+  `impostazioni_gui.json` (predefinita 900, accettata solo tra 800 e 4000).
+- **Scorciatoia Ctrl+Shift+I** per "Importa modifiche da Excel".
+- **Verifica su file Excel di terze parti**: nuovo test del lettore `.xlsx` con più fogli,
+  target non standard, testo condiviso con frammenti multipli, celle senza riferimento,
+  numeri e testo calcolato; test opzionale con LibreOffice, se installato. Verifica una
+  tantum eseguita anche con un file generato da openpyxl (numeri `7.5`, formule senza valore
+  memorizzato, accenti): lettura e import corretti.
+- **Avvio più robusto su Windows**: `avvia_gui.bat`, `avvia_test.bat`, `pubblica.bat` e
+  `verifiche_sviluppo.bat` verificano che l'interprete funzioni davvero (`python --version`
+  / `py -3 --version`) invece di fidarsi di `where`: l'alias di Microsoft Store "python",
+  che esiste ma non esegue Python, non blocca più l'avvio.
+- **Test**: 167 test (125 di logica + 42 GUI; 1 saltato se manca LibreOffice).
+- **Pulizia**: estratto `_risolvi_backup_tabella` (nessuna duplicazione tra ripristino e
+  annullamento).
+
+## 0.42.0
+
+- **Nuova funzione: Importa da Excel**: i voti, le decisioni, le note e il `feedback_finale`
+  compilati nel file `.xlsx` vengono riportati nella tabella CSV letta dal programma
+  (pulsante "Importa da Excel" al punto 3 e voce nel menu File). Nuovo lettore `.xlsx`
+  minimale in `excel.py` (solo zip + XML: testi condivisi, celle sparse, limiti di
+  dimensione e rifiuto di DTD/entità). Le celle vuote di Excel non cancellano i valori già
+  presenti; i numeri scritti da Excel (`6.5`) tornano in formato italiano (`6,5`); i codici
+  non presenti in tabella vengono segnalati; prima di scrivere la tabella attuale va in
+  `backup/`. Se l'Excel è stato salvato dopo il CSV, la card 3 lo ricorda con un avviso.
+- **Nuova funzione: Cerca e sostituisci nelle prove**: dalla griglia di strumenti del punto 1
+  una finestra cerca un testo in tutti i file di `revisione/` (prove non escluse), mostra
+  codice, occorrenze e prima riga trovata e lo sostituisce in blocco. Prima della
+  sostituzione i testi originali vengono copiati in `backup/` (`revisione_*.txt.bak`,
+  ultimi 20); `testo_originale.txt` non viene toccato e la conferma di revisione si azzera
+  (il file per l'IA va rigenerato).
+- **Nuova funzione: Controllo del lotto** (menu File, Ctrl+Shift+K): finestra con i
+  controlli da fare prima di condividere il file per l'IA e prima di chiudere il lotto
+  (testi mancanti, codici da abbinare, file per l'IA assente o non allineato, nomi/dati
+  personali residui, righe incomplete o senza esito, Excel più recente del CSV, mappa in
+  chiaro o cifrata) con esito, situazione e "cosa fare".
+- **Accessibilità da tastiera**: indicatori OCR/PDF, barra di avanzamento e indicatori
+  Pronte/Da controllare/Escluse sono raggiungibili con Tab e attivabili con Invio/Spazio,
+  con anello di focus visibile; i Checkbutton mostrano il focus (prima era del colore dello
+  sfondo, quindi invisibile).
+- **Layout compatto**: sotto i 900 px di larghezza la testata riduce titolo e indicatori
+  (senza sovrapposizioni), i sottotitoli delle card vengono nascosti, la barra di stato usa
+  la forma breve "Solo locale" e l'elenco prove mostra la barra di scorrimento orizzontale.
+  Testi più chiari nell'area risposta e nel pulsante di caricamento.
+- **Correzione dei test**: il test `test_cifra_e_decifra_mappa` girava senza `cryptography`
+  (falliva) mentre `test_ripristina_mappa_da_backup` veniva saltato senza motivo; il
+  decoratore è stato spostato sul test corretto.
+- **Test**: 162 test verdi (122 di logica + 40 GUI; 3 saltati senza `cryptography`).
+
 ## 0.41.13
 
 - **Corretto un difetto del registro voti**: l'esportazione scrive anche gli `.xlsx` (e ora gli

@@ -6,12 +6,15 @@ title Pubblica su GitHub (test + commit + push)
 where git >nul 2>nul
 if errorlevel 1 goto senza_git
 
-set "PY=python"
-where python >nul 2>nul
-if not errorlevel 1 goto python_ok
-where py >nul 2>nul
-if errorlevel 1 goto senza_python
-set "PY=py -3"
+rem Interprete: verifica che funzioni davvero (l'alias di Microsoft Store "python"
+rem esiste ma non esegue Python).
+set "PY="
+python --version >nul 2>nul
+if not errorlevel 1 set "PY=python"
+if defined PY goto python_ok
+py -3 --version >nul 2>nul
+if not errorlevel 1 set "PY=py -3"
+if not defined PY goto senza_python
 
 :python_ok
 echo Esecuzione dei test...

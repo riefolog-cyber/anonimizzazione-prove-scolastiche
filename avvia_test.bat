@@ -3,18 +3,27 @@ setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 title Test del prototipo
 
-set "PY=python"
-where python >nul 2>nul
-if not errorlevel 1 goto avvia
-where py >nul 2>nul
-if errorlevel 1 goto senza_python
-set "PY=py -3"
+rem Interprete: verifica che funzioni davvero (l'alias di Microsoft Store "python"
+rem esiste ma non esegue Python).
+set "PY="
+python --version >nul 2>nul
+if not errorlevel 1 set "PY=python"
+if defined PY goto avvia
+py -3 --version >nul 2>nul
+if not errorlevel 1 set "PY=py -3"
+if not defined PY goto senza_python
 
 :avvia
+rem Stato degli strumenti opzionali: serve a capire gli eventuali test saltati.
+%PY% -c "import importlib.util as u; print('Strumenti opzionali -> cryptography:', 'presente' if u.find_spec('cryptography') else 'assente', '| Pillow:', 'presente' if u.find_spec('PIL') else 'assente', '| ruff:', 'presente' if u.find_spec('ruff') else 'assente')"
+echo.
 %PY% -m unittest test_prototipo test_gui -v
 if errorlevel 1 goto falliti
 echo.
 echo Tutti i test sono passati.
+echo Se qualche test risulta "skipped", installa gli strumenti con:
+echo    python -m pip install -r requirements-dev.txt
+echo Per test, analisi statica e installazione guidata: verifiche_sviluppo.bat
 echo.
 pause
 exit /b 0

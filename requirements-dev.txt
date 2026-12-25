@@ -1,0 +1,8 @@
+# Strumenti per lo sviluppo e le verifiche (non servono per usare il programma).
+# Installazione:  python -m pip install -r requirements-dev.txt
+# - ruff: analisi statica (configurazione in pyproject.toml), usata anche da verifiche_sviluppo.bat
+# - cryptography: serve per i test della mappa cifrata (Cifra/Decifra mappa)
+# - Pillow: preprocessing delle immagini prima dell'OCR
+ruff>=0.6
+cryptography>=42
+Pillow>=10

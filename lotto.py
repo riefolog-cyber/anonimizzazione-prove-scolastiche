@@ -77,6 +77,7 @@ MAX_ESTRAZIONI_PARALLELE = 4
 MAX_TESTO_BUNDLE = 40_000_000
 
 CARTELLA_REVISIONE = "revisione"
+PREFISSO_BACKUP_REVISIONE = "revisione_"  # copie di sicurezza dei testi sostituiti in blocco
 FILE_RAPPORTO_HTML = "rapporto_revisione.html"
 FILE_STATISTICHE_HTML = "rapporto_statistiche.html"
 FILE_MARCATORE = ".lotto-docente"
@@ -152,6 +153,93 @@ def reintegra_prova(uscita, codice):
         return False
     escluso.rename(_file_revisione(revisione, codice))
     return True
+
+
+def testi_revisione(uscita):
+    """File dei testi revisionati attivi (revisione/<CODICE>.txt), in ordine di codice.
+
+    Esclusi: testo_originale.txt, le prove escluse (.escluso) e qualsiasi file estraneo.
+    """
+    revisione = Path(uscita) / CARTELLA_REVISIONE
+    try:
+        voci = sorted(revisione.iterdir())
+    except OSError:
+        return []
+    return [voce for voce in voci
+            if voce.is_file() and not voce.is_symlink()
+            and voce.suffix.lower() == ".txt" and codice_valido(voce.stem)]
+
+
+def cerca_in_revisione(uscita, termine, ignora_maiuscole=True):
+    """Cerca un testo in tutti i file di revisione/ (solo prove non escluse).
+
+    Restituisce una voce per i file che contengono il termine:
+    {"codice", "file", "occorrenze", "esempio"} (esempio = prima riga trovata, accorciata).
+    """
+    if not (termine or "").strip():
+        raise RuntimeError("Indica il testo da cercare nei testi in revisione/.")
+    schema = re.compile(re.escape(termine), re.IGNORECASE if ignora_maiuscole else 0)
+    risultati = []
+    for percorso in testi_revisione(uscita):
+        try:
+            testo = leggi_testo_limitato(percorso, MAX_TESTO_FILE,
+                                         f"testo revisionato {percorso.stem}")
+        except (OSError, RuntimeError):
+            continue
+        occorrenze = len(schema.findall(testo))
+        if not occorrenze:
+            continue
+        esempio = ""
+        for riga in testo.splitlines():
+            if schema.search(riga):
+                esempio = " ".join(riga.split())[:120]
+                break
+        risultati.append({"codice": percorso.stem, "file": percorso,
+                          "occorrenze": occorrenze, "esempio": esempio})
+    return risultati
+
+
+def sostituisci_in_revisione(uscita, da, a, ignora_maiuscole=True):
+    """Sostituzione letterale in tutti i testi di revisione/ (solo prove non escluse).
+
+    Prima di modificare, copia i file originali in backup/ (prefisso "revisione_").
+    testo_originale.txt (usato dal Diff) non viene toccato. Restituisce
+    {"file": file modificati, "sostituzioni": totale, "backup": copie create}.
+    """
+    if not (da or "").strip():
+        raise RuntimeError("Indica il testo da sostituire nei testi in revisione/.")
+    nuovo_testo = "" if a is None else str(a)
+    schema = re.compile(re.escape(da), re.IGNORECASE if ignora_maiuscole else 0)
+    uscita = Path(uscita)
+    cartella_backup = uscita / CARTELLA_BACKUP
+    momento = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
+    modificati = sostituzioni = 0
+    copie = []
+    for voce in cerca_in_revisione(uscita, da, ignora_maiuscole):
+        percorso = voce["file"]
+        try:
+            testo = leggi_testo_limitato(percorso, MAX_TESTO_FILE,
+                                         f"testo revisionato {voce['codice']}")
+        except (OSError, RuntimeError) as errore:
+            raise RuntimeError(f"Testo non leggibile ({percorso.name}): {errore}") from errore
+        aggiornato, quante = schema.subn(lambda _corrispondenza: nuovo_testo, testo)
+        if not quante:
+            continue
+        try:
+            cartella_backup.mkdir(parents=True, exist_ok=True)
+            copia = cartella_backup / f"{PREFISSO_BACKUP_REVISIONE}{voce['codice']}_{momento}.txt.bak"
+            shutil.copyfile(percorso, copia)
+            copie.append(copia)
+            scrivi_testo_sicuro(percorso, aggiornato)
+        except OSError as errore:
+            raise RuntimeError(
+                f"Non e' stato possibile aggiornare {percorso.name}: {errore}") from errore
+        modificati += 1
+        sostituzioni += quante
+    if copie:
+        pota_backup(cartella_backup, MAX_BACKUP,
+                    prefissi=(PREFISSO_BACKUP_REVISIONE,), suffisso=".bak")
+    return {"file": modificati, "sostituzioni": sostituzioni, "backup": copie}
 
 
 def cartella_lotto_gestita(uscita):

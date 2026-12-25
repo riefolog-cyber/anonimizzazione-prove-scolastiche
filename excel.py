@@ -9,10 +9,18 @@ riga calcolata: cosi' la tabella resta leggibile senza scorrere orizzontalmente.
 import io
 import math
 import re
+import xml.etree.ElementTree as ET
 import zipfile
 from xml.sax.saxutils import escape
 
-from comuni import scrivi_bytes_sicuro
+from comuni import MAX_FILE_CSV, leggi_bytes_limitato, scrivi_bytes_sicuro
+
+MAX_XML_FOGLIO = 30_000_000  # limite di sicurezza per i XML interni letti da un .xlsx
+MAX_CARATTERI_CELLA = 32_767  # limite di Excel per il testo di una cella
+
+_NS_FOGLIO = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_NS_RELAZIONI = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+_RE_RIFERIMENTO = re.compile(r"^([A-Z]+)(\d+)$")
 
 _RE_XML_VIETATI = re.compile(
     r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\u202a-\u202e\u2066-\u2069\ufeff\ufffe\uffff]")
@@ -150,3 +158,142 @@ def scrivi_xlsx(percorso, campi, righe, larghezze=None, nome_foglio="Valutazioni
         pacchetto.writestr("xl/styles.xml", _STILI)
         pacchetto.writestr("xl/worksheets/sheet1.xml", foglio)
     scrivi_bytes_sicuro(percorso, contenitore.getvalue())
+
+
+def _leggi_membro(archivio, nome):
+    """Contenuto di un XML interno dello zip, con limite di dimensione e senza DTD.
+
+    Restituisce None se il membro non esiste (es. sharedStrings.xml facoltativo).
+    """
+    try:
+        with archivio.open(nome) as file:
+            contenuto = file.read(MAX_XML_FOGLIO + 1)
+    except KeyError:
+        return None
+    except (OSError, zipfile.BadZipFile, RuntimeError) as errore:
+        raise RuntimeError(f"Excel non leggibile ({nome}): {errore}") from errore
+    if len(contenuto) > MAX_XML_FOGLIO:
+        raise RuntimeError(
+            f"Excel non leggibile: {nome} troppo grande (limite {MAX_XML_FOGLIO} byte)")
+    senza_nul = contenuto.replace(b"\x00", b"").lower()
+    if b"<!doctype" in senza_nul or b"<!entity" in senza_nul:
+        raise RuntimeError(f"Excel non leggibile: {nome} contiene DTD o entita' non ammessi")
+    return contenuto
+
+
+def _colonna_numero(lettere: str) -> int:
+    """A -> 1, Z -> 26, AA -> 27."""
+    numero = 0
+    for lettera in lettere:
+        numero = numero * 26 + (ord(lettera) - 64)
+    return numero
+
+
+def _percorso_primo_foglio(archivio) -> str:
+    """Percorso del primo foglio dentro lo zip; ripiega su xl/worksheets/sheet1.xml."""
+    predefinito = "xl/worksheets/sheet1.xml"
+    workbook = _leggi_membro(archivio, "xl/workbook.xml")
+    relazioni = _leggi_membro(archivio, "xl/_rels/workbook.xml.rels")
+    if workbook is None or relazioni is None:
+        return predefinito
+    try:
+        radice = ET.fromstring(workbook)
+        radice_relazioni = ET.fromstring(relazioni)
+    except ET.ParseError:
+        return predefinito
+    foglio = radice.find(f"{_NS_FOGLIO}sheets/{_NS_FOGLIO}sheet")
+    if foglio is None:
+        return predefinito
+    identificativo = foglio.get(f"{_NS_RELAZIONI}id") or ""
+    for relazione in radice_relazioni:
+        if relazione.get("Id") == identificativo:
+            destinazione = (relazione.get("Target") or "").lstrip("/")
+            if not destinazione:
+                break
+            return destinazione if destinazione.startswith("xl/") else "xl/" + destinazione
+    return predefinito
+
+
+def _stringhe_condivise(archivio) -> list[str]:
+    """Testi condivisi del file (xl/sharedStrings.xml), nell'ordine degli indici."""
+    contenuto = _leggi_membro(archivio, "xl/sharedStrings.xml")
+    if contenuto is None:
+        return []
+    try:
+        radice = ET.fromstring(contenuto)
+    except ET.ParseError as errore:
+        raise RuntimeError(f"Excel non leggibile (sharedStrings): {errore}") from errore
+    return ["".join(nodo.text or "" for nodo in voce.iter(f"{_NS_FOGLIO}t"))
+            for voce in radice.findall(f"{_NS_FOGLIO}si")]
+
+
+def _valore_cella(cella, condivise) -> str:
+    """Testo di una cella: inlineStr, testo condiviso, valore letterale o numerico."""
+    tipo = cella.get("t") or ""
+    if tipo == "inlineStr":
+        blocco = cella.find(f"{_NS_FOGLIO}is")
+        if blocco is None:
+            return ""
+        return "".join(nodo.text or "" for nodo in blocco.iter(f"{_NS_FOGLIO}t"))
+    nodo_valore = cella.find(f"{_NS_FOGLIO}v")
+    testo = (nodo_valore.text or "") if nodo_valore is not None else ""
+    if tipo == "s":
+        try:
+            indice = int(testo)
+        except ValueError:
+            return ""
+        return condivise[indice] if 0 <= indice < len(condivise) else ""
+    if tipo == "b":
+        return "1" if testo.strip() == "1" else ""
+    return testo
+
+
+def leggi_xlsx(percorso):
+    """Legge il primo foglio di un file .xlsx (solo zip + XML, nessuna libreria esterna).
+
+    Restituisce (campi, righe): la prima riga non vuota fa da intestazione e ogni riga
+    diventa un dizionario campo -> testo (celle mancanti = stringa vuota). I testi
+    condivisi sono risolti; i numeri restano come scritti nel file (es. "6.5").
+    Difese: dimensione massima del file e degli XML interni, nessun DTD/entita'.
+    """
+    percorso = str(percorso)
+    dati = leggi_bytes_limitato(percorso, MAX_FILE_CSV, "Excel")
+    try:
+        archivio = zipfile.ZipFile(io.BytesIO(dati))
+    except zipfile.BadZipFile as errore:
+        raise RuntimeError(f"Excel non leggibile ({percorso}): {errore}") from errore
+    with archivio:
+        condivise = _stringhe_condivise(archivio)
+        foglio = _percorso_primo_foglio(archivio)
+        contenuto = _leggi_membro(archivio, foglio)
+        if contenuto is None:
+            raise RuntimeError(f"Excel non leggibile ({percorso}): manca {foglio}")
+        try:
+            radice = ET.fromstring(contenuto)
+        except ET.ParseError as errore:
+            raise RuntimeError(f"Excel non leggibile ({percorso}): {errore}") from errore
+
+    tabella = []
+    for riga in radice.iter(f"{_NS_FOGLIO}row"):
+        valori = {}
+        for cella in riga.findall(f"{_NS_FOGLIO}c"):
+            corrispondenza = _RE_RIFERIMENTO.match((cella.get("r") or "").upper())
+            colonna = (_colonna_numero(corrispondenza.group(1)) if corrispondenza
+                       else len(valori) + 1)
+            valori[colonna] = _valore_cella(cella, condivise)[:MAX_CARATTERI_CELLA]
+        if valori:
+            tabella.append([valori.get(indice, "") for indice in range(1, max(valori) + 1)])
+    while tabella and not any(cella.strip() for cella in tabella[0]):
+        tabella.pop(0)
+    if not tabella:
+        return [], []
+    campi = [cella.strip() for cella in tabella[0]]
+    while campi and not campi[-1]:
+        campi.pop()
+    righe = []
+    for valori in tabella[1:]:
+        if not any(cella.strip() for cella in valori):
+            continue
+        righe.append({campo: (valori[indice] if indice < len(valori) else "")
+                      for indice, campo in enumerate(campi) if campo})
+    return campi, righe
