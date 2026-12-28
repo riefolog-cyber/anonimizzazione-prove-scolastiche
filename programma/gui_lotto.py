@@ -214,6 +214,24 @@ def _cartella_dentro(percorso, cartella):
     return percorso_risolto == cartella_risolta or cartella_risolta in percorso_risolto.parents
 
 
+def _valida_percorsi_profilo(dati, nomi_profili):
+    """Percorsi prove/uscita ricordati per profilo: solo profili esistenti e percorsi validi."""
+    if not isinstance(dati, dict):
+        return {}
+    validi = {}
+    for nome, percorsi in dati.items():
+        if not isinstance(nome, str) or nome not in nomi_profili or not isinstance(percorsi, dict):
+            continue
+        voce = {}
+        for chiave in ("prove", "uscita"):
+            valore = percorsi.get(chiave)
+            if isinstance(valore, str) and valore.strip() and _esiste(valore):
+                voce[chiave] = valore
+        if voce:
+            validi[nome] = voce
+    return validi
+
+
 def _hex_rgb(colore):
     colore = colore.lstrip("#")
     return tuple(int(colore[i:i + 2], 16) for i in (0, 2, 4))
@@ -652,7 +670,8 @@ class _FinestraTesto(tk.Toplevel):
 class EditorTesto(_FinestraTesto):
     """Finestra di modifica per un file di testo (revisione, consegna, griglia)."""
 
-    def __init__(self, genitore, percorso, titolo=None, al_salvataggio=None):
+    def __init__(self, genitore, percorso, titolo=None, al_salvataggio=None,
+                 prima_del_salvataggio=None):
         percorso = Path(percorso)
         titolo_base = titolo or f"Modifica - {percorso.name}"
         contenuto = ""
@@ -685,6 +704,8 @@ class EditorTesto(_FinestraTesto):
                          contenuto=contenuto, modificabile=True)
         self.percorso = percorso
         self.al_salvataggio = al_salvataggio
+        # Azione facoltativa chiamata PRIMA di sovrascrivere il file (es. copia in backup/).
+        self.prima_del_salvataggio = prima_del_salvataggio
         self.titolo_base = titolo_base
         self.errore_lettura = errore_lettura
         self._contenuto_iniziale = contenuto
@@ -801,6 +822,10 @@ class EditorTesto(_FinestraTesto):
             self.etichetta_stato.configure(
                 text="Salvataggio annullato: il file e' cambiato su disco.")
             return
+        if self.prima_del_salvataggio:
+            # Copia di sicurezza prima di sovrascrivere (se fallisce, il salvataggio prosegue).
+            with contextlib.suppress(OSError, RuntimeError):
+                self.prima_del_salvataggio()
         try:
             scrivi_testo_sicuro(self.percorso, da_scrivere)
             try:
@@ -1443,6 +1468,155 @@ class FinestraBackup(tk.Toplevel):
         self.destroy()
 
 
+class FinestraBackupClasse(tk.Toplevel):
+    """Elenco dei backup dell'elenco studenti (classe.txt) con anteprima e ripristino in un clic."""
+
+    def __init__(self, genitore, uscita, destinazione, al_ripristino=None):
+        super().__init__(genitore)
+        self.title("Backup elenco studenti")
+        self.minsize(760, 500)
+        self.configure(bg=COLORI["sfondo"])
+        self.transient(genitore)
+        self.uscita = Path(uscita)
+        self.destinazione = Path(destinazione)
+        self.al_ripristino = al_ripristino
+        self._voci = []
+        _testata_finestra(
+            self, "Backup elenco studenti",
+            "Copie di classe.txt salvate in backup/ prima di ogni import",
+            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+
+        esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
+        esterno.pack(fill="both", expand=True)
+        self.tree = ttk.Treeview(
+            esterno, columns=("file", "data", "dimensione"),
+            show="headings", height=7, selectmode="browse")
+        for colonna, titolo, larghezza in (
+                ("file", "File di backup", 360), ("data", "Data e ora", 160),
+                ("dimensione", "Dimensione", 100)):
+            self.tree.heading(colonna, text=titolo)
+            self.tree.column(colonna, width=_px_zoom(self, larghezza), anchor="w")
+        self.tree.pack(fill="both", expand=True)
+        self.tree.tag_configure("dispari", background=COLORI["superficie_alt"])
+        self.tree.bind("<<TreeviewSelect>>", lambda _evento: self._mostra_anteprima())
+        self.tree.bind("<Double-1>", lambda _evento: self._ripristina())
+
+        anteprima = ttk.Frame(esterno, style="Card.TFrame")
+        anteprima.pack(fill="both", expand=True, pady=(10, 10))
+        self.testo = tk.Text(
+            anteprima, height=10, wrap="none", font=FONT_PICCOLO, relief="flat",
+            bg="#FFFFFF", fg=COLORI["testo"], padx=12, pady=10, state="disabled",
+            selectbackground=COLORI["selezione"], selectforeground=COLORI["testo"],
+            highlightthickness=1, highlightbackground=COLORI["bordo"])
+        scorri = ttk.Scrollbar(anteprima, command=self.testo.yview)
+        self.testo.configure(yscrollcommand=scorri.set)
+        self.testo.pack(side="left", fill="both", expand=True)
+        scorri.pack(side="right", fill="y")
+
+        barra = ttk.Frame(esterno)
+        barra.pack(fill="x")
+        ttk.Button(barra, text="Ripristina selezionato", style="Primario.TButton",
+                   command=self._ripristina).pack(side="left")
+        ttk.Button(barra, text="Aggiorna elenco", style="Secondario.TButton",
+                   command=self._carica).pack(side="left", padx=(8, 0))
+        ttk.Button(barra, text="Confronta con l'attuale", style="Secondario.TButton",
+                   command=self._confronta).pack(side="left", padx=(8, 0))
+        ttk.Button(barra, text="Chiudi", style="Secondario.TButton",
+                   command=self.destroy).pack(side="right")
+        self.lbl_conteggio = tk.Label(barra, text="", bg=COLORI["sfondo"],
+                                      fg=COLORI["testo_tenue"], font=FONT_PICCOLO)
+        self.lbl_conteggio.pack(side="right", padx=(0, 12))
+        self._carica()
+        _mano_sui_pulsanti(self)
+
+    def _carica(self):
+        """Rilegge i backup dell'elenco in backup/ e riempie l'elenco dal piu' recente."""
+        for elemento in self.tree.get_children():
+            self.tree.delete(elemento)
+        self._voci = []
+        for percorso in lotto.elenco_backup_classe(self.uscita):
+            try:
+                stato = percorso.stat()
+            except OSError:
+                continue
+            self._voci.append(percorso)
+            self.tree.insert(
+                "", "end",
+                values=(percorso.name,
+                        time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(stato.st_mtime)),
+                        _dimensione_leggibile(stato.st_size)),
+                tags=("dispari",) if len(self._voci) % 2 == 0 else ())
+        figli = self.tree.get_children()
+        if figli:
+            self.tree.selection_set(figli[0])
+            self.tree.focus(figli[0])
+        self.lbl_conteggio.configure(text=f"Backup disponibili: {len(self._voci)}")
+
+    def _voce_scelta(self):
+        selezione = self.tree.selection()
+        if not selezione:
+            return None
+        indice = self.tree.index(selezione[0])
+        return self._voci[indice] if 0 <= indice < len(self._voci) else None
+
+    def _mostra_anteprima(self):
+        percorso = self._voce_scelta()
+        self.testo.configure(state="normal")
+        self.testo.delete("1.0", "end")
+        if percorso is not None:
+            try:
+                contenuto = leggi_testo_limitato(percorso, MAX_FILE_CONFIGURAZIONE,
+                                                 "backup elenco studenti")
+            except (OSError, RuntimeError, ValueError) as errore:
+                contenuto = f"(backup non leggibile: {errore})"
+            self.testo.insert("1.0", contenuto)
+        self.testo.configure(state="disabled")
+
+    def _confronta(self):
+        """Diff affiancato tra il backup scelto e l'elenco studenti attuale."""
+        percorso = self._voce_scelta()
+        if percorso is None:
+            messagebox.showinfo("Backup", "Scegli un backup dall'elenco.", parent=self)
+            return
+        try:
+            vecchio = leggi_testo_limitato(percorso, MAX_FILE_CONFIGURAZIONE,
+                                           "backup elenco studenti")
+            attuale = (leggi_testo_limitato(self.destinazione, MAX_FILE_CONFIGURAZIONE,
+                                            "elenco studenti")
+                       if self.destinazione.is_file() else "")
+        except (OSError, RuntimeError, ValueError) as errore:
+            messagebox.showerror("Confronto non riuscito", str(errore), parent=self)
+            return
+        finestra = FinestraDiff(
+            self, vecchio, attuale,
+            titolo="Confronto: backup elenco studenti vs attuale",
+            etichette=("Backup elenco studenti", "Elenco attuale"),
+            sottotitolo="Confronto locale tra il backup scelto e l'elenco studenti attuale")
+        finestra.focus_set()
+
+    def _ripristina(self):
+        """Ripristina il backup scelto (l'elenco attuale viene prima salvato in backup/)."""
+        percorso = self._voce_scelta()
+        if percorso is None:
+            messagebox.showinfo("Backup", "Scegli un backup dall'elenco.", parent=self)
+            return
+        if not messagebox.askyesno(
+                "Ripristina elenco studenti",
+                f"Ripristinare l'elenco studenti da:\n{percorso.name}\n\n"
+                f"Sovrascrivere {self.destinazione}?\n"
+                "L'elenco attuale verra' prima salvato in backup/.",
+                parent=self):
+            return
+        try:
+            ripristinato = lotto.ripristina_classe(self.uscita, percorso, self.destinazione)
+        except (OSError, RuntimeError, ValueError) as errore:
+            messagebox.showerror("Ripristino non riuscito", str(errore), parent=self)
+            return
+        if self.al_ripristino:
+            self.al_ripristino({"backup_scelto": percorso, "ripristinato": ripristinato})
+        self.destroy()
+
+
 class FinestraTabella(tk.Toplevel):
     """Vista strutturata della tabella voti: righe filtrabili e dettaglio per studente."""
 
@@ -1622,6 +1796,8 @@ class FinestraTabella(tk.Toplevel):
 
 
 LIVELLI_CONTROLLO = {"ok": "OK", "attenzione": "Attenzione", "problema": "Da fare"}
+# Gravita' per l'ordinamento per esito nel Controllo del lotto (prima i problemi).
+LIVELLI_ORDINE = {"problema": 0, "attenzione": 1, "ok": 2}
 
 
 def _righe_testo(numero, singolare="riga", plurale="righe"):
@@ -1688,12 +1864,50 @@ def dati_controllo(uscita, classe=None, proponi_voto=None, elenco=None):
                 extra = " o termine extra" if elenco else ""
                 aggiungi("ok", "Nomi e dati nei testi",
                          f"Nessun nome, dato personale{extra} nei testi.")
+    percorso_classe = None
+    if isinstance(classe, (str, Path)) and str(classe).strip():
+        try:
+            percorso_classe = Path(classe)
+        except (OSError, ValueError):
+            percorso_classe = None
+    if percorso_classe is None:
+        aggiungi("attenzione", "Elenco studenti",
+                 "Nessun elenco studenti indicato: l'abbinamento codice-studente sara' manuale.",
+                 "Indica classe.txt in Percorsi (o importa l'elenco).")
+    elif not _esiste(percorso_classe):
+        aggiungi("problema", "Elenco studenti",
+                 f"File non trovato: {percorso_classe}.",
+                 "Correggi il percorso o importa l'elenco da CSV/Excel.")
+    else:
+        try:
+            nomi_classe = lotto.carica_classe(percorso_classe)
+        except (OSError, RuntimeError, ValueError):
+            aggiungi("problema", "Elenco studenti",
+                     f"Elenco non leggibile: {percorso_classe.name}.",
+                     "Controlla il file o reimportalo da CSV/Excel.")
+        else:
+            copie_elenco = lotto.elenco_backup_classe(uscita)
+            if not nomi_classe:
+                aggiungi("problema", "Elenco studenti",
+                         f"Nessun nome in {percorso_classe.name}.",
+                         "Aggiungi i nomi o reimporta l'elenco da CSV/Excel.")
+            else:
+                try:
+                    modifica = time.strftime("%d/%m/%Y %H:%M",
+                                             time.localtime(percorso_classe.stat().st_mtime))
+                except OSError:
+                    modifica = "sconosciuta"
+                stato_copie = (f"backup dell'elenco: {len(copie_elenco)}" if copie_elenco
+                               else "nessun backup dell'elenco")
+                aggiungi("ok", "Elenco studenti",
+                         f"{len(nomi_classe)} nomi in {percorso_classe.name}, "
+                         f"ultima modifica {modifica}, {stato_copie}.")
     da_abbinare = [riga["codice"] for riga in mappa.values()
                    if (riga.get("studente") or "").strip().upper() == "DA_ABBINARE"]
     if da_abbinare:
-        elenco = ", ".join(da_abbinare[:6]) + (" ..." if len(da_abbinare) > 6 else "")
+        codici_da_abbinare = ", ".join(da_abbinare[:6]) + (" ..." if len(da_abbinare) > 6 else "")
         aggiungi("attenzione", "Abbinamenti",
-                 f"{len(da_abbinare)} codici da abbinare: {elenco}.",
+                 f"{len(da_abbinare)} codici da abbinare: {codici_da_abbinare}.",
                  "Riga -> 'Studente...'.")
     elif codici:
         aggiungi("ok", "Abbinamenti", "Ogni codice e' abbinato a uno studente.")
@@ -1811,7 +2025,8 @@ class FinestraControllo(tk.Toplevel):
     COLONNE = (("esito", "Esito", 84), ("controllo", "Controllo", 160),
                ("dettaglio", "Situazione", 390), ("consiglio", "Cosa fare", 280))
 
-    def __init__(self, genitore, uscita, classe=None, proponi_voto=None, elenco=None):
+    def __init__(self, genitore, uscita, classe=None, proponi_voto=None, elenco=None,
+                 al_apri_elenco=None, azioni=None):
         super().__init__(genitore)
         self.title("Controllo del lotto")
         self.minsize(940, 440)
@@ -1821,6 +2036,13 @@ class FinestraControllo(tk.Toplevel):
         self.classe = classe
         self.proponi_voto = proponi_voto
         self.elenco = elenco
+        self.al_apri_elenco = al_apri_elenco
+        # Azioni collegate alle righe (per titolo del controllo): doppio clic o Invio.
+        self.azioni = dict(azioni or {})
+        if al_apri_elenco is not None:
+            self.azioni.setdefault("Elenco studenti", al_apri_elenco)
+        self._voci = []
+        self._ordina_per_esito = False
         _testata_finestra(
             self, "Controllo del lotto",
             "Verifiche prima di condividere il file per l'IA e prima di chiudere il lotto",
@@ -1832,6 +2054,22 @@ class FinestraControllo(tk.Toplevel):
                                       fg=COLORI["testo"], font=FONT_BASE, anchor="w",
                                       justify="left", wraplength=820)
         self.lbl_riepilogo.pack(fill="x", pady=(0, 10))
+        # Filtri: ricerca nel testo e "solo problemi e attenzioni".
+        filtri = ttk.Frame(esterno, style="Strumenti.TFrame", padding=(12, 9))
+        filtri.pack(fill="x", pady=(0, 10))
+        ttk.Label(filtri, text="Cerca nei controlli", style="EtichettaStrumenti.TLabel").pack(
+            side="left", padx=(0, 8))
+        self.var_filtro = tk.StringVar()
+        self.ent_filtro = ttk.Entry(filtri, textvariable=self.var_filtro, width=30)
+        self.ent_filtro.pack(side="left")
+        self.ent_filtro.bind("<Escape>", lambda _evento: self._pulisci_filtro())
+        self.var_solo_problemi = tk.BooleanVar(value=False)
+        ttk.Checkbutton(filtri, text="Solo problemi e attenzioni",
+                        variable=self.var_solo_problemi, style="Strumenti.TCheckbutton",
+                        command=self._popola).pack(side="left", padx=(12, 0))
+        self.lbl_filtro = ttk.Label(filtri, text="", style="TenueStrumenti.TLabel")
+        self.lbl_filtro.pack(side="right")
+        self.var_filtro.trace_add("write", lambda *_argomenti: self._popola())
         cornice = ttk.Frame(esterno, style="Card.TFrame")
         cornice.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(cornice, columns=tuple(c for c, _t, _l in self.COLONNE),
@@ -1841,6 +2079,8 @@ class FinestraControllo(tk.Toplevel):
             self.tree.heading(colonna, text=titolo)
             self.tree.column(colonna, width=_px_zoom(self, larghezza), anchor="w",
                              stretch=colonna in ("dettaglio", "consiglio"))
+        # Clic sull'intestazione "Esito": mette in cima i problemi (secondo clic: ordine originale).
+        self.tree.heading("esito", command=self._alterna_ordinamento)
         self.tree.pack(side="left", fill="both", expand=True)
         scorri = ttk.Scrollbar(cornice, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scorri.set)
@@ -1849,37 +2089,101 @@ class FinestraControllo(tk.Toplevel):
         self.tree.tag_configure("attenzione", foreground=COLORI["attenzione"])
         self.tree.tag_configure("problema", foreground=COLORI["errore"])
         self.tree.tag_configure("dispari", background=COLORI["superficie_alt"])
+        # Doppio clic (o Invio) sulla riga "Elenco studenti": apre l'elenco o i suoi backup.
+        self.tree.bind("<Double-1>", self._apri_riga)
+        self.tree.bind("<Return>", lambda _evento: self._apri_riga())
+        if self.azioni:
+            # Cursore a mano solo sulle righe con un'azione: si vede dove il doppio clic funziona.
+            self.tree.bind("<Motion>", self._aggiorna_cursore)
+            self.tree.bind("<Leave>", lambda _evento: self.tree.configure(cursor=""))
 
         barra = ttk.Frame(esterno)
         barra.pack(fill="x", pady=(10, 0))
         ttk.Button(barra, text="Aggiorna", style="Secondario.TButton",
                    command=self._aggiorna).pack(side="left")
+        if self.azioni:
+            tk.Label(barra, text="Doppio clic (o Invio) su una riga per aprirla",
+                     bg=COLORI["sfondo"], fg=COLORI["testo_tenue"],
+                     font=FONT_PICCOLO).pack(side="left", padx=(12, 0))
         ttk.Button(barra, text="Chiudi", style="Primario.TButton",
                    command=self.destroy).pack(side="right")
         self.bind("<Escape>", lambda _evento: self.destroy())
         self._aggiorna()
         _mano_sui_pulsanti(self)
 
-    def _aggiorna(self):
-        for elemento in self.tree.get_children():
-            self.tree.delete(elemento)
+    def _voce_di_riga(self, riga):
+        """Voce di dati della riga della tabella (l'iid e' l'indice in self._voci)."""
         try:
-            voci = dati_controllo(self.uscita, classe=self.classe, proponi_voto=self.proponi_voto,
-                                  elenco=self.elenco)
+            indice = int(riga)
+        except (TypeError, ValueError):
+            return None
+        return self._voci[indice] if 0 <= indice < len(self._voci) else None
+
+    def _apri_riga(self, evento=None):
+        """Apre l'azione collegata alla riga (doppio clic o Invio), se ce n'e' una."""
+        if not self.azioni:
+            return
+        if evento is not None and getattr(evento, "y", None) is not None:
+            # Doppio clic: vale solo la riga sotto il puntatore (l'area vuota non fa nulla).
+            riga = self.tree.identify_row(evento.y)
+        else:
+            selezione = self.tree.selection()
+            riga = selezione[0] if selezione else None
+        voce = self._voce_di_riga(riga) if riga else None
+        if voce is None:
+            return
+        azione = self.azioni.get(voce["titolo"])
+        if azione is not None:
+            azione()
+
+    def _aggiorna_cursore(self, evento):
+        """Cursore a mano sulle righe che hanno un'azione (doppio clic o Invio)."""
+        if not self.azioni:
+            return
+        voce = self._voce_di_riga(self.tree.identify_row(evento.y))
+        cursore = "hand2" if voce is not None and voce["titolo"] in self.azioni else ""
+        with contextlib.suppress(tk.TclError):
+            self.tree.configure(cursor=cursore)
+
+    def _pulisci_filtro(self):
+        """Svuota ricerca e casella 'Solo problemi e attenzioni'."""
+        self.var_filtro.set("")
+        self.var_solo_problemi.set(False)
+        self._popola()
+        return "break"
+
+    def _alterna_ordinamento(self):
+        """Ordina per esito (prima i problemi) oppure torna all'ordine originale."""
+        self._ordina_per_esito = not self._ordina_per_esito
+        self.tree.heading("esito",
+                          text="Esito " + ("\u25b2" if self._ordina_per_esito else ""))
+        self._popola()
+
+    def _voci_visibili(self):
+        """Voci da mostrare secondo filtro testuale, 'solo problemi' e ordinamento."""
+        testo = senza_accenti(self.var_filtro.get().strip()).casefold()
+        solo_problemi = bool(self.var_solo_problemi.get())
+        voci = list(enumerate(self._voci))
+        if solo_problemi:
+            voci = [(i, v) for i, v in voci if v["livello"] in ("problema", "attenzione")]
+        if testo:
+            voci = [(i, v) for i, v in voci
+                    if testo in senza_accenti(
+                        " ".join((v["titolo"], v["dettaglio"], v["consiglio"]))).casefold()]
+        if self._ordina_per_esito:
+            voci.sort(key=lambda coppia: (LIVELLI_ORDINE.get(coppia[1]["livello"], 9), coppia[0]))
+        return voci
+
+    def _aggiorna(self):
+        """Rilegge i controlli dal disco e riempie la tabella."""
+        try:
+            self._voci = dati_controllo(self.uscita, classe=self.classe,
+                                        proponi_voto=self.proponi_voto, elenco=self.elenco)
         except (OSError, RuntimeError) as errore:
-            voci = [{"livello": "problema", "titolo": "Controllo",
-                     "dettaglio": f"Non riuscito: {errore}", "consiglio": ""}]
-        problemi = attenzioni = 0
-        for indice, voce in enumerate(voci):
-            etichetta = LIVELLI_CONTROLLO.get(voce["livello"], "OK")
-            tags = [voce["livello"]] + (["dispari"] if indice % 2 else [])
-            self.tree.insert("", "end", values=(etichetta, voce["titolo"],
-                                                voce["dettaglio"], voce["consiglio"]),
-                             tags=tuple(tags))
-            if voce["livello"] == "problema":
-                problemi += 1
-            elif voce["livello"] == "attenzione":
-                attenzioni += 1
+            self._voci = [{"livello": "problema", "titolo": "Controllo",
+                           "dettaglio": f"Non riuscito: {errore}", "consiglio": ""}]
+        problemi = sum(1 for voce in self._voci if voce["livello"] == "problema")
+        attenzioni = sum(1 for voce in self._voci if voce["livello"] == "attenzione")
         if problemi:
             testo = f"{problemi} punti da sistemare prima di condividere o chiudere il lotto."
         elif attenzioni:
@@ -1887,6 +2191,25 @@ class FinestraControllo(tk.Toplevel):
         else:
             testo = "Tutto in ordine: il lotto e' pronto."
         self.lbl_riepilogo.configure(text=testo)
+        self._popola()
+
+    def _popola(self):
+        """Mostra le righe filtrate; gli iid restano l'indice in self._voci."""
+        for elemento in self.tree.get_children():
+            self.tree.delete(elemento)
+        visibili = self._voci_visibili()
+        for posizione, (indice, voce) in enumerate(visibili):
+            etichetta = LIVELLI_CONTROLLO.get(voce["livello"], "OK")
+            tags = [voce["livello"]] + (["dispari"] if posizione % 2 else [])
+            self.tree.insert("", "end", iid=str(indice),
+                             values=(etichetta, voce["titolo"],
+                                     voce["dettaglio"], voce["consiglio"]),
+                             tags=tuple(tags))
+        if len(visibili) == len(self._voci):
+            self.lbl_filtro.configure(text=f"{len(self._voci)} controlli")
+        else:
+            self.lbl_filtro.configure(
+                text=f"mostrati {len(visibili)} di {len(self._voci)} controlli")
 
 
 class FinestraCercaRevisione(tk.Toplevel):
@@ -1905,6 +2228,7 @@ class FinestraCercaRevisione(tk.Toplevel):
         self.al_dopo = al_dopo
         self._risultati = []
         self._termine_cercato = None
+        self._ignora_cercato = True
         _testata_finestra(
             self, "Cerca nelle prove",
             "Cerca e sostituisci in tutti i testi di revisione/ (le prove escluse restano intatte)",
@@ -1925,8 +2249,10 @@ class FinestraCercaRevisione(tk.Toplevel):
         self.var_ignora = tk.BooleanVar(value=True)
         ttk.Checkbutton(riga1, text="Ignora maiuscole e minuscole", variable=self.var_ignora,
                         style="Strumenti.TCheckbutton").pack(side="left", padx=(12, 0))
-        # Se il termine cambia, i risultati mostrati non sono piu' validi: serve "Cerca".
+        # Se il termine o l'opzione cambiano, i risultati mostrati non sono piu' validi:
+        # serve di nuovo "Cerca".
         self.var_trova.trace_add("write", lambda *_argomenti: self._termine_cambiato())
+        self.var_ignora.trace_add("write", lambda *_argomenti: self._opzioni_cambiate())
         riga2 = ttk.Frame(strumenti, style="Strumenti.TFrame")
         riga2.pack(fill="x", pady=(8, 0))
         ttk.Label(riga2, text="Sostituisci con", style="EtichettaStrumenti.TLabel").pack(
@@ -1985,9 +2311,20 @@ class FinestraCercaRevisione(tk.Toplevel):
                 self.lbl_esito.configure(
                     text="Termine cambiato: premi Cerca per aggiornare i risultati.")
 
+    def _opzioni_cambiate(self):
+        """Ignora maiuscole cambiato: i risultati mostrati non sono piu' validi."""
+        if bool(self.var_ignora.get()) == self._ignora_cercato:
+            return
+        with contextlib.suppress(tk.TclError):
+            self.btn_sostituisci.configure(state="disabled")
+            if self._termine_cercato is not None:
+                self.lbl_esito.configure(
+                    text="Opzioni cambiate: premi Cerca per aggiornare i risultati.")
+
     def _cerca(self):
         termine = self.var_trova.get()
         self._termine_cercato = termine
+        self._ignora_cercato = bool(self.var_ignora.get())
         try:
             self._risultati = lotto.cerca_in_revisione(
                 self.uscita, termine, bool(self.var_ignora.get()))
@@ -2020,8 +2357,9 @@ class FinestraCercaRevisione(tk.Toplevel):
                 "Il testo da cercare e quello di sostituzione sono uguali: nessuna modifica.",
                 parent=self)
             return
-        if termine != self._termine_cercato or not self._risultati:
-            # Ricalcola sempre per il termine attuale: i numeri del riepilogo restano veri.
+        if (termine != self._termine_cercato or not self._risultati
+                or bool(self.var_ignora.get()) != self._ignora_cercato):
+            # Ricalcola sempre per il termine/opzioni attuali: i numeri del riepilogo restano veri.
             self._cerca()
         if not self._risultati:
             return
@@ -2172,6 +2510,112 @@ class FinestraScansionePrivacy(tk.Toplevel):
             self.al_apri(voce["codice"])
 
 
+class _FinestraConfermaImport(tk.Toplevel):
+    """Conferma dell'import dell'elenco studenti: numero di nomi, percorso e anteprima completa."""
+
+    def __init__(self, genitore, origine, nomi, destinazione, calcola=None):
+        super().__init__(genitore)
+        self.title("Importa elenco studenti")
+        self.configure(bg=COLORI["sfondo"])
+        self.transient(genitore)
+        self.resizable(False, False)
+        self.nomi = list(nomi)
+        self.destinazione = Path(destinazione)
+        self.esito = False
+        # calcola(scambia) -> nomi: presente solo se l'elenco NON ha intestazione ed e' a due
+        # colonne, cosi' il docente puo' invertire "cognome; nome" in "Nome Cognome".
+        self.calcola = calcola
+        self.scambia = False
+        self.var_scambia = None
+        self.chk_scambia = None
+        _testata_finestra(
+            self, "Importa elenco studenti",
+            f"{len(self.nomi)} nomi trovati in {Path(origine).name}",
+            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+        corpo = tk.Frame(self, bg=COLORI["sfondo"])
+        corpo.pack(fill="both", expand=True, padx=20, pady=16)
+        self.lbl_riepilogo = tk.Label(
+            corpo, text=f"{len(self.nomi)} nomi pronti da importare.", bg=COLORI["sfondo"],
+            fg=COLORI["testo"], font=FONT_BASE, anchor="w", justify="left")
+        self.lbl_riepilogo.pack(fill="x")
+        tk.Label(corpo, text="Verrà sovrascritto l'elenco in:", bg=COLORI["sfondo"],
+                 fg=COLORI["testo_tenue"], font=FONT_PICCOLO, anchor="w").pack(
+            fill="x", pady=(10, 2))
+        self.lbl_destinazione = tk.Label(
+            corpo, text=str(self.destinazione), bg=COLORI["superficie"],
+            fg=COLORI["primario_scuro"], font=FONT_PICCOLO_BOLD, anchor="w",
+            justify="left", padx=8, pady=6, highlightthickness=1,
+            highlightbackground=COLORI["bordo"], wraplength=460)
+        self.lbl_destinazione.pack(fill="x")
+        self.lbl_anteprima = tk.Label(
+            corpo, text="", bg=COLORI["sfondo"], fg=COLORI["testo"],
+            font=FONT_PICCOLO, anchor="w", justify="left")
+        self.lbl_anteprima.pack(fill="x", pady=(10, 0))
+        if calcola is not None:
+            self.var_scambia = tk.BooleanVar(value=False)
+            self.chk_scambia = tk.Checkbutton(
+                corpo, text="Le colonne sono cognome; nome (inverti l'ordine)",
+                variable=self.var_scambia, command=self._cambia_ordine,
+                bg=COLORI["sfondo"], fg=COLORI["testo"],
+                activebackground=COLORI["sfondo"], activeforeground=COLORI["testo"],
+                selectcolor="#FFFFFF", highlightthickness=0, bd=0, anchor="w",
+                cursor="hand2", font=FONT_PICCOLO)
+            self.chk_scambia.pack(fill="x", pady=(8, 0))
+        self._aggiorna_testi()
+        barra = tk.Frame(corpo, bg=COLORI["sfondo"])
+        barra.pack(fill="x", pady=(14, 0))
+        self.btn_anteprima = ttk.Button(barra, text="Anteprima elenco", style="Secondario.TButton",
+                                        command=self._anteprima)
+        self.btn_anteprima.pack(side="left")
+        self.btn_importa = ttk.Button(barra, text="Importa", style="Primario.TButton",
+                                      command=self._conferma)
+        self.btn_importa.pack(side="right")
+        self.btn_annulla = ttk.Button(barra, text="Annulla", style="Secondario.TButton",
+                                      command=self._annulla)
+        self.btn_annulla.pack(side="right", padx=(0, 6))
+        self.bind("<Escape>", lambda _evento: self._annulla())
+        self.protocol("WM_DELETE_WINDOW", self._annulla)
+        self.update_idletasks()
+        x = genitore.winfo_rootx() + max(0, (genitore.winfo_width() - self.winfo_width()) // 2)
+        y = genitore.winfo_rooty() + max(0, (genitore.winfo_height() - self.winfo_height()) // 2)
+        self.geometry(f"+{max(0, x)}+{max(0, y)}")
+        self.btn_annulla.focus_set()
+        _mano_sui_pulsanti(self)
+
+    def _aggiorna_testi(self):
+        """Riscrive riepilogo e anteprima dai nomi correnti (cambiano se si inverte l'ordine)."""
+        self.lbl_riepilogo.configure(text=f"{len(self.nomi)} nomi pronti da importare.")
+        anteprima = "\n".join(self.nomi[:5])
+        if len(self.nomi) > 5:
+            anteprima += f"\n… e altri {len(self.nomi) - 5}"
+        self.lbl_anteprima.configure(text=anteprima)
+
+    def _cambia_ordine(self):
+        """Inverte nome e cognome quando l'elenco non ha intestazione (scelta del docente)."""
+        if self.calcola is None:
+            return
+        nomi = self.calcola(bool(self.var_scambia.get()))
+        if not nomi:
+            return
+        self.nomi = list(nomi)
+        self.scambia = bool(self.var_scambia.get())
+        self._aggiorna_testi()
+
+    def _anteprima(self):
+        """Apre l'elenco completo in una finestra di sola lettura."""
+        AnteprimaTesto(self, titolo="Elenco studenti",
+                       contenuto="\n".join(self.nomi) + "\n",
+                       nome=f"Elenco studenti ({len(self.nomi)} nomi)")
+
+    def _conferma(self):
+        self.esito = True
+        self.destroy()
+
+    def _annulla(self):
+        self.esito = False
+        self.destroy()
+
+
 class _Tooltip:
     """Piccolo fumetto di aiuto al passaggio del mouse (tkinter non lo offre nativo)."""
 
@@ -2231,6 +2675,8 @@ class App(tk.Tk):
 
         impostazioni = self._carica_impostazioni()
         self._profilo_iniziale = impostazioni.get("profilo") or ""
+        self._percorsi_profilo = impostazioni.get("profilo_percorsi") or {}
+        self._profilo_attivo = self._profilo_iniziale
         self._larghezza_compatto = int(
             impostazioni.get("larghezza_compatto") or LARGHEZZA_LAYOUT_COMPATTO)
         self._zoom_interfaccia = int(
@@ -2272,6 +2718,7 @@ class App(tk.Tk):
         self._stepper_fatti = {}
         self._passo_attivo = None
         self._ultimo_backup_import = None
+        self._ultimo_backup_classe = None
         self._testata_compatta = False
         self._sottotitoli_card = []
 
@@ -2337,6 +2784,9 @@ class App(tk.Tk):
         profilo = validi.get("profilo")
         if isinstance(profilo, str) and profilo and profilo not in profili.elenco_profili(BASE):
             validi.pop("profilo", None)
+        # Percorsi prove/uscita ricordati per profilo: scarta profili spariti e percorsi non piu' validi.
+        validi["profilo_percorsi"] = _valida_percorsi_profilo(
+            dati.get("profilo_percorsi"), profili.elenco_profili(BASE))
         return validi
 
     def _salva_impostazioni(self):
@@ -2346,6 +2796,8 @@ class App(tk.Tk):
             "griglia": self.var_griglia.get(), "elenco": self.var_elenco.get(),
             "istruzioni": self.var_istruzioni.get(),
             "profilo": self.var_profilo.get(),
+            "profilo_percorsi": {nome: dict(valori) for nome, valori in
+                                 getattr(self, "_percorsi_profilo", {}).items()},
             "proponi_voto": bool(self.var_proponi_voto.get()),
             "larghezza_compatto": int(getattr(self, "_larghezza_compatto",
                                              LARGHEZZA_LAYOUT_COMPATTO)),
@@ -2692,6 +3144,12 @@ class App(tk.Tk):
                               command=self._importa_da_excel)
         menu_file.add_command(label="Annulla ultima importazione da Excel",
                               command=self._annulla_importazione)
+        menu_file.add_command(label="Riporta l'elenco studenti allo stato precedente",
+                              command=self._ripristina_elenco_precedente)
+        menu_file.add_command(label="Ripristina elenco studenti da backup...",
+                              command=self._ripristina_backup_classe)
+        menu_file.add_command(label="Incolla elenco studenti dagli appunti...",
+                              command=self._incolla_elenco)
         menu_file.add_command(label="Cerca e sostituisci nelle prove...",
                               command=self._cerca_nelle_prove)
         menu_file.add_command(label="Scansiona i testi in revisione...",
@@ -3104,10 +3562,12 @@ class App(tk.Tk):
                    command=lambda: self._scegli_percorso(etichetta, variabile, modo)).grid(
             row=riga, column=2, padx=(10, 0), pady=4)
         if extra:
-            testo, comando = extra
-            stile = "Pericolo.TButton" if testo.startswith("Svuota") else "Strumento.TButton"
-            ttk.Button(card, text=testo, style=stile, command=comando).grid(
-                row=riga, column=3, padx=(6, 0), pady=4)
+            # Un solo pulsante in piu' ("Modifica...") oppure un elenco di pulsanti.
+            pulsanti = (extra,) if isinstance(extra[0], str) else tuple(extra)
+            for indice, (testo, comando) in enumerate(pulsanti, start=3):
+                stile = "Pericolo.TButton" if testo.startswith("Svuota") else "Strumento.TButton"
+                ttk.Button(card, text=testo, style=stile, command=comando).grid(
+                    row=riga, column=indice, padx=(6, 0), pady=4)
 
     def _copia_testo(self, testo):
         if not testo:
@@ -3233,6 +3693,9 @@ class App(tk.Tk):
         ttk.Button(testa, text="Svuota lotto...", style="Pericolo.TButton",
                    command=self._nuovo_lotto).grid(row=0, column=3, sticky="e", padx=(6, 0))
         corpo.columnconfigure(1, weight=1)
+        # La colonna delle etichette resta alla larghezza naturale: cosi' i pulsanti a destra
+        # (Sfoglia, Modifica, Importa) restano visibili anche nella finestra predefinita.
+        corpo.columnconfigure(0, weight=0)
         ttk.Label(corpo, text="Profilo di valutazione:").grid(row=0, column=0, sticky="w", padx=(2, 8), pady=3)
         self.var_profilo = tk.StringVar(value="")
         self.cmb_profilo = ttk.Combobox(corpo, textvariable=self.var_profilo, state="readonly", values=[])
@@ -3246,8 +3709,9 @@ class App(tk.Tk):
             row=1, column=0, columnspan=4, sticky="ew", pady=(9, 5))
         self._riga_percorso(corpo, 2, "Cartella prove:", self.var_prove, "dir")
         self._riga_percorso(corpo, 3, "Elenco studenti (classe.txt):", self.var_classe, "file",
-                            extra=("Modifica...",
-                                   lambda: self._modifica_file_var(self.var_classe, "Elenco studenti")))
+                            extra=[("Modifica...",
+                                    lambda: self._modifica_file_var(self.var_classe, "Elenco studenti")),
+                                   ("Importa...", self._importa_elenco)])
         self._riga_percorso(corpo, 4, "Cartella di uscita:", self.var_uscita, "dir")
         self._riga_percorso(corpo, 5, "Consegna (opzionale):", self.var_consegna, "file",
                             extra=("Modifica...", lambda: self._modifica_file_var(self.var_consegna, "Consegna")))
@@ -3262,6 +3726,11 @@ class App(tk.Tk):
                                                                    "Istruzioni per l'IA")))
         ttk.Label(corpo, text="I percorsi scelti e il profilo vengono ricordati per il prossimo avvio.",
                   style="Tenue.TLabel").grid(row=9, column=0, columnspan=4, sticky="w", pady=(7, 0))
+        btn_incolla = ttk.Button(corpo, text="Incolla...", style="Strumento.TButton",
+                                 command=self._incolla_elenco)
+        btn_incolla.grid(row=9, column=4, padx=(6, 0), pady=(7, 0), sticky="e")
+        _Tooltip(btn_incolla, "Incolla l'elenco studenti copiato negli appunti "
+                              "(CSV/TSV o una riga per studente), come Importa...")
 
     def _usa_demo(self):
         self.var_prove.set(_valore_iniziale(DEMO / "prove", BASE / "prove"))
@@ -3306,6 +3775,13 @@ class App(tk.Tk):
         self.var_consegna.set(str(percorsi["consegna"]))
         self.var_griglia.set(str(percorsi["griglia"]))
         self.var_istruzioni.set(str(percorsi["istruzioni"]))
+        if nome != getattr(self, "_profilo_attivo", ""):
+            # Cambio di profilo: ricorda prove/uscita del profilo lasciato e riprendi
+            # quelli gia' usati con il nuovo profilo (se esistono ancora).
+            self._ricorda_percorsi_profilo(getattr(self, "_profilo_attivo", ""))
+            self._ripristina_percorsi_profilo(nome)
+            self._profilo_attivo = nome
+            self._aggiorna_tabella()
         self._salva_impostazioni()
         self._profilo_iniziale = nome
         promemoria = " - premi 2) per rigenerare il file per l'IA" if self._bundle().exists() else ""
@@ -3313,6 +3789,28 @@ class App(tk.Tk):
         self._aggiorna_pulsanti()
         self._stato(f"Profilo '{nome}' caricato: consegna, griglia e istruzioni aggiornati"
                     f"{promemoria}.")
+
+    def _ricorda_percorsi_profilo(self, nome):
+        """Memorizza prove e uscita correnti per il profilo attivo (per ritrovarle al prossimo caricamento)."""
+        if not nome:
+            return
+        voce = {chiave: valore for chiave, valore in
+                (("prove", self.var_prove.get().strip()), ("uscita", self.var_uscita.get().strip()))
+                if valore}
+        if voce:
+            self._percorsi_profilo[nome] = voce
+        else:
+            self._percorsi_profilo.pop(nome, None)
+
+    def _ripristina_percorsi_profilo(self, nome):
+        """Ripropone prove e uscita salvati per il profilo, solo se esistono ancora."""
+        voce = self._percorsi_profilo.get(nome)
+        if not isinstance(voce, dict):
+            return
+        for chiave, variabile in (("prove", self.var_prove), ("uscita", self.var_uscita)):
+            valore = voce.get(chiave)
+            if isinstance(valore, str) and _esiste(valore):
+                variabile.set(valore)
 
     def _nuovo_profilo(self):
         nome = simpledialog.askstring("Nuovo profilo",
@@ -3853,8 +4351,59 @@ class App(tk.Tk):
         elenco = elenco if elenco and _esiste(elenco) else None
         finestra = FinestraControllo(
             self, self._uscita(), classe=self.var_classe.get().strip() or None,
-            proponi_voto=bool(self.var_proponi_voto.get()), elenco=elenco)
+            proponi_voto=bool(self.var_proponi_voto.get()), elenco=elenco,
+            azioni={
+                "Elenco studenti": self._apri_elenco_dal_controllo,
+                "Testi in revisione": lambda: self._apri(self._uscita() / CARTELLA_REVISIONE),
+                "Nomi e dati nei testi": self._scansiona_revisione,
+                "File per l'IA": self._anteprima_bundle,
+                "Dati nel file per l'IA": self._verifica_bundle,
+                "Tabella voti": self._anteprima_tabella,
+                "Mappa dei nomi": self._apri_cartella_mappa,
+                "Abbinamenti": self._apri_primo_da_abbinare,
+            })
         finestra.focus_set()
+
+    def _apri_cartella_mappa(self):
+        """Dal Controllo del lotto: apre la cartella della mappa (o backup/ se la mappa manca)."""
+        uscita = self._uscita()
+        if (uscita / lotto.FILE_MAPPA).is_file() or (uscita / lotto.FILE_MAPPA_CIFRATA).is_file():
+            self._apri(uscita)
+        elif (uscita / CARTELLA_BACKUP).is_dir():
+            self._apri(uscita / CARTELLA_BACKUP)
+        else:
+            self._apri(uscita)
+
+    def _apri_primo_da_abbinare(self):
+        """Dal Controllo del lotto: seleziona nell'elenco la prima prova con DA_ABBINARE."""
+        for riga in self.tree.get_children():
+            valori = self.tree.item(riga, "values") or ()
+            if len(valori) > 1 and str(valori[1]).strip().upper() == "DA_ABBINARE":
+                self.deiconify()
+                self.lift()
+                self.tree.selection_set(riga)
+                self.tree.focus(riga)
+                self.tree.see(riga)
+                self._selezione_cambiata()
+                self._stato("Selezionata la prima prova da abbinare: premi 'Studente...'.")
+                return
+        messagebox.showinfo("Abbinamenti", "Nessun codice DA_ABBINARE nell'elenco.")
+
+    def _apri_elenco_dal_controllo(self):
+        """Dal Controllo del lotto: apre l'elenco studenti, i suoi backup o l'import."""
+        destinazione, _partenza = self._elenco_destinazione()
+        nomi = []
+        if _esiste(destinazione):
+            try:
+                nomi = lotto.carica_classe(destinazione)
+            except (OSError, RuntimeError, ValueError):
+                nomi = []
+        if nomi:
+            self._apri_editor(destinazione, "Elenco studenti")
+        elif lotto.elenco_backup_classe(self._uscita()):
+            self._ripristina_backup_classe()
+        else:
+            self._importa_elenco()
 
     def _esporta_registro_voti(self):
         """Registro compatto dei voti (CSV e XLSX), con nomi oppure anonimo."""
@@ -4101,6 +4650,181 @@ class App(tk.Tk):
             return
         self._apri_editor(percorso, titolo)
 
+    def _elenco_destinazione(self):
+        """Percorso di classe.txt da usare per l'import e cartella da cui partire nei dialoghi."""
+        attuale = self.var_classe.get().strip()
+        destinazione = BASE / "classe.txt"
+        partenza = BASE
+        if attuale:
+            try:
+                percorso_attuale = Path(attuale)
+            except (OSError, ValueError):
+                percorso_attuale = None
+            if percorso_attuale is not None:
+                destinazione = percorso_attuale
+                if percorso_attuale.parent.is_dir():
+                    partenza = percorso_attuale.parent
+        return destinazione, partenza
+
+    def _salva_elenco_importato(self, nomi, origine, calcola=None):
+        """Conferma, copia in backup/ e scrittura dell'elenco studenti (da file o appunti)."""
+        destinazione, _partenza = self._elenco_destinazione()
+        confermati = self._chiedi_conferma_import(origine, nomi, destinazione, calcola=calcola)
+        if not confermati:
+            return
+        if isinstance(confermati, (list, tuple)):
+            nomi = list(confermati)  # l'ordine puo' essere stato invertito nella conferma
+        backup = None
+        try:
+            backup = lotto.backup_classe(self._uscita(), destinazione)
+            lotto.scrivi_classe(destinazione, nomi)
+        except OSError as errore:
+            messagebox.showerror("Importazione non riuscita", str(errore), parent=self)
+            return
+        self._ultimo_backup_classe = backup
+        self.var_classe.set(str(destinazione))
+        self._aggiorna_tabella()
+        self._salva_impostazioni()
+        copia = " (copia dell'elenco precedente in backup/)" if backup else ""
+        self._stato(f"Elenco studenti importato da {origine}: {len(nomi)} nomi in "
+                    f"{destinazione.name}{copia}.")
+
+    def _importa_elenco(self):
+        """Importa l'elenco studenti (nome e cognome) da CSV, Excel o testo nel file classe.txt."""
+        _destinazione, partenza = self._elenco_destinazione()
+        scelto = filedialog.askopenfilename(
+            title="Scegli l'elenco studenti (CSV, Excel o testo)",
+            initialdir=str(partenza),
+            filetypes=[("Elenco studenti", "*.csv *.xlsx *.txt"), ("Tutti i file", "*.*")])
+        if not scelto:
+            return
+        origine = Path(scelto)
+        try:
+            analisi = lotto.analizza_elenco(origine)
+        except (OSError, RuntimeError, ValueError) as errore:
+            messagebox.showerror("Importazione non riuscita", str(errore), parent=self)
+            return
+        if not analisi["nomi"]:
+            messagebox.showwarning(
+                "Importazione non riuscita", f"Nessun nome trovato in {origine.name}.", parent=self)
+            return
+
+        def calcola(scambia):
+            return lotto.analizza_elenco(origine, scambia=scambia)["nomi"]
+
+        # L'inversione nome/cognome si propone solo per tabelle senza intestazione a due colonne.
+        puo_invertire = not analisi["intestazione"] and analisi["due_colonne"]
+        self._salva_elenco_importato(analisi["nomi"], origine.name,
+                                     calcola=calcola if puo_invertire else None)
+
+    def _incolla_elenco(self):
+        """Importa l'elenco studenti copiato negli appunti (colonne o una riga per studente)."""
+        try:
+            testo = self.clipboard_get()
+        except tk.TclError:
+            messagebox.showinfo(
+                "Appunti vuoti",
+                "Copia prima l'elenco studenti negli appunti (per esempio dal registro "
+                "elettronico), poi riprova.")
+            return
+        try:
+            analisi = lotto.analizza_testo_appunti(testo)
+        except RuntimeError as errore:
+            messagebox.showerror("Incolla elenco non riuscito", str(errore), parent=self)
+            return
+        if not analisi["nomi"]:
+            messagebox.showwarning(
+                "Nessun nome negli appunti",
+                "Negli appunti non c'e' un elenco di nomi (una riga per studente).", parent=self)
+            return
+
+        def calcola(scambia):
+            return lotto.analizza_testo_appunti(testo, scambia=scambia)["nomi"]
+
+        puo_invertire = not analisi["intestazione"] and analisi["due_colonne"]
+        self._salva_elenco_importato(analisi["nomi"], "appunti",
+                                     calcola=calcola if puo_invertire else None)
+
+    def _chiedi_conferma_import(self, origine, nomi, destinazione, calcola=None):
+        """Finestra di conferma con numero di nomi, percorso e anteprima dell'elenco.
+
+        Restituisce i nomi confermati (eventualmente con nome e cognome invertiti dalla
+        casella "cognome; nome") oppure None se il docente annulla.
+        """
+        finestra = _FinestraConfermaImport(self, origine, nomi, destinazione, calcola=calcola)
+        try:
+            finestra.wait_visibility()
+            finestra.grab_set()
+        except tk.TclError:
+            pass  # senza desktop la finestra resta comunque utilizzabile
+        self.wait_window(finestra)
+        return list(finestra.nomi) if finestra.esito else None
+
+    def _backup_elenco_precedente(self):
+        """Ultimo backup dell'elenco: quello creato in questa sessione o il piu' recente in backup/."""
+        backup = getattr(self, "_ultimo_backup_classe", None)
+        try:
+            if backup is not None and Path(backup).is_file():
+                return Path(backup)
+        except OSError:
+            pass
+        copie = lotto.elenco_backup_classe(self._uscita())
+        return copie[0] if copie else None
+
+    def _ripristina_elenco_precedente(self):
+        """Riporta classe.txt allo stato precedente (ultimo backup, da import o da editor)."""
+        backup = self._backup_elenco_precedente()
+        if backup is None:
+            messagebox.showinfo(
+                "Ripristina elenco studenti",
+                "Non ci sono backup dell'elenco studenti in backup/.\n"
+                "Le copie vengono create a ogni import o salvataggio dell'elenco.")
+            return
+        destinazione = Path(self.var_classe.get().strip() or (BASE / "classe.txt"))
+        if not messagebox.askyesno(
+                "Ripristina elenco studenti",
+                f"Riportare l'elenco studenti {destinazione.name} allo stato precedente "
+                f"({backup.name})?\n\n"
+                "L'elenco attuale viene salvato a sua volta in backup/."):
+            return
+        try:
+            esito = lotto.ripristina_classe(self._uscita(), backup, destinazione)
+        except (OSError, RuntimeError, ValueError) as errore:
+            messagebox.showerror("Ripristino non riuscito", str(errore))
+            return
+        self._ultimo_backup_classe = None
+        self._aggiorna_tabella()
+        self._stato(f"Elenco studenti ripristinato: {esito.name} allo stato precedente "
+                    f"({backup.name}).")
+
+    def _ripristina_backup_classe(self):
+        """Apre l'elenco dei backup di classe.txt con anteprima e ripristino."""
+        uscita = self._uscita()
+        if not lotto.elenco_backup_classe(uscita):
+            messagebox.showinfo("Backup elenco", "Nessun backup dell'elenco studenti in backup/.")
+            return
+        destinazione, _partenza = self._elenco_destinazione()
+        finestra = FinestraBackupClasse(self, uscita, destinazione,
+                                        al_ripristino=self._dopo_ripristino_classe)
+        finestra.focus_set()
+
+    def _dopo_ripristino_classe(self, info):
+        self._ultimo_backup_classe = None
+        self._aggiorna_tabella()
+        nome = info["backup_scelto"].name
+        self._stato(f"Elenco studenti ripristinato dal backup {nome}.")
+
+    def _e_elenco_studenti(self, percorso):
+        """True se il file e' l'elenco studenti indicato nel campo Percorsi."""
+        attuale = self.var_classe.get().strip()
+        if not attuale:
+            return False
+        try:
+            return (os.path.normcase(str(Path(percorso).resolve()))
+                    == os.path.normcase(str(Path(attuale).resolve())))
+        except (OSError, RuntimeError, ValueError):
+            return False
+
     def _apri_editor(self, percorso, titolo=None):
         try:
             percorso = Path(percorso)
@@ -4118,12 +4842,27 @@ class App(tk.Tk):
             esistente.focus_force()
             return
 
+        # Salvare l'elenco studenti dall'editor copia prima la versione precedente in backup/
+        # (come gia' avviene per l'import): si puo' tornare indietro da "Ripristina elenco...".
+        stato_backup = {"creato": None}
+
+        def prima_del_salvataggio():
+            stato_backup["creato"] = lotto.backup_classe(self._uscita(), percorso)
+            if stato_backup["creato"] is not None:
+                # Serve a "Riporta l'elenco studenti allo stato precedente" (menu File).
+                self._ultimo_backup_classe = stato_backup["creato"]
+
+        copia_prima = prima_del_salvataggio if self._e_elenco_studenti(percorso) else None
+
         def dopo_salvataggio():
             self._aggiorna_tabella()
             self._salva_impostazioni()
-            self._stato(f"Salvato: {percorso.name}")
+            copia = " (copia precedente in backup/)" if stato_backup["creato"] else ""
+            self._stato(f"Salvato: {percorso.name}{copia}")
+            stato_backup["creato"] = None
 
-        editor = EditorTesto(self, percorso, titolo=titolo, al_salvataggio=dopo_salvataggio)
+        editor = EditorTesto(self, percorso, titolo=titolo, al_salvataggio=dopo_salvataggio,
+                             prima_del_salvataggio=copia_prima)
         self._editori[chiave] = editor
         editor.bind("<Destroy>", lambda evento, chiave=chiave, finestra=editor:
                     self._editor_chiuso(evento, chiave, finestra), add="+")

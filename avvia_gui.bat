@@ -1,13 +1,15 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
-cd /d "%~dp0"
+rem I file del programma (codice, dati demo, guide) stanno nella cartella "programma"
+rem accanto a questo .bat: si entra li' per avviare la finestra.
+cd /d "%~dp0programma"
 title Anonimizzatore prove - uso facile
 
 rem Tesseract (OCR immagini): aggiunto al PATH anche se non configurato in Windows
 if exist "C:\Program Files\Tesseract-OCR\tesseract.exe" set "PATH=C:\Program Files\Tesseract-OCR;!PATH!"
 
 rem Poppler (PDF con testo o scansionati), se installato in queste cartelle
-for /d %%D in ("C:\Program Files\poppler*" "C:\tools\poppler*" "%~dp0poppler*") do (
+for /d %%D in ("C:\Program Files\poppler*" "C:\tools\poppler*" "%~dp0poppler*" "%~dp0..\poppler*") do (
     if exist "%%D\Library\bin\pdftotext.exe" set "PATH=%%D\Library\bin;!PATH!"
 )
 

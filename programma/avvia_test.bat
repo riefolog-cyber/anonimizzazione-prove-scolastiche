@@ -23,6 +23,21 @@ echo.
 echo Tutti i test sono passati.
 echo Se qualche test risulta "skipped", installa gli strumenti con:
 echo    python -m pip install -r requirements-dev.txt
+echo.
+rem Analisi statica: solo se ruff e' installato (nessuna dipendenza obbligatoria).
+%PY% -c "import importlib.util as u; raise SystemExit(0 if u.find_spec('ruff') else 1)"
+if errorlevel 1 goto ruff_assente
+echo == Analisi statica (ruff, configurazione in pyproject.toml) ==
+%PY% -m ruff check .
+if errorlevel 1 goto falliti
+goto dopo_verifiche
+
+:ruff_assente
+echo ruff non installato: analisi statica saltata.
+echo Per installarlo: python -m pip install -r requirements-dev.txt
+
+:dopo_verifiche
+echo.
 echo Per test, analisi statica e installazione guidata: verifiche_sviluppo.bat
 echo.
 pause

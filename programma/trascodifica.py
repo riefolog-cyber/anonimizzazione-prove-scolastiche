@@ -88,6 +88,8 @@ MAX_DIMENSIONE_RISPOSTA = 2_000_000  # oltre: la risposta viene troncata (difesa
 _RE_CONTROLLO = re.compile(
     r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
 _RE_VOTO_NUMERICO = re.compile(r"^\d+(?:\.\d+)?$")
+# Accetta anche gli spazi attorno a "/10" ("7 / 10", "8/ 10"): capita nelle risposte dell'IA.
+_RE_SU_DIECI = re.compile(r"\s*/\s*10\s*$")
 
 
 def _pulisci(testo):
@@ -105,8 +107,7 @@ def _voto_numerico(valore):
     if not testo or testo in ("nessuno", "nessuna", "n/d", "-"):
         return None
     numero = testo.replace(",", ".")
-    if numero.endswith("/10"):
-        numero = numero[:-3].strip()
+    numero = _RE_SU_DIECI.sub("", numero).strip()
     if not _RE_VOTO_NUMERICO.fullmatch(numero):
         return None
     try:
@@ -126,8 +127,7 @@ def _normalizza_voto(valore):
     if not testo or testo.lower() in ("nessuno", "nessuna", "n/d", "-"):
         return ""
     numero = testo.replace(",", ".")
-    if numero.endswith("/10"):
-        numero = numero[:-3].strip()
+    numero = _RE_SU_DIECI.sub("", numero).strip()
     if not _RE_VOTO_NUMERICO.fullmatch(numero):
         return testo[:40]  # testo breve: verra' comunque neutralizzato per Excel
     try:
@@ -152,18 +152,38 @@ def leggi_mappa(percorso):
     return righe
 
 
+def _celle_markdown(riga):
+    return [cella.strip() for cella in riga.strip("|").split("|")]
+
+
+def _celle_csv(riga):
+    try:
+        return [cella.strip() for cella in next(csv.reader(io.StringIO(riga), delimiter=";"))]
+    except (csv.Error, StopIteration):
+        return [cella.strip() for cella in riga.split(";")]
+
+
 def _celle(riga):
-    """Divide una riga della risposta: '|' (markdown) oppure ';' rispettando le virgolette."""
+    """Divide una riga della risposta: ';' (formato richiesto) oppure '|' (markdown).
+
+    Il formato richiesto e' CSV: una riga con ';' viene divisa come CSV anche quando una
+    cella contiene '|' (prima la semplice presenza di '|' faceva scegliere il markdown e
+    la riga veniva scartata). Le tabelle markdown restano gestite, con o senza barre
+    ai bordi: se la prima cella non e' un codice ne' l'intestazione, vale il '|'.
+    """
     riga = riga.strip().lstrip("\ufeff")
     if not riga or riga.startswith("```"):
         return []
-    if "|" in riga:
-        return [cella.strip() for cella in riga.strip("|").split("|")]
+    if riga.startswith("|"):
+        return _celle_markdown(riga)
     if ";" in riga:
-        try:
-            return [cella.strip() for cella in next(csv.reader(io.StringIO(riga), delimiter=";"))]
-        except (csv.Error, StopIteration):
-            return [cella.strip() for cella in riga.split(";")]
+        celle = _celle_csv(riga)
+        prima = celle[0].strip("*`\"' ").upper() if celle else ""
+        if "|" in riga and not (codice_valido(prima) or prima == "CODICE"):
+            return _celle_markdown(riga)
+        return celle
+    if "|" in riga:
+        return _celle_markdown(riga)
     return [riga]
 
 
@@ -976,6 +996,9 @@ def main():
     parser.add_argument("--uscita", help="file CSV di uscita (default: dentro la cartella del lotto)")
     parser.add_argument("--esporta-feedback", action="store_true",
                         help="crea anche una scheda .txt per studente con il feedback_finale compilato")
+    parser.add_argument("--esporta-registro", choices=("nomi", "anonimo"),
+                        help="dopo la tabella esporta anche il registro voti (CSV, XLSX, HTML): "
+                             "'nomi' con gli studenti, 'anonimo' con i soli codici")
     parser.add_argument("--versione", action="version", version=f"%(prog)s {VERSIONE}")
     args = parser.parse_args()
 
@@ -1016,6 +1039,19 @@ def main():
               "(testo, HTML e indice.html)")
         if esito_feedback.get("rimossi"):
             print(f"Schede di studenti non piu' in tabella rimosse: {esito_feedback['rimossi']}")
+    if args.esporta_registro:
+        # La cartella del registro e' quella della tabella (di solito la cartella del lotto).
+        cartella_registro = Path(args.uscita).parent if args.uscita else Path(args.lotto)
+        try:
+            esito_registro = esporta_registro(cartella_registro,
+                                              con_nomi=args.esporta_registro == "nomi")
+        except (OSError, RuntimeError) as errore:
+            print(f"Errore: {errore}", file=sys.stderr)
+            return 2
+        print(f"Registro voti ({esito_registro['righe']} righe, "
+              f"{'con nomi' if esito_registro['con_nomi'] else 'anonimo'}): "
+              f"{esito_registro['csv'].name}, {esito_registro['xlsx'].name}, "
+              f"{esito_registro['html'].name}")
     return 0
 
 

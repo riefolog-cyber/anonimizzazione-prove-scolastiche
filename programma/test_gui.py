@@ -5,6 +5,7 @@ Esecuzione:  python -m unittest test_gui -v
 Senza desktop/interfaccia i test vengono saltati automaticamente.
 """
 
+import contextlib
 import json
 import os
 import shutil
@@ -378,6 +379,578 @@ class TestGui(unittest.TestCase):
             self.assertIn("Profilo Test", salvate)
         finally:
             app.destroy()
+
+    def test_percorsi_ricordati_per_profilo(self):
+        impostazioni = self.tmp / self.gui.FILE_IMPOSTAZIONI
+        impostazioni.unlink(missing_ok=True)
+        creati = [profili.crea_profilo(self.tmp, nome, consegna="C", griglia="G", istruzioni="")
+                  for nome in ("Profilo Uno", "Profilo Due")]
+        cartelle = [self.tmp / "prove-uno", self.tmp / "prove-due",
+                    self.tmp / "uscita-uno", self.tmp / "uscita-due"]
+        for cartella in cartelle:
+            cartella.mkdir(exist_ok=True)
+        prova_uno, prova_due, uscita_uno, uscita_due = (str(c) for c in cartelle)
+        try:
+            app = self._nuova_app()
+            try:
+                app.var_prove.set(prova_uno)
+                app.var_uscita.set(uscita_uno)
+                app.var_profilo.set("Profilo Uno")
+                app._carica_profilo()
+                self.assertEqual(app._profilo_attivo, "Profilo Uno")
+                # Si lavora con il Profilo Uno usando altri percorsi...
+                app.var_prove.set(prova_due)
+                app.var_uscita.set(uscita_due)
+                app.var_profilo.set("Profilo Due")
+                app._carica_profilo()
+                self.assertEqual(app._profilo_attivo, "Profilo Due")
+                self.assertEqual(app._percorsi_profilo["Profilo Uno"],
+                                 {"prove": prova_due, "uscita": uscita_due})
+                # ...poi si torna al Profilo Uno e tornano i suoi percorsi.
+                app.var_prove.set(prova_uno)
+                app.var_uscita.set(uscita_uno)
+                app.var_profilo.set("Profilo Uno")
+                app._carica_profilo()
+                self.assertEqual(app.var_prove.get(), prova_due)
+                self.assertEqual(app.var_uscita.get(), uscita_due)
+                self.assertEqual(app._percorsi_profilo["Profilo Due"],
+                                 {"prove": prova_uno, "uscita": uscita_uno})
+                salvate = json.loads(impostazioni.read_text(encoding="utf-8"))
+                self.assertIn("Profilo Uno", salvate["profilo_percorsi"])
+            finally:
+                app.destroy()
+            # Al riavvio le memorie vengono rilette; percorsi spariti e profili
+            # inesistenti vengono scartati senza bloccare l'avvio.
+            dati = json.loads(impostazioni.read_text(encoding="utf-8"))
+            dati["profilo_percorsi"]["Profilo Uno"]["prove"] = str(self.tmp / "sparita")
+            dati["profilo_percorsi"]["Profilo Fantasma"] = {"prove": prova_uno}
+            impostazioni.write_text(json.dumps(dati), encoding="utf-8")
+            app2 = self._nuova_app()
+            try:
+                self.assertEqual(app2._percorsi_profilo["Profilo Uno"],
+                                 {"uscita": uscita_due})
+                self.assertNotIn("Profilo Fantasma", app2._percorsi_profilo)
+            finally:
+                app2.destroy()
+        finally:
+            for profilo in creati:
+                shutil.rmtree(profilo["cartella"], ignore_errors=True)
+            impostazioni.unlink(missing_ok=True)
+
+    def test_importa_elenco_studenti(self):
+        impostazioni = self.tmp / self.gui.FILE_IMPOSTAZIONI
+        csv_file = self.tmp / "elenco.csv"
+        csv_file.write_text("nome;cognome;classe\nAnna;Verdi;3A\nLuca;Neri;3A\nAnna;Verdi;3A\n",
+                            encoding="utf-8")
+        destinazione = self.tmp / "classe-importata.txt"
+        destinazione.write_text("Vecchio Nome\n", encoding="utf-8")
+        uscita = self.tmp / "uscita-elenco"
+        app = self._nuova_app()
+        originale = self.gui.filedialog.askopenfilename
+        try:
+            app.var_classe.set(str(destinazione))
+            app.var_uscita.set(str(uscita))
+            self.gui.filedialog.askopenfilename = lambda *_a, **_k: str(csv_file)
+            conferme = []
+
+            def conferma(*argomenti, **_opzioni):
+                conferme.append(argomenti)
+                return argomenti[1]  # i nomi confermati (come fa la finestra di conferma)
+
+            app._chiedi_conferma_import = conferma
+            app._importa_elenco()
+            self.assertEqual(destinazione.read_text(encoding="utf-8"), "Anna Verdi\nLuca Neri\n")
+            self.assertEqual(app.var_classe.get(), str(destinazione))
+            self.assertEqual(len(conferme), 1)
+            self.assertEqual(list(conferme[0][1]), ["Anna Verdi", "Luca Neri"])
+            self.assertIn("2 nomi", app.lbl_stato.cget("text"))
+            self.assertIn("backup/", app.lbl_stato.cget("text"))
+            salvate = json.loads(impostazioni.read_text(encoding="utf-8"))
+            self.assertEqual(salvate["classe"], str(destinazione))
+            # l'elenco precedente e' in backup/ della cartella di uscita, con il marcatore del lotto
+            copie = list((uscita / comuni.CARTELLA_BACKUP).glob("classe_*.txt"))
+            self.assertEqual(len(copie), 1)
+            self.assertEqual(copie[0].read_text(encoding="utf-8"), "Vecchio Nome\n")
+            self.assertTrue((uscita / lotto.FILE_MARCATORE).exists())
+            # "Riporta l'elenco studenti allo stato precedente" riporta l'elenco precedente
+            app._ripristina_elenco_precedente()
+            self.assertEqual(destinazione.read_text(encoding="utf-8"), "Vecchio Nome\n")
+            self.assertIn("ripristinato", app.lbl_stato.cget("text"))
+            self.assertIsNone(app._ultimo_backup_classe)
+            self.assertEqual(len(list((uscita / comuni.CARTELLA_BACKUP).glob("classe_*.txt"))), 2)
+            # Conferma negata: nessuna modifica (e nessun nuovo backup)
+            destinazione.write_text("Mario Rossi\n", encoding="utf-8")
+            app._chiedi_conferma_import = lambda *_a, **_k: False
+            app._importa_elenco()
+            self.assertEqual(destinazione.read_text(encoding="utf-8"), "Mario Rossi\n")
+            self.assertEqual(len(list((uscita / comuni.CARTELLA_BACKUP).glob("classe_*.txt"))), 2)
+            # Dialogo di scelta annullato: nessuna modifica
+            self.gui.filedialog.askopenfilename = lambda *_a, **_k: ""
+            app._importa_elenco()
+            self.assertEqual(destinazione.read_text(encoding="utf-8"), "Mario Rossi\n")
+        finally:
+            self.gui.filedialog.askopenfilename = originale
+            app.destroy()
+            impostazioni.unlink(missing_ok=True)
+            csv_file.unlink(missing_ok=True)
+            destinazione.unlink(missing_ok=True)
+            shutil.rmtree(uscita, ignore_errors=True)
+
+    def test_finestra_conferma_import_elenco(self):
+        app = self._nuova_app()
+        try:
+            nomi = [f"Studente {numero}" for numero in range(1, 9)]
+            finestra = self.gui._FinestraConfermaImport(
+                app, self.tmp / "elenco.csv", nomi, self.tmp / "classe.txt")
+            finestra.withdraw()
+            finestra.update()
+            try:
+                self.assertIn("8 nomi", finestra.lbl_riepilogo.cget("text"))
+                self.assertEqual(finestra.lbl_destinazione.cget("text"),
+                                 str(self.tmp / "classe.txt"))
+                self.assertIn("Studente 5", finestra.lbl_anteprima.cget("text"))
+                self.assertIn("e altri 3", finestra.lbl_anteprima.cget("text"))
+                self.assertFalse(finestra.esito)
+                self.assertIsNone(finestra.chk_scambia)  # nessuna casella senza `calcola`
+                # "Anteprima elenco" apre l'elenco completo in sola lettura
+                finestra._anteprima()
+                anteprime = [w for w in finestra.winfo_children()
+                             if isinstance(w, self.gui.AnteprimaTesto)]
+                self.assertEqual(len(anteprime), 1)
+                anteprime[0].withdraw()
+                anteprime[0].update()
+                self.assertIn("Studente 8", anteprime[0].testo.get("1.0", "end-1c"))
+                anteprime[0].destroy()
+                finestra._conferma()
+                self.assertTrue(finestra.esito)
+                self.assertFalse(finestra.winfo_exists())
+            finally:
+                if finestra.winfo_exists():
+                    finestra.destroy()
+        finally:
+            app.destroy()
+
+    def test_finestra_conferma_scambia_colonne(self):
+        app = self._nuova_app()
+        try:
+            invertiti = ["Rossi Mario", "Bianchi Giulia"]
+            finestra = self.gui._FinestraConfermaImport(
+                app, "elenco.csv", invertiti, self.tmp / "classe.txt",
+                calcola=lambda scambia: (["Mario Rossi", "Giulia Bianchi"] if scambia
+                                         else invertiti))
+            finestra.withdraw()
+            finestra.update()
+            try:
+                self.assertIsNotNone(finestra.chk_scambia)
+                self.assertIn("Rossi Mario", finestra.lbl_anteprima.cget("text"))
+                finestra.chk_scambia.invoke()  # come spuntare la casella "cognome; nome"
+                finestra.update()
+                self.assertEqual(finestra.nomi, ["Mario Rossi", "Giulia Bianchi"])
+                self.assertTrue(finestra.scambia)
+                self.assertIn("Mario Rossi", finestra.lbl_anteprima.cget("text"))
+                self.assertIn("2 nomi", finestra.lbl_riepilogo.cget("text"))
+                # Togliendo la spunta torna l'ordine del file.
+                finestra.chk_scambia.invoke()
+                self.assertEqual(finestra.nomi, invertiti)
+                finestra.chk_scambia.invoke()
+                finestra._conferma()
+                self.assertTrue(finestra.esito)
+                self.assertEqual(finestra.nomi, ["Mario Rossi", "Giulia Bianchi"])
+            finally:
+                if finestra.winfo_exists():
+                    finestra.destroy()
+        finally:
+            app.destroy()
+
+    def test_controllo_elenco_studenti(self):
+        uscita = self.tmp / "uscita-controllo-elenco"
+        classe = self.tmp / "classe-controllo.txt"
+        classe.write_text("Mario Rossi\nGiulia Bianchi\n", encoding="utf-8")
+
+        def voce(classe_percorso):
+            voci = {riga["titolo"]: riga for riga in self.gui.dati_controllo(
+                uscita, classe=classe_percorso, proponi_voto=None)}
+            return voci["Elenco studenti"]
+
+        try:
+            self.assertEqual(voce(str(classe))["livello"], "ok")
+            dettaglio = voce(str(classe))["dettaglio"]
+            self.assertIn("2 nomi in classe-controllo.txt", dettaglio)
+            self.assertIn("ultima modifica", dettaglio)
+            self.assertIn("nessun backup dell'elenco", dettaglio)
+            # Con un backup in backup/ il controllo lo conta
+            lotto.backup_classe(uscita, classe)
+            self.assertIn("backup dell'elenco: 1", voce(str(classe))["dettaglio"])
+            # Elenco vuoto
+            vuota = self.tmp / "classe-vuota.txt"
+            vuota.write_text("# commenti soltanto\n", encoding="utf-8")
+            self.assertEqual(voce(str(vuota))["livello"], "problema")
+            self.assertIn("Nessun nome", voce(str(vuota))["dettaglio"])
+            vuota.unlink(missing_ok=True)
+            # File mancante
+            self.assertEqual(voce(str(self.tmp / "non_esiste.txt"))["livello"], "problema")
+            self.assertIn("File non trovato", voce(str(self.tmp / "non_esiste.txt"))["dettaglio"])
+            # Percorso non leggibile (una cartella): nessuna eccezione, esito "problema"
+            self.assertEqual(voce(str(self.tmp))["livello"], "problema")
+            self.assertIn("non leggibile", voce(str(self.tmp))["dettaglio"])
+            # Elenco non indicato
+            self.assertEqual(voce(None)["livello"], "attenzione")
+            self.assertIn("Nessun elenco studenti indicato", voce(None)["dettaglio"])
+        finally:
+            classe.unlink(missing_ok=True)
+            shutil.rmtree(uscita, ignore_errors=True)
+
+    def test_editor_elenco_crea_backup(self):
+        uscita = self.tmp / "uscita-editor-elenco"
+        classe = self.tmp / "classe-editor.txt"
+        classe.write_text("Mario Rossi\n", encoding="utf-8")
+        consegna = self.tmp / "consegna-editor.txt"
+        consegna.write_text("Consegna\n", encoding="utf-8")
+        app = self._nuova_app()
+        try:
+            app.var_classe.set(str(classe))
+            app.var_uscita.set(str(uscita))
+            app._apri_editor(classe, "Elenco studenti")
+            app.update()
+            editor = app._editori[os.path.normcase(str(classe.resolve()))]
+            editor.withdraw()
+            editor.update()
+            editor.testo.delete("1.0", "end")
+            editor.testo.insert("1.0", "Mario Rossi\nGiulia Bianchi")
+            editor.update()
+            editor.salva()
+            editor.update()
+            self.assertEqual(classe.read_text(encoding="utf-8"),
+                             "Mario Rossi\nGiulia Bianchi\n")
+            copie = lotto.elenco_backup_classe(uscita)
+            self.assertEqual(len(copie), 1)
+            self.assertEqual(copie[0].read_text(encoding="utf-8"), "Mario Rossi\n")
+            self.assertIn("backup/", app.lbl_stato.cget("text"))
+            # Un file diverso dall'elenco studenti non produce backup
+            app._apri_editor(consegna, "Consegna")
+            app.update()
+            editor_consegna = app._editori[os.path.normcase(str(consegna.resolve()))]
+            editor_consegna.withdraw()
+            editor_consegna.update()
+            editor_consegna.testo.insert("end", "nuova riga\n")
+            editor_consegna.salva()
+            self.assertEqual(len(lotto.elenco_backup_classe(uscita)), 1)
+            self.assertIn("nuova riga", consegna.read_text(encoding="utf-8"))
+            # "Riporta l'elenco allo stato precedente" usa il backup creato dall'editor
+            app._ripristina_elenco_precedente()
+            self.assertEqual(classe.read_text(encoding="utf-8"), "Mario Rossi\n")
+            self.assertIn("ripristinato", app.lbl_stato.cget("text"))
+            # Senza memoria di sessione vale il backup piu' recente in backup/
+            app._ultimo_backup_classe = None
+            app._ripristina_elenco_precedente()
+            self.assertEqual(classe.read_text(encoding="utf-8"),
+                             "Mario Rossi\nGiulia Bianchi\n")
+        finally:
+            for finestra in list(app._editori.values()):
+                with contextlib.suppress(tk.TclError):
+                    finestra.destroy()
+            app.destroy()
+            classe.unlink(missing_ok=True)
+            consegna.unlink(missing_ok=True)
+            shutil.rmtree(uscita, ignore_errors=True)
+
+    def test_controllo_apre_elenco_studenti(self):
+        uscita = self.tmp / "uscita-controllo-apri"
+        classe = self.tmp / "classe-controllo-apri.txt"
+        classe.write_text("Mario Rossi\n", encoding="utf-8")
+        app = self._nuova_app()
+        try:
+            app.var_classe.set(str(classe))
+            app.var_uscita.set(str(uscita))
+            # Una mappa minima in uscita: fa comparire anche la riga "Testi in revisione".
+            lotto.scrivi_mappa(uscita / lotto.FILE_MAPPA, [
+                {"codice": "K7QM2", "studente": "Mario Rossi",
+                 "file_originale": "a.txt", "nota_abbinamento": ""}])
+            # La finestra del Controllo chiama l'azione della riga giusta (doppio clic/Invio).
+            chiamate = []
+            finestra = self.gui.FinestraControllo(
+                app, uscita, classe=str(classe), proponi_voto=None,
+                al_apri_elenco=lambda: chiamate.append("elenco"),
+                azioni={"Testi in revisione": lambda: chiamate.append("revisione")})
+            finestra.withdraw()
+            finestra.update()
+            try:
+                righe = {finestra.tree.item(iid, "values")[1]: iid
+                         for iid in finestra.tree.get_children()}
+                self.assertIn("Elenco studenti", righe)
+                self.assertIn("Testi in revisione", righe)
+                senza_azione = next(iid for titolo, iid in righe.items()
+                                    if titolo not in ("Elenco studenti", "Testi in revisione"))
+                finestra.tree.selection_set(senza_azione)
+                finestra._apri_riga()
+                self.assertEqual(chiamate, [])
+                finestra.tree.selection_set(righe["Elenco studenti"])
+                finestra._apri_riga()
+                self.assertEqual(chiamate, ["elenco"])
+                finestra.tree.selection_set(righe["Testi in revisione"])
+                finestra._apri_riga()
+                self.assertEqual(chiamate, ["elenco", "revisione"])
+            finally:
+                finestra.destroy()
+            # Con l'elenco leggibile si apre l'editor di classe.txt
+            app._apri_elenco_dal_controllo()
+            app.update()
+            self.assertIn(os.path.normcase(str(classe.resolve())), app._editori)
+            # Elenco vuoto ma con backup: si apre la finestra di ripristino
+            lotto.backup_classe(uscita, classe)
+            classe.write_text("# nessun nome\n", encoding="utf-8")
+            app._apri_elenco_dal_controllo()
+            app.update()
+            finestre_backup = [w for w in app.winfo_children()
+                               if isinstance(w, self.gui.FinestraBackupClasse)]
+            self.assertEqual(len(finestre_backup), 1)
+            finestre_backup[0].destroy()
+            # Elenco mancante e nessun backup: parte l'import (scelta del file)
+            shutil.rmtree(uscita, ignore_errors=True)
+            classe.unlink(missing_ok=True)
+            importate = []
+            app._importa_elenco = lambda: importate.append(True)
+            app._apri_elenco_dal_controllo()
+            self.assertEqual(importate, [True])
+            # La finestra aperta dal menu collega le azioni alle righe principali
+            app._mostra_controllo()
+            app.update()
+            finestre_controllo = [w for w in app.winfo_children()
+                                  if isinstance(w, self.gui.FinestraControllo)]
+            self.assertEqual(len(finestre_controllo), 1)
+            self.assertTrue({"Elenco studenti", "Testi in revisione",
+                             "Nomi e dati nei testi", "File per l'IA",
+                             "Dati nel file per l'IA", "Tabella voti",
+                             "Mappa dei nomi", "Abbinamenti"}
+                            <= set(finestre_controllo[0].azioni))
+            finestre_controllo[0].destroy()
+        finally:
+            for finestra in list(app._editori.values()):
+                with contextlib.suppress(tk.TclError):
+                    finestra.destroy()
+            app.destroy()
+            classe.unlink(missing_ok=True)
+            shutil.rmtree(uscita, ignore_errors=True)
+
+    def test_controllo_azioni_e_cursore(self):
+        uscita = self.tmp / "uscita-controllo-azioni"
+        classe = self.tmp / "classe-controllo-azioni.txt"
+        classe.write_text("Mario Rossi\n", encoding="utf-8")
+        app = self._nuova_app()
+        try:
+            app.var_classe.set(str(classe))
+            app.var_uscita.set(str(uscita))
+            # Una mappa minima: fa comparire le righe "Testi in revisione" e "Abbinamenti".
+            lotto.scrivi_mappa(uscita / lotto.FILE_MAPPA, [
+                {"codice": "K7QM2", "studente": "DA_ABBINARE",
+                 "file_originale": "a.txt", "nota_abbinamento": ""}])
+            chiamate = []
+            finestra = self.gui.FinestraControllo(
+                app, uscita, classe=str(classe), proponi_voto=None,
+                azioni={"Elenco studenti": lambda: chiamate.append("elenco"),
+                        "Testi in revisione": lambda: chiamate.append("revisione")})
+            finestra.withdraw()
+            finestra.update()
+            try:
+                righe = {finestra.tree.item(iid, "values")[1]: iid
+                         for iid in finestra.tree.get_children()}
+
+                class Evento:
+                    y = 100000  # sotto le righe: area vuota della tabella
+
+                # Doppio clic sull'area vuota: nessuna azione, anche con una riga selezionata.
+                finestra.tree.selection_set(righe["Elenco studenti"])
+                finestra._apri_riga(Evento())
+                self.assertEqual(chiamate, [])
+                # Cursore a mano solo sulle righe con un'azione
+                senza_azione = next(titolo for titolo in righe
+                                    if titolo not in ("Elenco studenti", "Testi in revisione"))
+                originale = finestra.tree.identify_row
+                try:
+                    finestra.tree.identify_row = lambda _y: righe["Elenco studenti"]
+                    finestra._aggiorna_cursore(Evento())
+                    self.assertEqual(str(finestra.tree.cget("cursor")), "hand2")
+                    finestra.tree.identify_row = lambda _y: righe[senza_azione]
+                    finestra._aggiorna_cursore(Evento())
+                    self.assertEqual(str(finestra.tree.cget("cursor")), "")
+                finally:
+                    finestra.tree.identify_row = originale
+            finally:
+                finestra.destroy()
+            # "Mappa dei nomi": apre la cartella della mappa, o backup/ se la mappa manca
+            aperte = []
+            app._apri = lambda percorso: aperte.append(Path(percorso))
+            app._apri_cartella_mappa()
+            self.assertEqual(aperte, [uscita])
+            (uscita / lotto.FILE_MAPPA).unlink()
+            (uscita / comuni.CARTELLA_BACKUP).mkdir(parents=True, exist_ok=True)
+            app._apri_cartella_mappa()
+            self.assertEqual(aperte[-1], uscita / comuni.CARTELLA_BACKUP)
+            # "Abbinamenti": seleziona nell'elenco la prima prova DA_ABBINARE
+            app.tree.insert("", "end", iid="zz1",
+                            values=("AAAAA", "Mario Rossi", "a.txt", "pronta"))
+            app.tree.insert("", "end", iid="zz2",
+                            values=("K7QM2", "DA_ABBINARE", "a.txt", "pronta"))
+            try:
+                app._apri_primo_da_abbinare()
+                self.assertEqual(app.tree.selection(), ("zz2",))
+                self.assertIn("da abbinare", app.lbl_stato.cget("text"))
+            finally:
+                app.tree.delete("zz1")
+                app.tree.delete("zz2")
+        finally:
+            app.destroy()
+            classe.unlink(missing_ok=True)
+            shutil.rmtree(uscita, ignore_errors=True)
+
+    def test_controllo_filtro_e_ordinamento(self):
+        uscita = self.tmp / "uscita-controllo-filtro"
+        classe = self.tmp / "classe-controllo-filtro.txt"
+        classe.write_text("Mario Rossi\n", encoding="utf-8")
+        app = self._nuova_app()
+        try:
+            app.var_classe.set(str(classe))
+            app.var_uscita.set(str(uscita))
+            finestra = self.gui.FinestraControllo(
+                app, uscita, classe=str(classe), proponi_voto=True)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                tutte = len(finestra.tree.get_children())
+                self.assertGreaterEqual(tutte, 4)
+                self.assertIn(f"{tutte} controlli", finestra.lbl_filtro.cget("text"))
+                # "Solo problemi e attenzioni": restano solo le righe da sistemare
+                finestra.var_solo_problemi.set(True)
+                finestra._popola()
+                visibili = finestra.tree.get_children()
+                self.assertGreaterEqual(len(visibili), 1)
+                self.assertLess(len(visibili), tutte)
+                etichette_ok = (self.gui.LIVELLI_CONTROLLO["problema"],
+                                self.gui.LIVELLI_CONTROLLO["attenzione"])
+                for iid in visibili:
+                    self.assertIn(finestra.tree.item(iid, "values")[0], etichette_ok)
+                self.assertIn(f"mostrati {len(visibili)} di {tutte} controlli",
+                              finestra.lbl_filtro.cget("text"))
+                # Ricerca testuale (senza badare a maiuscole e accenti)
+                finestra.var_solo_problemi.set(False)
+                finestra.var_filtro.set("ELENCO")
+                finestra._popola()
+                visibili = finestra.tree.get_children()
+                self.assertEqual(len(visibili), 1)
+                self.assertEqual(finestra.tree.item(visibili[0], "values")[1],
+                                 "Elenco studenti")
+                finestra.var_filtro.set("")
+                finestra._popola()
+                self.assertEqual(len(finestra.tree.get_children()), tutte)
+                # Ordinamento per esito (clic su "Esito"): prima i problemi
+                finestra._alterna_ordinamento()
+                esiti = [finestra.tree.item(iid, "values")[0]
+                         for iid in finestra.tree.get_children()]
+                rango = {v: self.gui.LIVELLI_ORDINE[k]
+                         for k, v in self.gui.LIVELLI_CONTROLLO.items()}
+                self.assertEqual([rango[e] for e in esiti],
+                                 sorted(rango[e] for e in esiti))
+                self.assertTrue(finestra._ordina_per_esito)
+                finestra._alterna_ordinamento()
+                self.assertFalse(finestra._ordina_per_esito)
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+            classe.unlink(missing_ok=True)
+            shutil.rmtree(uscita, ignore_errors=True)
+
+    def test_incolla_elenco_studenti(self):
+        impostazioni = self.tmp / self.gui.FILE_IMPOSTAZIONI
+        destinazione = self.tmp / "classe-incollata.txt"
+        uscita = self.tmp / "uscita-incolla"
+        app = self._nuova_app()
+        try:
+            try:
+                appunti_prima = app.clipboard_get()
+            except tk.TclError:
+                appunti_prima = None
+            app.var_classe.set(str(destinazione))
+            app.var_uscita.set(str(uscita))
+            app._chiedi_conferma_import = lambda *_a, **_k: True
+            # Elenco copiato da un foglio: tabulazioni e intestazione con le colonne invertite
+            app.clipboard_clear()
+            app.clipboard_append("cognome\tnome\nRossi\tMario\nBianchi\tGiulia\n")
+            app.update()
+            app._incolla_elenco()
+            self.assertEqual(destinazione.read_text(encoding="utf-8"),
+                             "Mario Rossi\nGiulia Bianchi\n")
+            self.assertEqual(app.var_classe.get(), str(destinazione))
+            self.assertIn("2 nomi", app.lbl_stato.cget("text"))
+            self.assertIn("appunti", app.lbl_stato.cget("text"))
+            # Appunti senza nomi: nessuna modifica
+            destinazione.write_text("Mario Rossi\n", encoding="utf-8")
+            app.clipboard_clear()
+            app.clipboard_append("# solo commenti\n")
+            app.update()
+            app._incolla_elenco()
+            self.assertEqual(destinazione.read_text(encoding="utf-8"), "Mario Rossi\n")
+            # Ripristina gli appunti di prima del test
+            with contextlib.suppress(tk.TclError):
+                app.clipboard_clear()
+                if appunti_prima:
+                    app.clipboard_append(appunti_prima)
+                app.update()
+        finally:
+            app.destroy()
+            impostazioni.unlink(missing_ok=True)
+            destinazione.unlink(missing_ok=True)
+            shutil.rmtree(uscita, ignore_errors=True)
+
+    def test_ripristina_elenco_da_backup(self):
+        uscita = self.tmp / "uscita-backup-elenco"
+        classe = self.tmp / "classe-ripristino.txt"
+        classe.write_text("Prima Versione\n", encoding="utf-8")
+        lotto.backup_classe(uscita, classe)
+        classe.write_text("Seconda Versione\n", encoding="utf-8")
+        app = self._nuova_app()
+        try:
+            app.var_classe.set(str(classe))
+            app.var_uscita.set(str(uscita))
+            # Voce di menu: apre l'elenco dei backup
+            app._ripristina_backup_classe()
+            app.update()
+            finestre = [w for w in app.winfo_children()
+                        if isinstance(w, self.gui.FinestraBackupClasse)]
+            self.assertEqual(len(finestre), 1)
+            finestre[0].destroy()
+            finestra = self.gui.FinestraBackupClasse(
+                app, uscita, classe, al_ripristino=app._dopo_ripristino_classe)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                self.assertEqual(len(finestra.tree.get_children()), 1)
+                self.assertIn("Backup disponibili: 1", finestra.lbl_conteggio.cget("text"))
+                finestra._mostra_anteprima()
+                self.assertIn("Prima Versione", finestra.testo.get("1.0", "end-1c"))
+                # "Confronta con l'attuale": diff affiancato tra backup ed elenco attuale
+                finestra._confronta()
+                finestra.update()
+                diff = [w for w in finestra.winfo_children()
+                        if isinstance(w, self.gui.FinestraDiff)]
+                self.assertEqual(len(diff), 1)
+                self.assertIn("Prima Versione", diff[0].testo_originale.get("1.0", "end-1c"))
+                self.assertIn("Seconda Versione",
+                              diff[0].testo_anonimizzato.get("1.0", "end-1c"))
+                diff[0].destroy()
+                finestra._ripristina()  # la conferma (askyesno) e' forzata a True in setUpClass
+                self.assertFalse(finestra.winfo_exists())
+            finally:
+                if finestra.winfo_exists():
+                    finestra.destroy()
+            self.assertEqual(classe.read_text(encoding="utf-8"), "Prima Versione\n")
+            self.assertIn("ripristinato", app.lbl_stato.cget("text"))
+            # La versione sostituita e' stata salvata a sua volta in backup/
+            self.assertEqual(len(lotto.elenco_backup_classe(uscita)), 2)
+        finally:
+            app.destroy()
+            classe.unlink(missing_ok=True)
+            shutil.rmtree(uscita, ignore_errors=True)
 
     def test_diagnostica(self):
         app = self._nuova_app()
@@ -1110,6 +1683,20 @@ class TestGui(unittest.TestCase):
                 # "prova" compare anche nell'altra prova revisionata: il ricalcolo lo conta.
                 self.assertIn("Sostituite 3 occorrenze in 2 file",
                               finestra.lbl_esito.cget("text"))
+
+                # Opzione "ignora maiuscole" cambiata: i risultati mostrati non sono piu' validi
+                # finche' non si preme Cerca (e la sostituzione ricalcola da sola).
+                finestra.var_trova.set("Di")
+                self.assertEqual(len(finestra._cerca()), 2)
+                finestra.var_ignora.set(False)
+                self.assertEqual(str(finestra.btn_sostituisci.cget("state")), "disabled")
+                self.assertIn("premi Cerca", finestra.lbl_esito.cget("text"))
+                self.assertEqual(finestra._cerca(), [])
+                self.assertFalse(finestra._ignora_cercato)
+                self.assertEqual(str(finestra.btn_sostituisci.cget("state")), "disabled")
+                finestra.var_ignora.set(True)
+                self.assertEqual(len(finestra._cerca()), 2)
+                self.assertEqual(str(finestra.btn_sostituisci.cget("state")), "normal")
 
                 # Testo da cercare uguale a quello di sostituzione: nessuna modifica.
                 finestra.var_trova.set("[X]")

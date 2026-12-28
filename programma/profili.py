@@ -81,8 +81,7 @@ def crea_profilo(base, nome, consegna="", griglia="", istruzioni=""):
             testo = (contenuti[chiave] or "").strip()
             scrivi_testo_sicuro(cartella / file, (testo + "\n") if testo else "")
             percorsi[chiave] = cartella / file
-    except BaseException:
-        # non lasciare una cartella di profilo a meta' se una scrittura fallisce
+    except BaseException:  # non lasciare una cartella di profilo a meta' se una scrittura fallisce
         shutil.rmtree(cartella, ignore_errors=True)
         raise
     return {"nome": pulito, "cartella": cartella, "percorsi": percorsi}

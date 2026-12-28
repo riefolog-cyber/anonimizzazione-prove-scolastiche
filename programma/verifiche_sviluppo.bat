@@ -32,7 +32,11 @@ echo == Analisi statica (ruff, configurazione in pyproject.toml) ==
 %PY% -m ruff check .
 if errorlevel 1 goto falliti
 echo.
-echo Verifiche completate: test e analisi statica superati.
+echo == Smoke test della finestra reale (la finestra compare per circa un secondo) ==
+%PY% -m unittest test_smoke_gui -v
+if errorlevel 1 goto falliti
+echo.
+echo Verifiche completate: test, analisi statica e smoke test superati.
 echo.
 pause
 exit /b 0

@@ -2,6 +2,126 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.44.0
+
+- **Cartella del progetto riorganizzata**: nella cartella principale resta solo
+  `avvia_gui.bat` (che ora entra in `programma/` prima di avviare la finestra); codice, guide,
+  demo, profili, test e gli altri `.bat` stanno nella sottocartella `programma/`. Comandi da
+  terminale e test si lanciano da `programma/`; `.gitignore` e `.gitattributes` restano nella
+  cartella principale.
+- **Copia di sicurezza zip del progetto** (`crea_archivio.py` + `crea_archivio.bat`): crea in
+  `programma/archivi/` uno zip datato con `avvia_gui.bat` e la cartella `programma/`
+  (estratto, il progetto riparte dallo stesso `.bat`; con `base` esplicito l'archivio è
+  relativo a quella cartella), escludendo cache (`__pycache__`, `.ruff_cache`, `*.pyc`),
+  `impostazioni_gui.json`, `*.autosave`, temporanei e la cartella `archivi/` stessa; scrittura
+  atomica, nessun uso di git. `archivi/` aggiunto a `.gitignore`. `pubblica.bat` ora crea
+  l'archivio dopo i test e prima del commit (se fallisce, la pubblicazione si ferma).
+- **Test di guardia sulla struttura**: un test verifica che nella cartella principale ci
+  siano solo `avvia_gui.bat`, `programma/` e i file git, che `avvia_gui.bat` contenga
+  `cd /d "%~dp0programma"` e richiami `gui_lotto.py`, che i `.bat` e i file richiamati
+  (`crea_archivio.py`, archivio in `pubblica.bat`) esistano in `programma/`.
+- **Confronta con l'attuale per l'elenco studenti**: nella finestra "Ripristina elenco
+  studenti da backup…" il nuovo pulsante apre il Diff affiancato tra il backup scelto e
+  `classe.txt` attuale (come per tabella e mappa).
+- **Rotazione degli archivi**: in `programma/archivi/` restano solo i 5 zip `progetto-*.zip`
+  più recenti (gli altri file non si toccano); la rotazione vale solo per la cartella degli
+  archivi del programma, non dove l'utente salva a mano. Due copie nello stesso secondo non si
+  sovrascrivono (suffisso `_1`, `_2`, ...).
+- **Riepilogo di `pubblica.bat`**: l'archivio viene creato con `crea_archivio.py --percorso`
+  (il percorso viene ricordato) e, dopo push e tag, il `.bat` stampa versione, tag e percorso
+  della copia di sicurezza; se l'archivio non viene creato la pubblicazione si ferma.
+- **Controllo del lotto più leggibile**: campo **Cerca nei controlli** (senza badare a
+  maiuscole e accenti, Esc pulisce), casella **Solo problemi e attenzioni**, conteggio
+  "mostrati X di Y controlli" e ordinamento per esito cliccando l'intestazione **Esito**
+  (prima i problemi; secondo clic: ordine originale). Le righe restano navigabili anche con
+  filtro e ordinamento attivi (l'azione segue la riga, non la posizione).
+- **Smoke test**: quinto screenshot della finestra "Statistiche del lotto" con i grafici
+  popolati da una tabella di esempio.
+- **Nuova funzione: import dell'elenco studenti** da CSV, Excel o testo: pulsante **Importa…**
+  accanto a `classe.txt`, finestra di conferma con numero di nomi, percorso da sovrascrivere,
+  anteprima dei primi nomi e pulsante **Anteprima elenco** (elenco completo in sola lettura);
+  funzioni `lotto.nomi_da_elenco` / `lotto.scriva_classe` / `lotto.importa_classe`. Le colonne
+  "nome" e "cognome" vengono riconosciute dall'intestazione in qualunque ordine (senza
+  intestazione valgono le prime due celle di ogni riga); duplicati rimossi; stessi limiti dei
+  file di configurazione (5 MB per il testo, difese del lettore `.xlsx`). Prima di
+  sovrascrivere, l'elenco precedente viene copiato in `backup/` della cartella di uscita
+  (`lotto.backup_classe` / `elenco_backup_classe` / `ripristina_classe`, rotazione ultimi 20;
+  la cartella creata per il backup porta il marcatore del lotto, quindi è azzerabile) e dal
+  menu **File → Riporta l'elenco studenti allo stato precedente** si torna indietro (vale per
+  l'ultima operazione della sessione — import, incolla o salvataggio dall'editor — oppure per
+  il backup più recente in `backup/`).
+- **Anche da terminale**: `python lotto.py --importa-elenco elenco.xlsx --classe classe.txt`
+  (copia il precedente in `backup/` di `--uscita`); `--classe` accetta ora anche `.csv` e
+  `.xlsx`, e `lotto.carica_classe` li legge con lo stesso riconoscimento delle colonne.
+- **"Incolla elenco studenti" dagli appunti** (pulsante **Incolla…** sotto "Importa…" nel
+  riquadro Percorsi e voce nel menu File): stesso riconoscimento CSV/TSV e stessa finestra di
+  conferma/backup, con `lotto.nomi_da_testo_appunti` (limite 5 MB; testo senza nomi rifiutato).
+- **"Ripristina elenco studenti da backup…"** (menu File): finestra con i backup di `classe.txt`
+  in `backup/` (data, dimensione, anteprima, doppio clic o pulsante) e ripristino tramite
+  `lotto.ripristina_classe`; l'elenco attuale viene salvato a sua volta in `backup/`.
+- **Smoke test nel flusso di verifica**: `verifiche_sviluppo.bat` esegue anche
+  `test_smoke_gui` (con avviso: la finestra compare per circa un secondo) che salva tre
+  screenshot in TEMP (vista Percorsi, elenco prove popolato e finestra di conferma
+  dell'import), controlla che "Importa…" e "Incolla…" restino dentro la finestra e tiene in
+  TEMP solo i 5 screenshot più recenti dello smoke test. Su Windows la cattura usa
+  `PrintWindow` per singola finestra (con il ciclo Tk attivo), quindi non dipende da quale
+  applicazione è in primo piano.
+- **Elenco studenti senza intestazione**: la finestra di conferma propone la casella
+  "Le colonne sono cognome; nome (inverti l'ordine)" quando l'elenco è a due colonne e non ha
+  intestazione; anteprima e nomi salvati si aggiornano subito
+  (`lotto.analizza_elenco`/`analizza_testo_appunti` con `scambia=True` e chiave `due_colonne`).
+- **Controllo del lotto**: nuova voce "Elenco studenti" (numero di nomi, ultima modifica,
+  backup dell'elenco in `backup/`, avvisi per elenco mancante, vuoto o illeggibile). Doppio
+  clic (o Invio) su una riga la apre, con il cursore a mano sulle righe attive: **Elenco
+  studenti** apre l'editor di `classe.txt` (oppure — se manca o è vuoto — la finestra
+  "Ripristina elenco studenti da backup" o l'import), **Testi in revisione** apre la cartella
+  `revisione/`, **Nomi e dati nei testi** apre "Scansiona privacy", **File per l'IA** apre
+  l'anteprima del file per l'IA, **Dati nel file per l'IA** apre "Verifica file per l'IA…",
+  **Tabella voti** apre l'anteprima, **Mappa dei nomi** apre la cartella della mappa (o
+  `backup/` se la mappa manca), **Abbinamenti** seleziona la prima prova `DA_ABBINARE`. Un
+  doppio clic sull'area vuota della tabella non fa nulla.
+- **Esportazioni da terminale**: `trascodifica.py --esporta-registro nomi|anonimo` esporta il
+  registro voti (CSV, XLSX, HTML) come dal menu della GUI; `--esporta-feedback` crea le schede
+  `.txt`/`.html` con `indice.html`.
+- **Igiene**: `.ruff_cache/` aggiunto a `.gitignore` (cache dell'analisi statica).
+- **Voti con spazi**: anche `7 / 10` (o `8/ 10`) viene riconosciuto come voto numerico, sia
+  nella risposta dell'IA (`voto_proposto_ia`) sia nella tabella del docente.
+- **Test end-to-end da riga di comando**: un test esegue in sottoprocesso i tre passi
+  (`lotto.py` con e senza `--conferma-revisione`, `--proponi-voto`, poi `trascodifica.py`) su
+  una copia temporanea della `demo/`, verificando exit code (0 e 2 su errore), file prodotti e
+  riga della tabella (`6,5` proposto, studente abbinato).
+- **Backup dell'elenco anche dall'editor**: salvando `classe.txt` da **Modifica…** la versione
+  precedente viene copiata in `backup/` (come per l'import, prefisso `classe_`); il messaggio
+  di stato lo segnala. Per gli altri file aperti nell'editor nulla cambia.
+- **Smoke test**: quarto screenshot della finestra "Ripristina elenco studenti da backup" con
+  un backup di esempio (oltre a Percorsi, elenco prove e conferma import).
+- **Card Percorsi**: la colonna delle etichette non si allarga più (peso 0), così con il nuovo
+  pulsante "Importa…" la riga di `classe.txt` resta dentro la finestra predefinita anche con
+  lo schermo al 125% (verificato con lo smoke test della finestra reale).
+- **Percorsi prove/uscita ricordati per profilo** (`impostazioni_gui.json`, chiave
+  `profilo_percorsi`): caricando un altro profilo vengono memorizzati i percorsi usati con
+  quello lasciato e ripresi quelli del nuovo, se esistono ancora. Profili spariti e percorsi
+  non più validi vengono scartati senza bloccare l'avvio.
+- **Corretto un difetto dell'anonimizzazione**: i termini con punteggiatura iniziale o finale
+  (`Prof.`, `(MI)`, `Liceo 'Galilei'`) non venivano mai sostituiti, perché il confine di
+  parola `\b` veniva applicato anche accanto a caratteri non alfanumerici; i termini vuoti
+  dell'elenco, inoltre, inserivano segnaposto in ogni spazio tra parole. Ora il confine si
+  applica solo dove serve e i termini vuoti sono ignorati.
+- **Risposta dell'IA**: una riga CSV con `|` dentro una cella non viene più scambiata per una
+  riga markdown (prima la riga veniva persa); le tabelle markdown restano gestite.
+- **PDF oltre 100 pagine**: rifiutati prima di renderizzare le pagine quando `pdfinfo`
+  (Poppler) è disponibile; senza `pdfinfo` il comportamento resta quello precedente.
+- **Ricerca e sostituzione nelle prove**: cambiando "Ignora maiuscole e minuscole" i risultati
+  mostrati non sono più validi (pulsante disattivato, invito a premere Cerca, ricalcolo
+  automatico prima di sostituire).
+- **Test e verifiche**: 158 test di logica + 56 GUI, con test golden del bundle della demo,
+  test di igiene del codice (eccezioni generiche sempre motivate, `noqa` con codice di regola,
+  `ruff check .` se installato) e `avvia_test.bat` che esegue ruff quando presente. Nuovo
+  `test_smoke_gui.py` (2 test): apre la **finestra vera** su dati temporanei, verifica che sia
+  visibile e che "Importa…" e "Incolla…" restino dentro la finestra, esegue un passo 1 reale e
+  salva quattro screenshot in TEMP (su Windows con PowerShell, con il fattore di scala DPI
+  corretto), ripulendo i vecchi.
+
 ## 0.43.0
 
 - **Nuova funzione: Scansiona privacy dei testi di revisione** (pulsante al punto 1 e menu

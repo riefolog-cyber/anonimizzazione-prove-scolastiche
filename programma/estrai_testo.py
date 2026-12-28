@@ -554,20 +554,43 @@ def _chiave_pagina(percorso: Path) -> tuple[int, str]:
     return (int(numeri[-1]) if numeri else 0, percorso.name)
 
 
+def _pagine_pdf_contate(percorso: Path) -> int | None:
+    """Numero di pagine del PDF se `pdfinfo` (Poppler) e' disponibile, altrimenti None.
+
+    Permette di rifiutare un PDF troppo lungo PRIMA di renderizzarne le pagine
+    (renderizzare 101 pagine a 300 dpi per poi scartarle costa tempo e disco).
+    """
+    if not _ha("pdfinfo"):
+        return None
+    try:
+        uscita = _esegui(["pdfinfo", str(percorso)]).stdout
+    except (OSError, RuntimeError):
+        return None
+    corrispondenza = re.search(r"^Pages:\s*(\d+)", uscita, re.MULTILINE)
+    return int(corrispondenza.group(1)) if corrispondenza else None
+
+
+def _errore_troppe_pagine() -> RuntimeError:
+    return RuntimeError(
+        f"PDF con troppe pagine (oltre {MAX_PAGINE_PDF}): dividilo in piu' parti e riprova.")
+
+
 def _pagine_pdf_come_immagini(percorso: Path, cartella: Path, dpi: int = 300) -> list[Path]:
     if not _ha("pdftoppm"):
         raise RuntimeError(
             "pdftoppm (Poppler) non trovato: serve per trasformare un PDF scansionato in immagini da OCR. "
             "Linux: poppler-utils; macOS: brew install poppler; Windows: Poppler for Windows."
         )
+    pagine_contate = _pagine_pdf_contate(percorso)
+    if pagine_contate is not None and pagine_contate > MAX_PAGINE_PDF:
+        raise _errore_troppe_pagine()
     prefisso = cartella / "pagina"
     # -l limita il numero di pagine renderizzate: un PDF enorme non riempie disco e CPU.
     _esegui(["pdftoppm", "-png", "-r", str(dpi), "-l", str(MAX_PAGINE_PDF + 1),
              str(percorso), str(prefisso)])
     immagini = sorted(cartella.glob("pagina-*.png"), key=_chiave_pagina)
     if len(immagini) > MAX_PAGINE_PDF:
-        raise RuntimeError(
-            f"PDF con troppe pagine (oltre {MAX_PAGINE_PDF}): dividilo in piu' parti e riprova.")
+        raise _errore_troppe_pagine()
     return immagini
 
 

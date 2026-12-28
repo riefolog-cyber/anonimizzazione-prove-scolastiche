@@ -6,12 +6,14 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.43.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
-Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la finestra
+Doppio clic su **`avvia_gui.bat`** nella cartella principale: si apre la finestra
 "Prove anonimizzate", già impostata sulla cartella `demo/` per una prova immediata.
+Il `.bat` è l'unico file nella cartella principale: codice, guide, demo, profili e test
+stanno nella sottocartella **`programma/`** accanto a lui (gli altri `.bat` sono lì).
 
 - **Percorsi**: in cima **Profilo di valutazione** (menu a tendina, **Carica**, **Nuovo…**):
   un clic collega consegna, griglia e istruzioni di un profilo. Sotto: prove, `classe.txt`,
@@ -19,9 +21,31 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   con "Sfoglia…", pulsanti "Modifica…" (editor integrato con ricerca e conteggio parole),
   anche per `classe.txt` e per i termini extra, e "Ripristina percorsi demo". Con il tasto
   destro su un campo percorso puoi **copiare il percorso** o aprire la sua cartella.
+  Accanto a `classe.txt` il pulsante **Importa…** legge un elenco studenti da CSV o Excel
+  (colonne "nome" e "cognome" riconosciute per intestazione, in qualunque ordine; senza
+  intestazione valgono le prime due celle di ogni riga), salta l'intestazione, unisce i
+  duplicati e propone una finestra di conferma con numero di nomi, percorso da sovrascrivere,
+  anteprima dei primi nomi e pulsante **Anteprima elenco** (elenco completo in sola lettura).
+  Se l'elenco non ha intestazione ed è a due colonne, la stessa finestra offre la casella
+  **Le colonne sono cognome; nome (inverti l'ordine)**, che aggiorna subito anteprima e nomi
+  da salvare.
+  L'elenco precedente viene copiato in `backup/` della cartella di uscita; dal menu
+  **File → Riporta l'elenco studenti allo stato precedente** si torna indietro (vale per
+  l'ultimo import, incolla o salvataggio dall'editor, altrimenti per il backup più recente).
+  Anche salvando
+  `classe.txt` con **Modifica…** (editor integrato) la versione precedente viene copiata in
+  `backup/` prima di sovrascrivere. Con **Incolla…**
+  (accanto ai campi, sotto "Importa…", o dal menu **File → Incolla elenco studenti dagli
+  appunti…**) lo stesso import parte dal testo copiato negli appunti (CSV/TSV o una riga per
+  studente, es. dal registro elettronico); dal menu **File → Ripristina elenco studenti da
+  backup…** si sceglie uno dei backup in `backup/` con data, dimensione e anteprima, e con
+  **Confronta con l'attuale** si apre il Diff affiancato tra il backup scelto e l'elenco
+  attuale (come per tabella e mappa).
   Scegliendo la cartella prove la barra di stato dice subito **quanti file supportati** contiene
   (`.txt`, `.docx`, `.odt`, `.pdf`, immagini) o perché non ne trova.
-  I percorsi scelti (e il profilo selezionato) vengono **ricordati** (`impostazioni_gui.json`);
+  I percorsi scelti (e il profilo selezionato) vengono **ricordati** (`impostazioni_gui.json`),
+  insieme all'ultima cartella prove e di uscita usata con ciascun profilo
+  (`profilo_percorsi`): ricaricando un profilo tornano i suoi percorsi, se esistono ancora;
   nella stessa cartella si può aggiungere `"larghezza_compatto": 1000` per cambiare la soglia
   (in pixel, predefinita 900) sotto la quale la finestra usa il layout compatto. Anche lo
   **zoom dell'interfaccia** (predefinito 100, intervallo 80–140) viene salvato lì
@@ -160,7 +184,9 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   vengono tagliate ma si raggiungono scorrendo.
 - Barra dei menu **File** (Aggiorna elenco con **F5**, apri cartelle uscita/revisione/feedback/
   backup/profili, **Ripristina da backup…**, **Importa modifiche da Excel…** (Ctrl+Shift+I),
-  **Annulla ultima importazione da Excel**, **Cerca e
+  **Annulla ultima importazione da Excel**, **Riporta l'elenco studenti allo stato precedente**,
+  **Ripristina elenco studenti da backup…**, **Incolla elenco studenti dagli appunti…**,
+  **Cerca e
   sostituisci nelle prove…**, **Controllo del lotto…**, **Esporta registro voti…**, **Statistiche
   del lotto…**, **Verifica file per l'IA…**, svuota lotto, esci) e **Guida** (Come si usa, **Guida rapida (file)**,
   **Diagnostica**, Informazioni con versione e link al repository). Con **F5** la barra di
@@ -168,9 +194,21 @@ Doppio clic su **`avvia_gui.bat`** nella cartella del programma: si apre la fine
   numerici e righe incomplete (decisione senza voto o voto senza decisione).
 - **Controllo del lotto** (menu File o **Ctrl+Shift+K**): finestra con i controlli prima di
   condividere il file per l'IA o chiudere il lotto (testi mancanti, codici da abbinare, file
-  per l'IA assente o non allineato alla casella voto, nomi o dati personali residui, righe
+  per l'IA assente o non allineato alla casella voto, nomi o dati personali residui, **elenco
+  studenti** con numero di nomi, data dell'ultima modifica e backup in `backup/`, righe
   senza esito o incomplete, Excel più recente del CSV, mappa in chiaro o cifrata), con esito,
-  situazione e "cosa fare".
+  situazione e "cosa fare". Doppio clic (o **Invio**) su una riga la apre, e il cursore
+  diventa una mano sulle righe con un'azione: **Elenco studenti** apre l'editor dell'elenco
+  (o, se l'elenco manca o è vuoto, la finestra "Ripristina elenco studenti da backup" se ci
+  sono backup, altrimenti l'import da CSV/Excel), **Testi in revisione** apre la cartella
+  `revisione/`, **Nomi e dati nei testi** apre "Scansiona privacy", **File per l'IA** apre
+  l'anteprima del file per l'IA, **Dati nel file per l'IA** apre "Verifica file per l'IA…",
+  **Tabella voti** apre l'anteprima della tabella, **Mappa dei nomi** apre la cartella della
+  mappa (o `backup/` se la mappa manca), **Abbinamenti** seleziona la prima prova
+  `DA_ABBINARE`. Un doppio clic sull'area vuota della tabella non fa nulla. Sopra la tabella:
+  campo **Cerca nei controlli** (testo, senza badare a maiuscole e accenti; **Esc** pulisce),
+  casella **Solo problemi e attenzioni** e conteggio "mostrati X di Y controlli"; cliccando
+  l'intestazione **Esito** i problemi vanno in cima (secondo clic: ordine originale).
 - **Tastiera e schermi piccoli**: gli indicatori OCR/PDF, la barra di avanzamento e gli
   indicatori Pronte/Da controllare/Escluse si raggiungono con **Tab** e si attivano con
   **Invio/Spazio** (anello di focus visibile). Sotto i 900 px di larghezza la finestra usa un
@@ -271,14 +309,22 @@ python lotto.py prove --classe classe.txt --uscita uscita-classe \
 
 # 3) Salva la risposta dell'agente in un file di testo e trascodificala nella tabella docente
 python trascodifica.py risposta_agente.txt --lotto uscita-classe
-#    aggiungi --esporta-feedback per creare anche le schede .txt per studente
+#    aggiungi --esporta-feedback per creare anche le schede .txt/.html per studente
+#    aggiungi --esporta-registro nomi|anonimo per esportare anche il registro voti (CSV, XLSX, HTML)
+
+# 0) Importa l'elenco studenti da CSV o Excel in classe.txt (la versione precedente va in
+#    uscita-classe/backup/); accetta anche --classe elenco.csv oppure --classe elenco.xlsx
+python lotto.py --importa-elenco elenco.xlsx --classe classe.txt --uscita uscita-classe
 ```
 
 Vale sempre la regola del prototipo: in fase di conferma il programma **non genera né
 rigenera nulla**, invia solo ciò che il docente ha lasciato in `revisione/`; senza
 `--conferma-revisione` il file per l'agente non viene creato.
 
-`classe.txt`: un nome e cognome per riga (righe vuote e commenti `#` ignorati). I nomi interi
+`classe.txt`: un nome e cognome per riga (righe vuote e commenti `#` ignorati); in alternativa
+si può indicare un `.csv` o un `.xlsx` con le colonne "nome" e "cognome" (riconosciute per
+intestazione, in qualunque ordine; senza intestazione valgono le prime due celle di ogni
+riga). I nomi interi
 e le singole parti (almeno 3 lettere) vengono sostituiti con `[TERMINE_ELENCO_n]`; il nome
 trovato nel testo grezzo abbina automaticamente lo studente al codice (altrimenti
 `DA_ABBINARE`). `--elenco` aggiunge termini extra (scuola, docente, luoghi).
@@ -306,7 +352,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
   chiede `voto_proposto` (1–10 oppure "nessuno") e `motivazione_voto`. Finiscono nella
   tabella in `voto_proposto_ia` e `motivazione_voto`; `voto_docente`, `decisione_docente` e
   `note_docente` restano vuote: il docente approva, modifica o respinge. Il voto proposto
-  viene accettato solo se è un numero 0–10 (anche `7,5` o `7/10`), altrimenti scartato.
+  viene accettato solo se è un numero 0–10 (anche `7,5`, `7/10` o `7 / 10` con spazi), altrimenti scartato.
 - **Revisione obbligatoria**: il file per l'IA si crea solo con conferma esplicita
   (casella nella GUI, `--conferma-revisione` da terminale).
 - **Controllo di fuga prima dell'invio**: aprendo o copiando il file per l'IA, il programma
@@ -363,8 +409,11 @@ file (con le correzioni del docente) invece di rigenerarlo.
   errore chiaro; i file di configurazione (classe, elenchi, consegna, griglia, istruzioni)
   oltre 5 MB vengono rifiutati; editor e anteprima rifiutano testi oltre 20 MB e l'editor non
   sovrascrive un file se la lettura iniziale non è riuscita; i PDF oltre 100 pagine vengono
-  rifiutati con un messaggio chiaro (Poppler renderizza al massimo 101 pagine); i nomi
-  duplicati in `classe.txt` (anche per maiuscole/minuscole e spazi) vengono rimossi. Il
+  rifiutati con un messaggio chiaro (se `pdfinfo` è disponibile il controllo avviene prima di
+  renderizzare le pagine; Poppler renderizza al massimo 101 pagine); i nomi
+  duplicati in `classe.txt` (anche per maiuscole/minuscole e spazi) vengono rimossi e gli
+  elenchi importati da CSV/Excel usano gli stessi limiti (5 MB per il testo, difese del
+  lettore `.xlsx`). Il
   controllo DTD/entità XML copre tutto il documento (non solo i primi 64 KB); i nomi file
   delle schede feedback usano un codice sanificato; il nome del foglio Excel è escapato anche
   per le virgolette; le impostazioni salvate controllano il tipo dei valori e vengono lette
@@ -378,7 +427,7 @@ file (con le correzioni del docente) invece di rigenerarlo.
   delle schede feedback a 80. Le righe CSV malformate (colonne in più o in meno) vengono
   normalizzate senza chiavi o valori `None`; un profilo non viene lasciato a metà se una
   scrittura fallisce; le schede feedback di studenti non più in tabella vengono rimosse.
-  I backup ruotano separatamente per tipo (mappa e tabelle, ultimi 20 ciascuno, senza toccare
+  I backup ruotano separatamente per tipo (mappa, tabelle, testi di revisione ed elenco studenti, ultimi 20 ciascuno, senza toccare
   altri file); il ripristino della tabella accetta solo file col prefisso previsto dentro
   `backup/`, non segue collegamenti simbolici e salva la tabella corrente prima di
   sovrascriverla; il file `revisione/testo_originale.txt` accoda le nuove estrazioni a quelle
@@ -425,12 +474,16 @@ file (con le correzioni del docente) invece di rigenerarlo.
 
 ## Struttura del progetto
 
+Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno in `programma/`
+(gli altri `.bat`, i test e i comandi da terminale si lanciano da lì).
+
 | File | Ruolo |
 |---|---|
-| `avvia_gui.bat` | avvio con doppio clic della finestra grafica |
+| `avvia_gui.bat` (cartella principale) | avvio con doppio clic della finestra grafica |
+| `crea_archivio.bat` | doppio clic: crea in `archivi/` uno zip datato del progetto (con `avvia_gui.bat` e `programma/`, senza cache né `impostazioni_gui.json`); restano i 5 zip più recenti |
 | `avvia_test.bat` | doppio clic: esegue tutte le suite di test e mostra gli strumenti opzionali presenti |
-| `verifiche_sviluppo.bat` | doppio clic: strumenti di sviluppo mancanti, installazione guidata, test e `ruff check .` |
-| `pubblica.bat` | doppio clic: esegue i test e pubblica su GitHub (commit, tag, push) |
+| `verifiche_sviluppo.bat` | doppio clic: strumenti di sviluppo mancanti, installazione guidata, test, `ruff check .` e smoke test della finestra reale |
+| `pubblica.bat` | doppio clic: esegue i test, crea la copia zip in `archivi/` e pubblica su GitHub (commit, tag, push); alla fine mostra versione, tag e percorso dello zip |
 | `GUIDA_RAPIDA.md` | foglio di una pagina per il docente (6 passi) |
 | `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
@@ -440,8 +493,10 @@ file (con le correzioni del docente) invece di rigenerarlo.
 | `anonimizza.py` | regole di rilevamento: pattern strutturati + termini dell'elenco locale |
 | `estrai_testo.py` | estrazione locale: TXT, DOCX, ODT, PDF (Poppler o lettore interno), immagini e scansioni (Tesseract) |
 | `comuni.py` | nomi file condivisi, scritture atomiche, CSV sicuri, protezione formule, rotazione backup |
+| `crea_archivio.py` | copia di sicurezza zip del progetto in `programma/archivi/`: contiene `avvia_gui.bat` e `programma/` (estratto, il progetto riparte dal `.bat`) ed esclude cache, preferenze locali, temporanei e la cartella stessa |
 | `test_prototipo.py` | test automatici (solo libreria standard) |
 | `test_gui.py` | test automatici dell'interfaccia grafica (finestra nascosta) |
+| `test_smoke_gui.py` | smoke test della finestra reale con cinque screenshot in TEMP e pulizia dei vecchi (lo esegue anche `verifiche_sviluppo.bat`) |
 | `demo/` | prova dimostrativa pronta: due studenti sintetici, uscita completa |
 | `esempio/` | esempi del flusso a file singolo (4 formati) |
 | `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
@@ -459,21 +514,39 @@ confronto Diff), `NON_CONDIVIDERE_mappa_identita.csv`,
 `rapporto_statistiche.html` (statistiche esportate, solo conteggi),
 `NON_CONDIVIDERE_registro_voti.csv`/`.xlsx`/`.html` (registro esportato, anche nella versione anonima),
 `NON_CONDIVIDERE_valutazioni_da_confermare.csv` e `.xlsx`, `backup/` (copie con data/ora
-della mappa e delle tabelle precedenti, se ricalcolate, e dei testi di `revisione/`
+della mappa, delle tabelle e dell'elenco studenti precedenti, se sostituiti, e dei testi di `revisione/`
 sostituiti in blocco; restano le 20 più recenti per ciascun tipo),
 `NON_CONDIVIDERE_schede_feedback/CODICE o Studente.txt` (se esportate),
 marcatore `.lotto-docente`.
 
 ## Test automatici
 
+Tutti i comandi si lanciano dalla cartella `programma/` (es. `cd programma`).
+
 ```bash
-python -m unittest test_prototipo -v    # 126 test di logica
-python -m unittest test_gui -v          # 45 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 158 test di logica
+python -m unittest test_gui -v          # 56 test dell'interfaccia (finestra nascosta)
+python -m unittest test_smoke_gui -v    # smoke test della finestra vera (a parte, vede il desktop)
 ```
 
-Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite e mostra l'esito (e quali
-strumenti opzionali sono presenti). Con `cryptography` e `Pillow` installati nessun test di
-logica viene saltato, salvo quello opzionale con LibreOffice (se `soffice` non è nel PATH).
+Oppure doppio clic su `avvia_test.bat`: esegue entrambe le suite, mostra l'esito (e quali
+strumenti opzionali sono presenti) e, se `ruff` è installato, esegue anche `ruff check .`.
+Con `cryptography` e `Pillow` installati nessun test di logica viene saltato, salvo quelli
+opzionali con LibreOffice (se `soffice` non è nel PATH) e con `ruff` (se non è installato).
+
+`test_smoke_gui.py` è a parte perché mostra per meno di un secondo la **finestra vera** su
+dati temporanei (nessun file del programma o dell'utente viene toccato): verifica che sia
+visibile, che i pulsanti **Importa…** e **Incolla…** restino dentro la finestra, esegue un
+passo 1 reale e salva **cinque screenshot** nella cartella temporanea del sistema (vista
+Percorsi, elenco prove popolato, finestra di conferma dell'import con la casella per
+invertire cognome;nome, finestra "Ripristina elenco studenti da backup" con un backup di
+esempio, finestra "Statistiche del lotto" con i grafici da una tabella di esempio),
+stampandone i percorsi; su Windows la cattura usa `PrintWindow`
+per singola finestra (funziona anche con altre applicazioni in primo piano). In TEMP restano
+solo i 5 screenshot più recenti dello smoke test (gli altri vengono rimossi). Senza desktop
+o senza un modo di catturare lo schermo viene saltato. Lo esegue anche
+`verifiche_sviluppo.bat`, dopo test e ruff, con un avviso: la finestra compare per circa un
+secondo.
 
 ### Ambiente di sviluppo (verifiche riproducibili)
 
@@ -484,11 +557,12 @@ python -m unittest test_prototipo test_gui
 ```
 
 In alternativa doppio clic su `verifiche_sviluppo.bat`: elenca gli strumenti mancanti,
-propone l'installazione, esegue i test e poi `ruff check .`. La configurazione di ruff in
+propone l'installazione, esegue i test, poi `ruff check .` e infine lo smoke test della
+finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
 `pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET), escludendo solo
 E501 (stringhe HTML/CSS e modelli di prompt) e SIM108.
 
-126 test di logica (pochi secondi) + 45 test GUI (saltati se non c'è un desktop):
+158 test di logica (pochi secondi) + 56 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -565,7 +639,48 @@ distrutti e degli indicatori OCR/PDF; importazione da Excel con avviso nella car
 ricerca e sostituzione nelle prove con backup e azzeramento della conferma; finestra
 Controllo del lotto (esiti e riepilogo); accessibilità da tastiera delle etichette
 cliccabili (Tab, Invio, Spazio); annullamento dell'importazione da Excel; soglia del layout
-compatto letta da `impostazioni_gui.json`.
+compatto letta da `impostazioni_gui.json`; percorsi prove/uscita ricordati per profilo
+(`profilo_percorsi`, con scarto di profili e percorsi spariti); import dell'elenco studenti da
+CSV/Excel con finestra di conferma (numero di nomi, percorso, anteprima), copia in `backup/`,
+"Riporta l'elenco studenti allo stato precedente", finestra "Ripristina elenco studenti da backup"
+(anteprima e ripristino), "Incolla elenco studenti" dagli appunti e casella "Le colonne sono
+cognome; nome (inverti l'ordine)" per gli elenchi senza intestazione; voce "Elenco studenti"
+nel Controllo del lotto (nomi, ultima modifica, backup) e azioni sulle righe del Controllo
+(doppio clic/Invio: elenco, revisione, Scansiona privacy, anteprima del file per l'IA,
+verifica file per l'IA, anteprima tabella, cartella della mappa o backup, prima prova da
+abbinare; cursore a mano sulle righe con azione; doppio clic sull'area vuota ignorato).
+
+I test di logica includono anche: termini con punteggiatura (`Prof.`, `(MI)`) e termini vuoti
+ignorati nell'anonimizzazione, elenco studenti da `.txt`/`.csv`/`.xlsx` con colonne
+"nome"/"cognome" in qualunque ordine (`lotto.nomi_da_elenco`, `lotto.carica_classe`,
+`lotto.importa_classe`), analisi con intestazione/colonne doppie e inversione
+nome-cognome (`lotto.analizza_elenco`, `lotto.analizza_testo_appunti`, `scambia=True`),
+nomi da testo negli appunti (`lotto.nomi_da_testo_appunti`), backup
+e ripristino dell'elenco in `backup/` (cartella creata
+riconosciuta come lotto e azzerabile), import da riga di comando (`--importa-elenco`) con
+errori di parametri, celle CSV con `|` nella risposta dell'IA,
+un test **golden** del bundle generato dalla `demo/` (intestazione, sezioni, esempio, assenza
+dei nomi della classe) con la tabella ricavata dalla risposta della demo, la pulizia degli
+screenshot vecchi dello smoke test (tiene solo i 5 più recenti, non tocca altri file), e i
+test di igiene
+del codice (eccezioni generiche e silenziamenti sempre motivati; `ruff check .` eseguito se
+`ruff` è installato), il backup automatico dell'elenco quando lo si salva dall'editor
+integrato, l'apertura dell'elenco (o dei suoi backup) e delle altre righe dal Controllo del
+lotto, il ripristino unificato dell'elenco (dal backup di sessione o dal più recente in
+`backup/`), i voti con spazi come `7 / 10` e un test end-to-end **da riga di comando** che
+esegue in sottoprocesso i tre passi (`lotto.py` due volte, con `--conferma-revisione` e
+`--proponi-voto`, e `trascodifica.py`) su una copia temporanea della `demo/`, verificando
+exit code, file prodotti e riga della tabella; lo stesso test copre `--esporta-feedback`
+(schede .txt/.html e indice) e `--esporta-registro nomi|anonimo` (CSV, XLSX, HTML). Altri
+test coprono il filtro del Controllo del lotto (ricerca testuale, "solo problemi e
+attenzioni", ordinamento per esito) e la copia di sicurezza zip (`crea_archivio`: include
+`avvia_gui.bat` e `programma/` nella struttura normale; esclude
+cache, `impostazioni_gui.json`, `*.autosave`, temporanei e `archivi/`; verificata anche da
+riga di comando; rotazione degli archivi in `archivi/` con gli ultimi 5 zip conservati; con
+`--percorso` stampa solo il percorso dello zip creato, usato da `pubblica.bat`), e un test di
+guardia sulla struttura (radice con il solo `avvia_gui.bat`
+più i file git, `avvia_gui.bat` che entra in `programma/` e avvia `gui_lotto.py`, `.bat` e
+file richiamati presenti in `programma/`, `pubblica.bat` che crea l'archivio).
 
 ## Limiti
 

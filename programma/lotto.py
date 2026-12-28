@@ -18,6 +18,8 @@ Uso:
 
 import argparse
 import contextlib
+import csv
+import io
 import os
 import re
 import secrets
@@ -66,6 +68,7 @@ from estrai_testo import (
     MAX_TESTO_FILE,
     estrai_testo,
 )
+from excel import leggi_xlsx
 
 ESTENSIONI_SUPPORTATE = {".txt", ".pdf"} | ESTENSIONI_IMMAGINE | ESTENSIONI_DOCUMENTO
 
@@ -79,9 +82,11 @@ MAX_TESTO_BUNDLE = 40_000_000
 
 CARTELLA_REVISIONE = "revisione"
 PREFISSO_BACKUP_REVISIONE = "revisione_"  # copie di sicurezza dei testi sostituiti in blocco
+PREFISSO_BACKUP_CLASSE = "classe_"  # copie di sicurezza dell'elenco studenti importato
 FILE_RAPPORTO_HTML = "rapporto_revisione.html"
 FILE_STATISTICHE_HTML = "rapporto_statistiche.html"
 FILE_MARCATORE = ".lotto-docente"
+TESTO_MARCATORE = "Cartella gestita dal prototipo di anonimizzazione delle prove.\n"
 SUFFISSO_ESCLUSO = ".escluso"
 CAMPI_MAPPA = ["codice", "studente", "file_originale", "nota_abbinamento"]
 PBKDF2_ITERAZIONI = 600_000  # raccomandazione OWASP per PBKDF2-HMAC-SHA256
@@ -379,25 +384,282 @@ def azzera_lotto(uscita):
     return eliminati
 
 
+def _normalizza_nomi(righe):
+    """Nomi ripuliti (spazi compattati, righe vuote e commenti '#' scartati), senza duplicati."""
+    nomi = []
+    visti = set()
+    for riga in righe:
+        riga = riga.strip() if isinstance(riga, str) else ""
+        if not riga or riga.startswith("#"):
+            continue
+        nome = re.sub(r"\s+", " ", riga)
+        chiave = senza_accenti(nome).casefold()
+        if chiave not in visti:
+            visti.add(chiave)
+            nomi.append(nome)
+    return nomi
+
+
 def carica_classe(percorso):
-    """Un nome e cognome per riga; righe vuote e commenti '#' ignorati."""
+    """Elenco studenti: un nome per riga (.txt) oppure una tabella da .csv/.xlsx.
+
+    Righe vuote e commenti '#' ignorati; i nomi sono normalizzati e senza duplicati.
+    """
     if not percorso:
         return []
+    if Path(percorso).suffix.lower() in {".csv", ".xlsx"}:
+        return nomi_da_elenco(percorso)
     try:
         contenuto = leggi_testo_limitato(percorso, MAX_FILE_CONFIGURAZIONE, "elenco studenti")
     except OSError as errore:
         raise RuntimeError(f"File elenco studenti non leggibile ({percorso}): {errore}") from errore
+    return _normalizza_nomi(contenuto.splitlines())
+
+
+ESTENSIONI_ELENCO = {".txt", ".csv", ".xlsx"}
+# Intestazioni riconosciute nelle tabelle (confronto senza accenti e senza maiuscole).
+INTESTAZIONI_NOME = {"nome", "nomi", "nome studente", "nome e cognome", "nome cognome",
+                     "nominativo", "studente", "studenti"}
+INTESTAZIONI_COGNOME = {"cognome", "cognomi", "cognome studente"}
+INTESTAZIONI_ELENCO = INTESTAZIONI_NOME | INTESTAZIONI_COGNOME | {"classe"}
+
+
+def _colonne_intestazione(celle):
+    """Indici delle colonne "nome"/"cognome" dedotti dalla prima riga; None se non e' intestazione."""
+    testi = [senza_accenti(str(cella)).strip().lower() for cella in celle]
+    indici = [i for i, testo in enumerate(testi) if testo]
+    if not indici or not all(testi[i] in INTESTAZIONI_ELENCO for i in indici[:2]):
+        return None
+    colonne = {}
+    for i in indici:
+        if testi[i] in INTESTAZIONI_NOME and "nome" not in colonne:
+            colonne["nome"] = i
+        elif testi[i] in INTESTAZIONI_COGNOME and "cognome" not in colonne:
+            colonne["cognome"] = i
+    return colonne
+
+
+def _nomi_da_matrice(righe_celle, scambia=False):
+    """Nomi da una tabella di celle, con presenza di intestazione e colonne doppie.
+
+    Restituisce {"nomi": [...], "intestazione": bool, "due_colonne": bool}. Con
+    l'intestazione ("nome" e "cognome" in qualunque ordine di colonna) il nome e' sempre
+    "Nome Cognome"; senza intestazione valgono le prime due celle non vuote (nell'ordine del
+    file: nome, cognome) e `scambia=True` inverte il loro ordine. Le altre colonne vengono
+    ignorate. `due_colonne` dice se almeno una riga senza intestazione aveva due celle utili
+    (serve alla GUI per proporre l'inversione solo quando ha senso).
+    """
     nomi = []
-    visti = set()
-    for riga in contenuto.splitlines():
-        riga = riga.strip()
-        if riga and not riga.startswith("#"):
-            nome = re.sub(r"\s+", " ", riga)
-            chiave = senza_accenti(nome).casefold()
-            if chiave not in visti:
-                visti.add(chiave)
-                nomi.append(nome)
-    return nomi
+    colonne = None
+    intestazione = False
+    due_colonne = False
+    prima_riga = True
+    for celle in righe_celle:
+        pulite = [str(cella).strip() for cella in celle]
+        if not any(pulite):
+            continue
+        if prima_riga:
+            prima_riga = False
+            trovate = _colonne_intestazione(pulite)
+            if trovate is not None:
+                colonne = trovate
+                intestazione = True
+                continue
+        if colonne is None:
+            pezzi = [cella for cella in pulite if cella][:2]
+            if len(pezzi) == 2:
+                due_colonne = True
+                if scambia:
+                    pezzi = [pezzi[1], pezzi[0]]
+        else:
+            pezzi = []
+            for chiave in ("nome", "cognome"):
+                indice = colonne.get(chiave)
+                if indice is not None and indice < len(pulite) and pulite[indice]:
+                    pezzi.append(pulite[indice])
+            if not pezzi:
+                pezzi = [cella for cella in pulite if cella][:2]
+        nomi.append(" ".join(pezzi))
+    return {"nomi": _normalizza_nomi(nomi), "intestazione": intestazione,
+            "due_colonne": due_colonne}
+
+
+def _celle_da_testo_csv(testo):
+    """Righe di celle da un testo CSV: separatore ';', tabulazione o virgola (dalla prima riga)."""
+    righe = testo.splitlines()
+    prima = next((riga for riga in righe if riga.strip()), "")
+    delimitatore = next((d for d in (";", "\t", ",") if d in prima), None)
+    if delimitatore is None:
+        return [[riga] for riga in righe]
+    celle = []
+    for riga in righe:
+        if not riga.strip() or riga.lstrip().startswith("#"):
+            continue
+        try:
+            celle.append(next(csv.reader(io.StringIO(riga), delimiter=delimitatore), []))
+        except csv.Error:
+            celle.append(riga.split(delimitatore))
+    return celle
+
+
+def _testo_elenco(percorso):
+    """Testo di un elenco (limite 5 MB), con errore chiaro se il file non si legge."""
+    try:
+        return leggi_testo_limitato(percorso, MAX_FILE_CONFIGURAZIONE, "elenco studenti")
+    except OSError as errore:
+        raise RuntimeError(
+            f"File elenco studenti non leggibile ({percorso}): {errore}") from errore
+
+
+def analizza_elenco(percorso, scambia=False):
+    """Analizza un elenco .txt, .csv o .xlsx: {"nomi", "intestazione", "due_colonne"}.
+
+    - .txt: un nome per riga, come classe.txt (righe vuote e commenti '#' ignorati);
+    - .csv: tabella con separatore ';', tabulazione o virgola, intestazione facoltativa;
+    - .xlsx: primo foglio, letto dal lettore interno (limiti e difese di excel.leggi_xlsx).
+    Con un'intestazione ("nome", "cognome", ...) le colonne vengono riconosciute per nome, in
+    qualunque ordine; senza intestazione valgono le prime due celle non vuote (nome e cognome)
+    e `scambia=True` inverte il loro ordine (file con "cognome; nome" senza intestazione).
+    I duplicati (anche per maiuscole e accenti) vengono rimossi. `due_colonne` indica se
+    almeno una riga senza intestazione aveva due celle utili (per proporre l'inversione).
+    """
+    percorso = Path(percorso)
+    estensione = percorso.suffix.lower()
+    if estensione not in ESTENSIONI_ELENCO:
+        raise RuntimeError(
+            f"Formato elenco non supportato ({percorso.name}): usa .txt, .csv o .xlsx.")
+    if estensione == ".txt":
+        return {"nomi": _normalizza_nomi(_testo_elenco(percorso).splitlines()),
+                "intestazione": False, "due_colonne": False}
+    if estensione == ".xlsx":
+        campi, righe = leggi_xlsx(percorso)
+        if not campi:
+            return {"nomi": [], "intestazione": False, "due_colonne": False}
+        matrice = [campi] + [[riga.get(campo, "") for campo in campi] for riga in righe]
+        return _nomi_da_matrice(matrice, scambia=scambia)
+    return _nomi_da_matrice(_celle_da_testo_csv(_testo_elenco(percorso)), scambia=scambia)
+
+
+def nomi_da_elenco(percorso, scambia=False):
+    """Nomi (nome e cognome) da un elenco .txt, .csv o .xlsx (vedi `analizza_elenco`)."""
+    return analizza_elenco(percorso, scambia=scambia)["nomi"]
+
+
+def analizza_testo_appunti(testo, scambia=False):
+    """Come `analizza_elenco`, ma da un testo copiato negli appunti (CSV/TSV o una riga per studente).
+
+    Usa lo stesso riconoscimento dei file .csv: separatore ';', tabulazione o virgola dedotto
+    dalla prima riga, intestazione facoltativa con le colonne "nome"/"cognome" in qualunque
+    ordine; senza intestazione valgono le prime due celle non vuote di ogni riga.
+    """
+    if not isinstance(testo, str) or not testo.strip():
+        return {"nomi": [], "intestazione": False, "due_colonne": False}
+    if len(testo) > MAX_FILE_CONFIGURAZIONE:
+        raise RuntimeError(
+            f"Testo negli appunti troppo grande (oltre {MAX_FILE_CONFIGURAZIONE} caratteri): "
+            "usa l'import da file.")
+    return _nomi_da_matrice(_celle_da_testo_csv(testo), scambia=scambia)
+
+
+def nomi_da_testo_appunti(testo, scambia=False):
+    """Nomi (nome e cognome) da un testo negli appunti (vedi `analizza_testo_appunti`)."""
+    return analizza_testo_appunti(testo, scambia=scambia)["nomi"]
+
+
+def scrivi_classe(percorso, nomi):
+    """Scrive l'elenco studenti (un nome per riga) in modo atomico; restituisce il percorso."""
+    percorso = Path(percorso)
+    puliti = _normalizza_nomi(list(nomi))
+    scrivi_testo_sicuro(percorso, "\n".join(puliti) + "\n" if puliti else "")
+    return percorso
+
+
+def importa_classe(origine, destinazione):
+    """Importa un elenco (CSV, Excel o testo) nel file classe.txt; restituisce il numero di nomi."""
+    nomi = nomi_da_elenco(origine)
+    if not nomi:
+        raise RuntimeError(f"Nessun nome trovato in {Path(origine).name}.")
+    scrivi_classe(destinazione, nomi)
+    return len(nomi)
+
+
+def _assicura_cartella_lotto(uscita):
+    """Crea la cartella di uscita con il marcatore, cosi' l'azzeramento la riconosce come lotto."""
+    uscita = Path(uscita)
+    uscita.mkdir(parents=True, exist_ok=True)
+    marcatore = uscita / FILE_MARCATORE
+    if not marcatore.exists():
+        scrivi_testo_sicuro(marcatore, TESTO_MARCATORE)
+    return uscita
+
+
+def backup_classe(uscita, percorso):
+    """Copia di sicurezza dell'elenco studenti in backup/ del lotto (prefisso "classe_").
+
+    Restituisce il percorso del backup creato, oppure None se non c'e' nulla da copiare
+    (file assente) o se la copia non riesce. La rotazione tiene gli ultimi 20 backup.
+    """
+    percorso = Path(percorso)
+    if not percorso.is_file():
+        return None
+    uscita = Path(uscita)
+    cartella = uscita / CARTELLA_BACKUP
+    try:
+        _assicura_cartella_lotto(uscita)
+        cartella.mkdir(parents=True, exist_ok=True)
+        marca = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
+        # "classe.txt" -> "classe_<marca>.txt"; altri nomi -> "classe_<nome>_<marca>.txt".
+        nome_file = "" if percorso.stem.lower() == "classe" else f"{percorso.stem}_"
+        base = f"{PREFISSO_BACKUP_CLASSE}{nome_file}{marca}"
+        destinazione = cartella / f"{base}{percorso.suffix or '.txt'}"
+        contatore = 1
+        while destinazione.exists():
+            destinazione = cartella / f"{base}_{contatore}{percorso.suffix or '.txt'}"
+            contatore += 1
+        shutil.copyfile(percorso, destinazione)
+    except OSError:
+        return None
+    pota_backup(cartella, MAX_BACKUP, prefissi=(PREFISSO_BACKUP_CLASSE,))
+    return destinazione
+
+
+def elenco_backup_classe(uscita):
+    """Backup dell'elenco studenti in backup/, dal piu' recente al piu' vecchio."""
+    cartella = Path(uscita) / CARTELLA_BACKUP
+    try:
+        voci = [voce for voce in cartella.iterdir()
+                if not voce.is_symlink() and voce.is_file()
+                and voce.name.startswith(PREFISSO_BACKUP_CLASSE)]
+    except OSError:
+        return []
+
+    def _data(percorso):
+        try:
+            return percorso.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    return sorted(voci, key=_data, reverse=True)
+
+
+def ripristina_classe(uscita, backup, destinazione):
+    """Ripristina l'elenco studenti da un backup in backup/, salvando prima l'attuale."""
+    uscita = Path(uscita)
+    backup = Path(backup)
+    destinazione = Path(destinazione)
+    try:
+        cartella_risolta = (uscita / CARTELLA_BACKUP).resolve(strict=True)
+        backup_risolto = backup.resolve(strict=True)
+    except (OSError, RuntimeError) as errore:
+        raise RuntimeError(f"Backup non trovato o non leggibile: {backup}") from errore
+    if (backup.is_symlink() or backup_risolto.parent != cartella_risolta
+            or not backup_risolto.is_file()
+            or not backup_risolto.name.startswith(PREFISSO_BACKUP_CLASSE)):
+        raise RuntimeError("Il file scelto non e' un backup dell'elenco studenti del programma.")
+    dati = leggi_bytes_limitato(backup_risolto, MAX_FILE_CONFIGURAZIONE, "backup elenco studenti")
+    backup_classe(uscita, destinazione)
+    scrivi_bytes_sicuro(destinazione, dati)
+    return destinazione
 
 
 def termini_da_classe(nomi):
@@ -920,8 +1182,7 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
     uscita = Path(uscita)
     revisione = uscita / CARTELLA_REVISIONE
     revisione.mkdir(parents=True, exist_ok=True)
-    scrivi_testo_sicuro(uscita / FILE_MARCATORE,
-                        "Cartella gestita dal prototipo di anonimizzazione delle prove.\n")
+    scrivi_testo_sicuro(uscita / FILE_MARCATORE, TESTO_MARCATORE)
 
     mappa = leggi_mappa(uscita / FILE_MAPPA)
     codici_usati = {riga["codice"] for riga in mappa.values()}
@@ -1091,11 +1352,34 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
     return risultato
 
 
+def _importa_elenco_cli(origine, destinazione, uscita):
+    """Import da terminale dell'elenco studenti: salva il precedente in backup/ e scrive classe.txt."""
+    try:
+        nomi = nomi_da_elenco(origine)
+        if not nomi:
+            raise RuntimeError(f"Nessun nome trovato in {Path(origine).name}.")
+        backup = backup_classe(uscita, destinazione)
+        scrivi_classe(destinazione, nomi)
+    except (RuntimeError, OSError, ValueError) as errore:
+        print(f"Errore: {errore}", file=sys.stderr)
+        return 2
+    print(f"Elenco studenti importato: {len(nomi)} nomi in {destinazione}")
+    if backup:
+        print(f"Copia dell'elenco precedente: {backup}")
+    print("I nomi restano solo in locale: non condividere questo file.")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Uso a lotti: anonimizza una cartella di prove e prepara il file unico per l'agente IA.")
-    parser.add_argument("prove", help="cartella di prove o singolo file (.txt, .pdf, immagine)")
-    parser.add_argument("--classe", help="file con un nome e cognome per riga (classe.txt)")
+    parser.add_argument("prove", nargs="?",
+                        help="cartella di prove o singolo file (.txt, .pdf, immagine)")
+    parser.add_argument("--classe",
+                        help="elenco studenti: un nome per riga (.txt) oppure tabella .csv/.xlsx")
+    parser.add_argument("--importa-elenco", metavar="FILE",
+                        help="importa un elenco studenti (.csv, .xlsx o .txt) nel file --classe e "
+                             "termina; l'elenco precedente viene copiato in backup/ di --uscita")
     parser.add_argument("--elenco", help="termini extra da rimuovere, uno per riga (scuola, docente, ...)")
     parser.add_argument("--uscita", default="uscita-classe", help="cartella di uscita (default: uscita-classe)")
     parser.add_argument("--lingua-ocr", help="lingue Tesseract, es. ita+eng (default: automatico)")
@@ -1111,6 +1395,13 @@ def main():
                         help="chiede all'agente anche una proposta di voto (1-10) non vincolante: "
                              "il voto finale resta del docente")
     args = parser.parse_args()
+
+    if args.importa_elenco:
+        if not args.classe:
+            parser.error("--importa-elenco richiede --classe (file dell'elenco da creare o aggiornare)")
+        return _importa_elenco_cli(args.importa_elenco, args.classe, args.uscita)
+    if not args.prove:
+        parser.error("indica la cartella delle prove (oppure usa --importa-elenco)")
 
     try:
         risultato = elabora_lotto(

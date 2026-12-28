@@ -1,12 +1,17 @@
 # Cache Python
 __pycache__/
 *.pyc
+.ruff_cache/
 
 # Preferenze locali della GUI (contengono percorsi del computer del docente)
 impostazioni_gui.json
 
+# Copie di sicurezza zip create da crea_archivio.bat
+archivi/
+
 # File temporanei e di sistema
 .tmp-*
+*.autosave
 Thumbs.db
 desktop.ini
 

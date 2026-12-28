@@ -22,6 +22,12 @@ echo Esecuzione dei test...
 if errorlevel 1 goto test_falliti
 
 echo.
+echo Copia di sicurezza zip del progetto (cartella archivi)...
+set "ARCHIVIO="
+for /f "usebackq delims=" %%a in (`%PY% crea_archivio.py --percorso`) do set "ARCHIVIO=%%a"
+if not defined ARCHIVIO goto archivio_fallito
+
+echo.
 echo Salvataggio e pubblicazione...
 for /f "usebackq delims=" %%v in (`%PY% -c "import comuni; print(comuni.VERSIONE)"`) do set "VERSIONE=%%v"
 if not defined VERSIONE goto versione_non_letta
@@ -35,7 +41,12 @@ if errorlevel 1 goto push_fallito
 git push --tags
 if errorlevel 1 goto push_fallito
 echo.
-echo Pubblicazione completata: controlla il repository su GitHub.
+echo Pubblicazione completata.
+echo   Versione: v%VERSIONE%
+echo   Tag:      v%VERSIONE%
+echo   Copia di sicurezza: %ARCHIVIO%
+echo.
+echo Controlla il repository su GitHub.
 echo.
 pause
 exit /b 0
@@ -64,6 +75,13 @@ exit /b 1
 :test_falliti
 echo.
 echo Alcuni test NON sono passati: pubblicazione annullata, leggi i messaggi sopra.
+echo.
+pause
+exit /b 1
+
+:archivio_fallito
+echo.
+echo Creazione dell'archivio non riuscita: pubblicazione annullata.
 echo.
 pause
 exit /b 1

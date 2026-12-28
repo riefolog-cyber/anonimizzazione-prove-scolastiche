@@ -68,21 +68,39 @@ def carica_elenco(percorso):
     return sorted(termini, key=len, reverse=True)
 
 
+def _bordo_parola(carattere):
+    r"""`\b` solo se il termine inizia o finisce con un carattere di parola.
+
+    Un `\b` accanto a un carattere non di parola non puo' combaciare: senza questo
+    controllo i termini con punteggiatura ("Prof.", "(MI)", "Liceo 'Galilei'")
+    non verrebbero mai sostituiti.
+    """
+    return r"\b" if re.match(r"\w", carattere) else ""
+
+
 def compila_termini(termini):
     """Compila una sola volta l'espressione regolare dei termini (con varianti senza accenti).
 
     I termini piu' lunghi vengono prima: "Mario Rossi" prima di "Mario". Si aggiungono
     anche le varianti senza accenti: se l'OCR legge "Niccolo", "Niccolò" viene tolto.
+    I termini vuoti (o di soli spazi) vengono ignorati: un'alternativa vuota combacerebbe
+    con ogni spazio tra due parole e inserirebbe segnaposto dentro il testo.
     """
     if not termini:
         return None
-    tutte = set(termini)
+    tutte = set()
     for termine in termini:
+        if not isinstance(termine, str) or not termine.strip():
+            continue
+        tutte.add(termine)
         variante = senza_accenti(termine)
         if variante:
             tutte.add(variante)
-    uniti = "|".join(re.escape(t) for t in sorted(tutte, key=len, reverse=True))
-    return re.compile(r"\b(?:" + uniti + r")\b", re.IGNORECASE)
+    if not tutte:
+        return None
+    parti = [f"{_bordo_parola(termine[0])}{re.escape(termine)}{_bordo_parola(termine[-1])}"
+             for termine in sorted(tutte, key=len, reverse=True)]
+    return re.compile("(?:" + "|".join(parti) + ")", re.IGNORECASE)
 
 
 def anonimizza(testo, termini, schema=None):

@@ -1,13 +1,21 @@
 # Guida rapida per il docente
 
-1. **Avvia**: doppio clic su `avvia_gui.bat`. La barra in alto (Percorsi · 1 · 2 · 3)
+1. **Avvia**: doppio clic su `avvia_gui.bat` (nella cartella principale: i file del programma
+   stanno nella sottocartella `programma/` accanto al `.bat`). La barra in alto (Percorsi · 1 · 2 · 3)
    mostra con ✓ le sezioni pronte e porta a quella scelta con un clic (sotto la testata
    petrolio profondo con il marchio ottone PA e la striscia gradiente). Con il tasto destro
    su un percorso lo copi o apri la sua cartella.
 2. **Prepara** (una volta): metti le prove in una cartella (`.txt`, `.docx`, `.odt`, `.pdf`,
    immagini; le sottocartelle non vengono lette) e crea `classe.txt` (un nome e cognome per
-   riga; puoi aprirlo con **Modifica…** accanto al percorso). Per criteri già pronti scegli un
-   **Profilo di valutazione** in alto e premi **Carica** (es. "Tema argomentativo").
+   riga; puoi aprirlo con **Modifica…** accanto al percorso — salvando, la versione precedente
+   va in `backup/` — oppure importarlo da CSV o Excel
+   con **Importa…**: colonne nome/cognome riconosciute dall'intestazione (se manca e le colonne
+   sono due, spunta "cognome; nome"), finestra di conferma con anteprima; l'elenco precedente
+   resta in `backup/` e dal menu **File → Riporta l'elenco studenti allo stato precedente** si
+   torna indietro; **Incolla…** fa lo stesso dagli appunti e **File → Ripristina elenco
+   studenti da backup…** recupera una copia precedente). Per criteri
+   già pronti scegli un **Profilo di valutazione** in alto e premi **Carica**
+   (es. "Tema argomentativo").
 3. **1) Anonimizza le prove** → controlla i testi in `revisione/` (doppio clic sulla riga:
    **Ctrl+F** cerca, **Ctrl+S** salva, **Ctrl+Z** annulla, **Ctrl+Y** ripete; con
    **Ctrl+rotella** ingrandisci il testo; cerca e sostituisci dalla barra in alto; in basso vedi parole,
@@ -40,7 +48,10 @@
    con **File → Esporta registro voti…** salvare un registro compatto (con nomi o anonimo).
    Il menu **File → Statistiche del lotto…** mostra grafici di stati, voti e proposte IA;
    **File → Controllo del lotto…** (**Ctrl+Shift+K**) elenca cosa controllare prima di
-   condividere il file per l'IA (testi mancanti, nomi residui, righe incomplete);
+   condividere il file per l'IA (testi mancanti, nomi residui, righe incomplete); doppio clic
+   (o Invio) su una riga la apre: **Elenco studenti** (o i suoi backup), **Testi in revisione**,
+   **Nomi e dati nei testi** (Scansiona privacy), **File per l'IA**, **Tabella voti**,
+   **Mappa dei nomi**, **Abbinamenti**;
    nell'editor **Ctrl+rotella** (o Ctrl+più/Ctrl+meno) ingrandisce il testo;
    il menu **Vista** (o **Ctrl+più/Ctrl+meno**, **Ctrl+Shift+0** per 100%) regola lo zoom
    dell'interfaccia; **File → Scansiona i testi in revisione…** cerca nomi e dati residui.
@@ -54,6 +65,9 @@ Promemoria:
 - Clic sugli indicatori **OCR/PDF** in alto per sapere cosa serve; **F1** apre la guida.
   Dopo aver installato OCR o PDF, premi **F5** per ricontrollare.
 - Se qualcosa non funziona: menu **Guida → Diagnostica** (copia il testo per assistenza).
-- Test automatici: `avvia_test.bat`.
+- Copia di sicurezza del progetto: doppio clic su `programma\crea_archivio.bat` (zip datato
+  in `programma\archivi\` con `avvia_gui.bat` e `programma/`, senza cache né impostazioni
+  locali).
+- Test automatici: `avvia_test.bat` (in `programma/`).
 - Guida completa: `README.md` — novità per versione: `CHANGELOG.md`.
 - Da usare solo con prove sintetiche finché l'istituto non autorizza la procedura.
