@@ -2626,6 +2626,8 @@ class TestArchivio(unittest.TestCase):
             (radice / "programma" / "demo").mkdir(parents=True)
             (radice / "programma" / "__pycache__").mkdir()
             (radice / ".git").mkdir()
+            (radice / ".github" / "workflows").mkdir(parents=True)
+            (radice / ".github" / "workflows" / "ci.yml").write_text("name: CI\n", encoding="utf-8")
             (radice / "avvia_gui.bat").write_text("@echo off\r\n", encoding="utf-8")
             (radice / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
             (radice / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
@@ -2831,8 +2833,15 @@ class TestStruttura(unittest.TestCase):
         voci = {voce.name for voce in self.RADICE.iterdir()}
         self.assertIn("avvia_gui.bat", voci)
         self.assertIn("programma", voci)
-        ammessi = {"avvia_gui.bat", "programma", ".git", ".gitignore", ".gitattributes"}
+        ammessi = {"avvia_gui.bat", "programma", ".git", ".github", ".gitignore", ".gitattributes"}
         self.assertEqual(voci - ammessi, set())
+
+    def test_ci_github_presente_e_coerente(self):
+        workflow = self.RADICE / ".github" / "workflows" / "ci.yml"
+        self.assertTrue(workflow.is_file(), "manca .github/workflows/ci.yml")
+        testo = workflow.read_text(encoding="utf-8")
+        self.assertIn("test_prototipo", testo)
+        self.assertIn("ruff check", testo)
 
     def test_avvio_entra_in_programma(self):
         testo = (self.RADICE / "avvia_gui.bat").read_text(encoding="utf-8", errors="replace")

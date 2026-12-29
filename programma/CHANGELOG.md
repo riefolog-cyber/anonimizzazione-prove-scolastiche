@@ -4,11 +4,28 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.9](#0449) · [0.44.8](#0448) · [0.44.7](#0447) · [0.44.6](#0446) ·
-[0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) · [0.44.2](#0442) · [0.44.1](#0441) ·
-[0.44.0](#0440)
+Ultime versioni: [0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) · [0.44.7](#0447) ·
+[0.44.6](#0446) · [0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) · [0.44.2](#0442) ·
+[0.44.1](#0441)
 
-Le versioni precedenti (dalla 0.43.0 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.44.0 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.10
+
+- **CI GitHub Actions**: aggiunto `.github/workflows/ci.yml` per eseguire automaticamente
+  `python -B -m unittest test_prototipo -v` e `python -B -m ruff check --no-cache .` su
+  Python 3.11 e 3.13 a ogni push/PR su `main`. Aggiornati `.gitattributes` (`*.yml text eol=lf`),
+  `crea_archivio.NOMI_ESCLUSI` (esclusa `.github` dallo zip portatile) e i test di guardia
+  (`TestStruttura.test_radice_con_solo_bat_e_cartella_programma` e
+  `test_ci_github_presente_e_coerente`).
+- **Test errori editor, anteprima e statistiche**: `test_gestione_errori_dialoghi` esteso con
+  `test_gestione_errori_editor_anteprima_statistiche` (lettura/scrittura fallita in
+  `EditorTesto`, apertura/ricarica fallita in `AnteprimaTesto`, esportazione HTML fallita in
+  `FinestraStatistiche`).
+- **Verifica rotazione e contenuto archivi**: controllato lo stato di `programma/archivi/`
+  e rigenerato lo zip della versione corrente verificando esclusione di `.github/`, cache e
+  impostazioni locali.
+- **Test**: 174 test di logica + 65 GUI + smoke test (8 screenshot) + `ruff`.
 
 ## 0.44.9
 

@@ -1,6 +1,7 @@
 # Normalizzazione dei fine riga nel repository
 * text=auto
 *.py text eol=lf
+*.yml text eol=lf
 *.bat text eol=crlf
 
 # File binari: nessuna conversione

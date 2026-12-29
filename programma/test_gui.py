@@ -2255,6 +2255,85 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_gestione_errori_editor_anteprima_statistiche(self):
+        import gui_editor
+        import gui_statistiche
+
+        file_prova = self.tmp / "errore_editor.txt"
+        file_prova.write_text("contenuto valido\n", encoding="utf-8")
+        uscita = self.tmp / "uscita-err-stat"
+        uscita.mkdir(parents=True, exist_ok=True)
+        app = self._nuova_app()
+        try:
+            # 1) EditorTesto: errore in lettura e blocco salvataggio
+            with mock.patch.object(gui_editor, "leggi_testo_limitato",
+                                   side_effect=OSError("read_err")):
+                editor_err = gui_editor.EditorTesto(app, file_prova)
+            editor_err.withdraw()
+            editor_err.update()
+            try:
+                self.assertIsNotNone(editor_err.errore_lettura)
+                self.assertIn("Lettura non riuscita", editor_err.etichetta_stato.cget("text"))
+                with mock.patch.object(gui_editor.messagebox, "showerror") as showerr:
+                    editor_err.salva()
+                    showerr.assert_called_once()
+                    self.assertIn("Salvataggio non possibile", showerr.call_args.args[0])
+            finally:
+                editor_err.destroy()
+
+            # 2) EditorTesto: errore in scrittura durante salva()
+            editor_ok = gui_editor.EditorTesto(app, file_prova)
+            editor_ok.withdraw()
+            editor_ok.update()
+            try:
+                with (
+                    mock.patch.object(gui_editor, "scrivi_testo_sicuro",
+                                      side_effect=OSError("write_err")),
+                    mock.patch.object(gui_editor.messagebox, "showerror") as showerr,
+                ):
+                    editor_ok.salva()
+                    showerr.assert_called_once()
+                    self.assertIn("Salvataggio non riuscito", showerr.call_args.args[0])
+                    self.assertIn("write_err", showerr.call_args.args[1])
+            finally:
+                editor_ok.destroy()
+
+            # 3) AnteprimaTesto: errore in apertura e in _ricarica()
+            with mock.patch.object(gui_editor, "leggi_testo_limitato",
+                                   side_effect=OSError("prev_err")):
+                anteprima = gui_editor.AnteprimaTesto(app, file_prova)
+            anteprima.withdraw()
+            anteprima.update()
+            try:
+                self.assertIn("(lettura non riuscita: prev_err)",
+                              anteprima.testo.get("1.0", "end-1c"))
+                with mock.patch.object(gui_editor, "leggi_testo_limitato",
+                                       side_effect=OSError("reload_err")):
+                    anteprima._ricarica()
+                self.assertIn("Lettura non riuscita: reload_err",
+                              anteprima.etichetta_stato.cget("text"))
+            finally:
+                anteprima.destroy()
+
+            # 4) FinestraStatistiche: errore in _esporta_html()
+            stat = gui_statistiche.FinestraStatistiche(app, uscita)
+            stat.withdraw()
+            stat.update()
+            try:
+                with (
+                    mock.patch.object(gui_statistiche, "esporta_statistiche_html",
+                                      side_effect=OSError("html_err")),
+                    mock.patch.object(gui_statistiche.messagebox, "showerror") as showerr,
+                ):
+                    stat._esporta_html()
+                    showerr.assert_called_once()
+                    self.assertIn("Esportazione non riuscita", showerr.call_args.args[0])
+                    self.assertIn("html_err", showerr.call_args.args[1])
+            finally:
+                stat.destroy()
+        finally:
+            app.destroy()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
