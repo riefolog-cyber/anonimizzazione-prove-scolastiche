@@ -1,12 +1,14 @@
 # Prototipo locale di anonimizzazione delle prove — testo, PDF e immagini OCR
 
+[![Verifiche automatiche](https://github.com/riefolog-cyber/anonimizzazione-prove-scolastiche/actions/workflows/ci.yml/badge.svg)](https://github.com/riefolog-cyber/anonimizzazione-prove-scolastiche/actions/workflows/ci.yml)
+
 Programma Python che gira **solo sul computer**, senza rete. Prende le prove di una classe
 (`.txt`, `.docx`, `.odt`, PDF con testo, PDF scansionati, immagini `.png/.jpg/.tif/.webp/.bmp` con OCR locale),
 le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'agente IA**
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.12** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.13** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Indice
 
@@ -518,6 +520,7 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `gui_tabella.py` | vista strutturata della tabella valutazioni (`FinestraTabella`) con filtro e dettaglio |
 | `gui_strumenti.py` | ricerca/sostituzione in blocco (`FinestraCercaRevisione`) e scansione privacy (`FinestraScansionePrivacy`) |
 | `gui_editor.py` | editor e anteprima testi (`EditorTesto`, `AnteprimaTesto`), conferma import elenco (`_FinestraConfermaImport`) e tooltip |
+| `gui_menu.py` | barra dei menu (`File`, `Vista`, `Guida`) e scorciatoie globali da tastiera |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
 | `excel.py` | scrittura del file `.xlsx` leggibile (testo a capo, larghezze, prima riga fissa) e lettura dello stesso formato per riportare in tabella le modifiche fatte in Excel |
@@ -595,7 +598,8 @@ finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
 escludendo solo E501 (stringhe HTML/CSS e modelli di prompt). Ad ogni push e pull request
 su `main`, il workflow GitHub Actions `.github/workflows/ci.yml` esegue automaticamente
 `test_prototipo`, `test_gui` (con `xvfb-run` su Linux) e `ruff check --no-cache .` su
-Linux (`ubuntu-latest`, Python 3.11 e 3.13) e su Windows (`windows-latest`, Python 3.13).
+Linux (`ubuntu-latest`, Python 3.11 e 3.13, con `libreoffice-calc` per eseguire anche il
+test reale di lettura `.xlsx`) e su Windows (`windows-latest`, Python 3.13).
 
 174 test di logica (pochi secondi) + 65 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,

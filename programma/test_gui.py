@@ -2104,6 +2104,7 @@ class TestGui(unittest.TestCase):
 
     def test_moduli_estratti_riesportati(self):
         import gui_backup
+        import gui_menu
         import gui_strumenti
         import gui_tabella
 
@@ -2119,6 +2120,15 @@ class TestGui(unittest.TestCase):
                             uscita=uscita, log=lambda *_a: None)
         app = self._nuova_app()
         try:
+            self.assertTrue(app.bind("<Control-Shift-K>"))
+            self.assertTrue(app.bind("<F5>"))
+            nome_menu = app.cget("menu")
+            self.assertTrue(nome_menu)
+            barra = app.nametowidget(nome_menu)
+            voci_menu = [barra.entrycget(i, "label") for i in range(barra.index("end") + 1)]
+            self.assertEqual(voci_menu, ["File", "Vista", "Guida"])
+            self.assertTrue(callable(gui_menu.crea_barra_menu))
+            self.assertTrue(callable(gui_menu.collega_scorciatoie))
             app._zoom_interfaccia = 140
             app._applica_zoom_interfaccia()
             app.update()

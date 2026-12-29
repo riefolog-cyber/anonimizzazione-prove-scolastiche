@@ -21,13 +21,13 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 import anonimizza
 import estrai_testo
+import gui_menu
 import gui_tema
 import lotto
 import profili
 import trascodifica
 from comuni import (
     CARTELLA_BACKUP,
-    CARTELLA_FEEDBACK,
     FILE_RICHIESTA_VOTO,
     FILE_VALUTAZIONI_XLSX,
     MAX_FILE_CONFIGURAZIONE,
@@ -652,74 +652,7 @@ class App(tk.Tk):
             "Dettagli in Guida -> Diagnostica.", parent=self)
 
     def _barra_menu(self):
-        opzioni_menu = {"tearoff": 0, "bd": 0, "relief": "flat",
-                        "bg": COLORI["superficie"], "fg": COLORI["testo"],
-                        "activebackground": COLORI["primario_soft"],
-                        "activeforeground": COLORI["primario_scuro"],
-                        "selectcolor": COLORI["primario"]}
-        barra = tk.Menu(self, **opzioni_menu)
-        menu_file = tk.Menu(barra, **opzioni_menu)
-        menu_file.add_command(label="Aggiorna elenco (F5)", command=self._aggiorna_tutto)
-        menu_file.add_separator()
-        menu_file.add_command(label="Apri cartella di uscita",
-                              command=lambda: self._apri(self._uscita()))
-        menu_file.add_command(label="Apri cartella revisione",
-                              command=lambda: self._apri(self._uscita() / CARTELLA_REVISIONE))
-        menu_file.add_command(label="Apri cartella feedback",
-                              command=lambda: self._apri(self._uscita() / CARTELLA_FEEDBACK))
-        menu_file.add_command(label="Apri cartella backup",
-                              command=lambda: self._apri(self._uscita() / CARTELLA_BACKUP))
-        menu_file.add_command(label="Ripristina da backup...",
-                              command=self._ripristina_backup_tabella)
-        menu_file.add_command(label="Importa modifiche da Excel...",
-                              command=self._importa_da_excel)
-        menu_file.add_command(label="Annulla ultima importazione da Excel",
-                              command=self._annulla_importazione)
-        menu_file.add_command(label="Riporta l'elenco studenti allo stato precedente",
-                              command=self._ripristina_elenco_precedente)
-        menu_file.add_command(label="Ripristina elenco studenti da backup...",
-                              command=self._ripristina_backup_classe)
-        menu_file.add_command(label="Incolla elenco studenti dagli appunti...",
-                              command=self._incolla_elenco)
-        menu_file.add_command(label="Cerca e sostituisci nelle prove...",
-                              command=self._cerca_nelle_prove)
-        menu_file.add_command(label="Scansiona i testi in revisione...",
-                              command=self._scansiona_revisione)
-        menu_file.add_command(label="Controllo del lotto...",
-                              command=self._mostra_controllo)
-        menu_file.add_command(label="Esporta registro voti...",
-                              command=self._esporta_registro_voti)
-        menu_file.add_command(label="Statistiche del lotto...",
-                              command=self._mostra_statistiche)
-        menu_file.add_command(label="Verifica file per l'IA...",
-                              command=self._verifica_bundle)
-        menu_file.add_command(label="Apri cartella profili",
-                              command=lambda: self._apri(BASE / profili.CARTELLA_PROFILI))
-        menu_file.add_separator()
-        menu_file.add_command(label="Svuota lotto...", command=self._nuovo_lotto)
-        menu_file.add_separator()
-        menu_file.add_command(label="Esci", command=self._chiudi)
-        barra.add_cascade(label="File", menu=menu_file)
-        menu_vista = tk.Menu(barra, **opzioni_menu)
-        menu_vista.add_command(
-            label="Ingrandisci interfaccia (Ctrl++)",
-            command=lambda: self._cambia_zoom_interfaccia(PASSO_ZOOM_INTERFACCIA))
-        menu_vista.add_command(
-            label="Riduci interfaccia (Ctrl+-)",
-            command=lambda: self._cambia_zoom_interfaccia(-PASSO_ZOOM_INTERFACCIA))
-        menu_vista.add_command(
-            label="Dimensioni normali (Ctrl+Shift+0)",
-            command=lambda: self._cambia_zoom_interfaccia(0))
-        barra.add_cascade(label="Vista", menu=menu_vista)
-        menu_guida = tk.Menu(barra, **opzioni_menu)
-        menu_guida.add_command(label="Come si usa", command=self._mostra_aiuto)
-        menu_guida.add_command(label="Guida rapida (file)",
-                               command=lambda: self._apri(BASE / "GUIDA_RAPIDA.md"))
-        menu_guida.add_command(label="Strumenti OCR e PDF", command=self._mostra_guida_strumenti)
-        menu_guida.add_command(label="Diagnostica", command=self._mostra_diagnostica)
-        menu_guida.add_command(label="Informazioni", command=self._mostra_informazioni)
-        barra.add_cascade(label="Guida", menu=menu_guida)
-        self.configure(menu=barra)
+        gui_menu.crea_barra_menu(self, lambda: BASE, PASSO_ZOOM_INTERFACCIA)
 
     def _aggiorna_tutto(self):
         """F5: rilegge gli strumenti e ricarica l'elenco delle prove (mappa riletta da disco)."""
@@ -944,25 +877,7 @@ class App(tk.Tk):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
         self._barra_menu()
-        self.bind("<F5>", lambda _evento: self._aggiorna_tutto())
-        self.bind("<F1>", lambda _evento: self._mostra_aiuto())
-        self.bind("<Control-f>", self._vai_al_filtro)
-        self.bind("<Control-Shift-T>", lambda _evento: self._mostra_statistiche())
-        self.bind("<Control-Shift-B>", lambda _evento: self._ripristina_backup_tabella())
-        self.bind("<Control-Shift-V>", lambda _evento: self._verifica_bundle())
-        self.bind("<Control-Shift-K>", lambda _evento: self._mostra_controllo())
-        self.bind("<Control-Shift-I>", lambda _evento: self._importa_da_excel())
-        self.bind("<Control-plus>", lambda _evento: self._cambia_zoom_interfaccia(
-            PASSO_ZOOM_INTERFACCIA))
-        self.bind("<Control-equal>", lambda _evento: self._cambia_zoom_interfaccia(
-            PASSO_ZOOM_INTERFACCIA))
-        self.bind("<Control-minus>", lambda _evento: self._cambia_zoom_interfaccia(
-            -PASSO_ZOOM_INTERFACCIA))
-        self.bind("<Control-Shift-0>", lambda _evento: self._cambia_zoom_interfaccia(0))
-        self.bind("<Control-1>", lambda _evento: self._vai_al_passo("passo1"))
-        self.bind("<Control-2>", lambda _evento: self._vai_al_passo("passo2"))
-        self.bind("<Control-3>", lambda _evento: self._vai_al_passo("passo3"))
-        self.bind("<Control-0>", lambda _evento: self._vai_al_passo("percorsi"))
+        gui_menu.collega_scorciatoie(self, PASSO_ZOOM_INTERFACCIA)
         self._intestazione()
 
         esterno = ttk.Frame(self)

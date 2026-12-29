@@ -22,8 +22,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Installa xvfb e tk per i test GUI
-        run: sudo apt-get update && sudo apt-get install -y xvfb tk
+      - name: Installa xvfb, tk e libreoffice-calc per i test
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb tk libreoffice-calc
 
       - name: Installa strumenti di sviluppo
         run: python -m pip install --upgrade pip && python -m pip install -r programma/requirements-dev.txt
