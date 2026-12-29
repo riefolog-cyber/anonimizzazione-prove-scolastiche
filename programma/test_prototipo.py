@@ -2906,13 +2906,15 @@ class TestStruttura(unittest.TestCase):
         self.assertEqual(link, [ancora(versione) for versione in versioni[:len(link)]])
 
     def test_etichette_gui_citate_nelle_guide(self):
-        """Le etichette della finestra citate nelle guide esistono davvero in gui_lotto.py."""
-        sorgente = (BASE_PROGETTO / "gui_lotto.py").read_text(encoding="utf-8")
+        """Le etichette della finestra citate nelle guide esistono davvero nei moduli GUI."""
+        sorgente = "\n".join(
+            percorso.read_text(encoding="utf-8")
+            for percorso in sorted(BASE_PROGETTO.glob("gui_*.py")))
         guide = "\n".join(
             (BASE_PROGETTO / nome).read_text(encoding="utf-8").replace("\u2026", "...")
             for nome in ("GUIDA_RAPIDA.md", "README.md"))
         for etichetta in self.ETICHETTE_GUIDA:
-            self.assertIn(etichetta, sorgente, f"etichetta assente in gui_lotto.py: {etichetta}")
+            self.assertIn(etichetta, sorgente, f"etichetta assente nei moduli gui_*.py: {etichetta}")
             self.assertIn(etichetta, guide, f"etichetta non citata nelle guide: {etichetta}")
 
     def test_percorsi_citati_nella_guida_rapida(self):

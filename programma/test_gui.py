@@ -2100,6 +2100,37 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_moduli_estratti_riesportati(self):
+        import gui_backup
+        import gui_strumenti
+        import gui_tabella
+
+        self.assertIs(self.gui.FinestraBackup, gui_backup.FinestraBackup)
+        self.assertIs(self.gui.FinestraBackupClasse, gui_backup.FinestraBackupClasse)
+        self.assertIs(self.gui._dimensione_leggibile, gui_backup._dimensione_leggibile)
+        self.assertIs(self.gui.FinestraTabella, gui_tabella.FinestraTabella)
+        self.assertIs(self.gui.FinestraCercaRevisione, gui_strumenti.FinestraCercaRevisione)
+        self.assertIs(self.gui.FinestraScansionePrivacy, gui_strumenti.FinestraScansionePrivacy)
+
+        uscita = self.tmp / "uscita-controllo-140"
+        lotto.elabora_lotto(self.tmp / "prove", classe=self.tmp / "classe.txt",
+                            uscita=uscita, log=lambda *_a: None)
+        app = self._nuova_app()
+        try:
+            app._zoom_interfaccia = 140
+            app._applica_zoom_interfaccia()
+            app.update()
+            finestra = self.gui.FinestraControllo(
+                app, uscita, classe=self.tmp / "classe.txt", proponi_voto=True)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                self.assertGreaterEqual(len(finestra.tree.get_children()), 4)
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

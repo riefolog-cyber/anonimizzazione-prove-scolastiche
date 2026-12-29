@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke test della finestra reale: apre la GUI su dati temporanei e salva sei screenshot in TEMP.
+"""Smoke test della finestra reale: apre la GUI su dati temporanei e salva otto screenshot in TEMP.
 
 Esecuzione:  python -m unittest test_smoke_gui -v
 
@@ -7,10 +7,11 @@ Non fa parte di avvia_test.bat (che resta senza finestre) ma viene eseguito da
 verifiche_sviluppo.bat con un avviso. Usa una BASE temporanea (nessun file del programma o
 dell'utente viene toccato); senza desktop o senza un modo di catturare lo schermo si salta
 dichiarandolo. Gli screenshot (Percorsi, elenco prove popolato, conferma dell'import,
-ripristino elenco studenti da backup, statistiche del lotto al 100% e al 140%) vengono salvati
-nella cartella temporanea del sistema, i percorsi sono stampati e in TEMP restano solo i piu'
-recenti. Su Windows la cattura di ogni finestra usa PrintWindow (funziona anche se un'altra
-applicazione e' in primo piano), con il fattore di scala DPI.
+ripristino elenco studenti da backup, statistiche del lotto al 100%, statistiche, Percorsi
+e Controllo del lotto al 140%) vengono salvati nella cartella temporanea del sistema, i
+percorsi sono stampati e in TEMP restano solo i piu' recenti. Su Windows la cattura di ogni
+finestra usa PrintWindow (funziona anche se un'altra applicazione e' in primo piano), con il
+fattore di scala DPI.
 """
 
 import contextlib
@@ -174,7 +175,7 @@ def _trova_bottone(widget, testo):
     return None
 
 
-def _pulisci_screenshot_vecchi(cartella, massimo=6):
+def _pulisci_screenshot_vecchi(cartella, massimo=8):
     """Tiene solo i `massimo` screenshot piu' recenti dello smoke test nella cartella (TEMP).
 
     Restituisce quanti file vecchi sono stati rimossi.
@@ -304,6 +305,8 @@ class TestFinestraReale(unittest.TestCase):
         percorso_backup = base.with_name(base.name + "-backup-elenco.png")
         percorso_statistiche = base.with_name(base.name + "-statistiche.png")
         percorso_statistiche_140 = base.with_name(base.name + "-statistiche-140.png")
+        percorso_percorsi_140 = base.with_name(base.name + "-percorsi-140.png")
+        percorso_controllo_140 = base.with_name(base.name + "-controllo-140.png")
         catturati = []
         try:
             app.state("normal")
@@ -443,6 +446,37 @@ class TestFinestraReale(unittest.TestCase):
                     catturati.append(self._scatta(statistiche_140, percorso_statistiche_140))
                 finally:
                     statistiche_140.destroy()
+                # 7) schermata Percorsi allo zoom massimo (140%)
+                app._vai_al_passo("percorsi")
+                app.update()
+                barra_w = app.barra_stato.winfo_width()
+                ris_x = app.lbl_riservatezza.master.winfo_x()
+                ris_w = app.lbl_riservatezza.master.winfo_width()
+                self.assertGreaterEqual(ris_x, 0)
+                self.assertLessEqual(ris_x + ris_w, barra_w + 1,
+                                     "zoom 140%: badge 'Solo locale' tagliato nella barra di stato")
+                for testo in ("Importa...", "Incolla..."):
+                    bottone = _trova_bottone(app, testo)
+                    self.assertIsNotNone(bottone, f"pulsante '{testo}' non trovato a 140%")
+                    self.assertTrue(bottone.winfo_manager(), f"pulsante '{testo}' non disposto a 140%")
+                catturati.append(self._scatta(app, percorso_percorsi_140))
+                # 8) finestra "Controllo del lotto" allo zoom massimo (140%)
+                controllo_140 = self.gui.FinestraControllo(
+                    app, uscita, classe=self.tmp / "classe.txt", proponi_voto=True)
+                controllo_140.deiconify()
+                controllo_140.lift()
+                controllo_140.update()
+                try:
+                    self.assertGreaterEqual(len(controllo_140.tree.get_children()), 4)
+                    btn_chiudi = _trova_bottone(controllo_140, "Chiudi")
+                    self.assertIsNotNone(btn_chiudi)
+                    self.assertLessEqual(
+                        btn_chiudi.winfo_rootx() + btn_chiudi.winfo_width(),
+                        controllo_140.winfo_rootx() + controllo_140.winfo_width() + 1,
+                        "zoom 140%: pulsante 'Chiudi' tagliato in Controllo del lotto")
+                    catturati.append(self._scatta(controllo_140, percorso_controllo_140))
+                finally:
+                    controllo_140.destroy()
             finally:
                 app._zoom_interfaccia = zoom_precedente
                 app._applica_zoom_interfaccia()
@@ -450,8 +484,11 @@ class TestFinestraReale(unittest.TestCase):
             if not all(catturati):
                 self.skipTest("cattura dello schermo non disponibile in questo momento "
                               "(altra finestra in primo piano o desktop non visibile)")
-            for percorso in (percorso_percorsi, percorso_elenco, percorso_conferma,
-                             percorso_backup, percorso_statistiche, percorso_statistiche_140):
+            tutti_screenshot = (
+                percorso_percorsi, percorso_elenco, percorso_conferma,
+                percorso_backup, percorso_statistiche, percorso_statistiche_140,
+                percorso_percorsi_140, percorso_controllo_140)
+            for percorso in tutti_screenshot:
                 self.assertTrue(percorso.is_file(), f"screenshot non creato: {percorso}")
                 self.assertGreater(percorso.stat().st_size, 3000,
                                    f"screenshot sospettosamente piccolo: {percorso}")
@@ -459,7 +496,8 @@ class TestFinestraReale(unittest.TestCase):
         finally:
             # Igiene: via gli screenshot non validi e quelli vecchi dello smoke test.
             for percorso in (percorso_percorsi, percorso_elenco, percorso_conferma,
-                             percorso_backup, percorso_statistiche, percorso_statistiche_140):
+                             percorso_backup, percorso_statistiche, percorso_statistiche_140,
+                             percorso_percorsi_140, percorso_controllo_140):
                 if percorso.is_file() and not _screenshot_valido(percorso):
                     with contextlib.suppress(OSError):
                         percorso.unlink()

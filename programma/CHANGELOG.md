@@ -4,11 +4,28 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.7](#0447) · [0.44.6](#0446) · [0.44.5](#0445) · [0.44.4](#0444) ·
-[0.44.3](#0443) · [0.44.2](#0442) · [0.44.1](#0441) · [0.44.0](#0440) · [0.43.0](#0430) ·
-[0.42.2](#0422)
+Ultime versioni: [0.44.8](#0448) · [0.44.7](#0447) · [0.44.6](#0446) · [0.44.5](#0445) ·
+[0.44.4](#0444) · [0.44.3](#0443) · [0.44.2](#0442) · [0.44.1](#0441) · [0.44.0](#0440) ·
+[0.43.0](#0430)
 
-Le versioni precedenti (dalla 0.42.1 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.42.2 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.8
+
+- **Ulteriore modularizzazione della GUI**: estratti da `gui_lotto.py` altri 3 moduli dedicati
+  (file principale sceso a ~3.920 righe) con riesportazione retrocompatibile:
+  - `gui_backup.py` (`_dimensione_leggibile`, `FinestraBackup`, `FinestraBackupClasse`);
+  - `gui_tabella.py` (`FinestraTabella`);
+  - `gui_strumenti.py` (`FinestraCercaRevisione`, `FinestraScansionePrivacy`).
+  Aggiornato `TestStruttura.test_etichette_gui_citate_nelle_guide` per verificare le etichette
+  su tutti i moduli `gui_*.py`.
+- **Verifica visiva allo zoom 140% estesa**: `test_smoke_gui.py` salva ora **8 screenshot**,
+  includendo anche **Percorsi** (`*-percorsi-140.png`) e **Controllo del lotto**
+  (`*-controllo-140.png`) allo zoom massimo 140%, con controlli automatici su badge
+  "Solo locale" e pulsanti visibili.
+- **Copia di sicurezza zip aggiornata**: rigenerato un archivio datato della versione corrente
+  in `programma/archivi/` tramite `crea_archivio.py`.
+- **Test**: 173 test di logica + 62 GUI + smoke test (8 screenshot) + `ruff`.
 
 ## 0.44.7
 
