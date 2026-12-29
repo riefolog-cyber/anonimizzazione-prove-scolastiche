@@ -4,11 +4,19 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.11](#04411) · [0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) ·
-[0.44.7](#0447) · [0.44.6](#0446) · [0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) ·
-[0.44.2](#0442)
+Ultime versioni: [0.44.12](#04412) · [0.44.11](#04411) · [0.44.10](#04410) · [0.44.9](#0449) ·
+[0.44.8](#0448) · [0.44.7](#0447) · [0.44.6](#0446) · [0.44.5](#0445) · [0.44.4](#0444) ·
+[0.44.3](#0443)
 
-Le versioni precedenti (dalla 0.44.1 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.44.2 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.12
+
+- **Fix CI Linux (`xvfb-run`) per `test_accessibilita_tastiera_etichette`**: su X11/Xvfb la
+  finestra viene posizionata dentro il display virtuale (`+20+20` invece di `+6000+6000`),
+  scrollata a `passo1` e attivata con `focus_force()` prima di inviare `<Return>`, mantenendo
+  il controllo reale end-to-end dell'accessibilità da tastiera.
+- **Test**: 174 test di logica + 65 GUI + `ruff` (Linux Python 3.11/3.13 + Windows Python 3.13).
 
 ## 0.44.11
 

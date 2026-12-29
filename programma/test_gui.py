@@ -1790,12 +1790,14 @@ class TestGui(unittest.TestCase):
                 self.assertTrue(widget.bind("<space>"))
                 self.assertEqual(str(widget.cget("takefocus")), "1")
             app._aggiorna_tabella()
-            # I widget devono essere visibili perche' l'evento di tastiera venga consegnato:
-            # la finestra viene spostata fuori schermo e mostrata un istante.
-            app.geometry("+6000+6000")
+            # Su Windows la finestra va fuori schermo; su X11/Xvfb resta dentro il display
+            # virtuale cosi' focus e consegna dell'evento di tastiera funzionano davvero.
+            app.geometry("+6000+6000" if os.name == "nt" else "+20+20")
             app.deiconify()
+            app._vai_al_passo("passo1")
             app.update()
-            app.lbl_stato_pronte.focus_set()
+            app.lbl_stato_pronte.focus_force()
+            app.update()
             app.lbl_stato_pronte.event_generate("<Return>")
             app.update()
             self.assertEqual(app._filtro_stato, "pronta")
