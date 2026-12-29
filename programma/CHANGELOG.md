@@ -2,6 +2,18 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.44.3
+
+- **Indice nel README**: sommario con i link alle sezioni in cima al documento, per orientarsi
+  piu' in fretta tra avvio, demo, uso da terminale, sicurezza, struttura e test.
+- **Schema tecnico marcato come storico**: in testa a
+  `schema-tecnico-software-anonimizzazione-prove-ia.md` una nota spiega che e' il documento di
+  progetto iniziale e che per l'uso e lo stato attuale fanno fede `README.md`,
+  `GUIDA_RAPIDA.md` e `CHANGELOG.md`.
+- **Test di coerenza README/cartella**: ogni voce della tabella «Struttura del progetto» deve
+  esistere davvero nella cartella, così non restano voci fantasma quando i file cambiano.
+- **Test**: 162 test di logica + 56 GUI.
+
 ## 0.44.2
 
 - **`pubblica.bat` piu' robusto**: se non ci sono modifiche da salvare il commit viene saltato

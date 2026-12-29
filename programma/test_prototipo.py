@@ -2726,6 +2726,17 @@ class TestStruttura(unittest.TestCase):
         self.assertTrue(intestazioni, "CHANGELOG.md senza versioni")
         self.assertEqual(intestazioni[0], f"## {comuni.VERSIONE}")
 
+    def test_tabella_struttura_allineata_alla_cartella(self):
+        """Ogni voce della tabella «Struttura del progetto» esiste davvero nella cartella."""
+        readme = (BASE_PROGETTO / "README.md").read_text(encoding="utf-8")
+        sezione = readme.split("## Struttura del progetto", 1)[1].split("\n## ", 1)[0]
+        voci = re.findall(r"^\|\s*`([^`]+)`", sezione, flags=re.MULTILINE)
+        self.assertGreater(len(voci), 20, "tabella della struttura non trovata o troppo corta")
+        for voce in voci:
+            nome = voce.rstrip("/")
+            percorso = (self.RADICE if nome == "avvia_gui.bat" else BASE_PROGETTO) / nome
+            self.assertTrue(percorso.exists(), voce)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

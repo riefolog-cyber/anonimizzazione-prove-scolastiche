@@ -1,5 +1,9 @@
 # Schema tecnico — Software locale di anonimizzazione e analisi assistita delle prove
 
+> **Documento storico di progetto (dicembre 2026).** Descrive l'impianto iniziale del
+> prototipo; per l'uso e lo stato attuale fanno fede `README.md`, `GUIDA_RAPIDA.md` e
+> `CHANGELOG.md`.
+
 ## 1. Obiettivo
 
 Realizzare un'applicazione che consenta al docente di:

@@ -6,7 +6,20 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.2** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.3** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+
+## Indice
+
+- [Avvio facile con la finestra grafica (consigliato)](#avvio-facile-con-la-finestra-grafica-consigliato)
+- [Adattare la valutazione: com'è fatto il file per l'IA](#adattare-la-valutazione-comè-fatto-il-file-per-lia)
+- [Requisiti](#requisiti)
+- [Demo pronta](#demo-pronta)
+- [Uso da terminale (stesse funzioni della GUI)](#uso-da-terminale-stesse-funzioni-della-gui)
+- [Sicurezza, privacy e scelte tecniche](#sicurezza-privacy-e-scelte-tecniche)
+- [Struttura del progetto](#struttura-del-progetto)
+- [Test automatici](#test-automatici)
+- [Limiti](#limiti)
+- [Passi successivi possibili](#passi-successivi-possibili)
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -532,7 +545,7 @@ marcatore `.lotto-docente`.
 Tutti i comandi si lanciano dalla cartella `programma/` (es. `cd programma`).
 
 ```bash
-python -m unittest test_prototipo -v    # 161 test di logica
+python -m unittest test_prototipo -v    # 162 test di logica
 python -m unittest test_gui -v          # 56 test dell'interfaccia (finestra nascosta)
 python -m unittest test_smoke_gui -v    # smoke test della finestra vera (a parte, vede il desktop)
 ```
@@ -570,7 +583,7 @@ finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
 `pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET, ARG, PERF),
 escludendo solo E501 (stringhe HTML/CSS e modelli di prompt).
 
-161 test di logica (pochi secondi) + 56 test GUI (saltati se non c'è un desktop):
+162 test di logica (pochi secondi) + 56 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -691,7 +704,8 @@ più i file git, `avvia_gui.bat` che entra in `programma/` e avvia `gui_lotto.py
 file richiamati presenti in `programma/`, `pubblica.bat` che crea l'archivio e non si ferma
 senza modifiche da committare o con il tag già presente, `demo/` ed `esempio/` senza uscite
 generate, `impostazioni_gui.json` in `.gitignore` e mai tracciato da git, versione allineata
-tra `comuni.VERSIONE`, `README.md` e `CHANGELOG.md`).
+tra `comuni.VERSIONE`, `README.md` e `CHANGELOG.md`, ogni voce della tabella «Struttura del
+progetto» presente nella cartella).
 
 ## Limiti
 
