@@ -26,10 +26,8 @@ def _cartella_profili(base):
 
 def nome_profilo_sicuro(nome):
     """Nome cartella valido: solo caratteri sicuri, mai nomi riservati di Windows."""
-    if isinstance(nome, str):
-        pulito = re.sub(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ' _-]+", "_", nome).strip(" ._")
-    else:
-        pulito = ""
+    pulito = (re.sub(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ' _-]+", "_", nome).strip(" ._")
+              if isinstance(nome, str) else "")
     pulito = pulito[:60].strip(" ._")
     if not pulito:
         pulito = "profilo"

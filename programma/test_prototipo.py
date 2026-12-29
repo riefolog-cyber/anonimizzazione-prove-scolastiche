@@ -2480,6 +2480,10 @@ class TestArchivio(unittest.TestCase):
             (base / "__pycache__" / "codice.cpython-313.pyc").write_bytes(b"pyc")
             (base / ".ruff_cache").mkdir()
             (base / ".ruff_cache" / "dati").write_bytes(b"cache")
+            (base / ".pytest_cache").mkdir()
+            (base / ".pytest_cache" / "dati").write_bytes(b"cache")
+            (base / ".vulture_cache").mkdir()
+            (base / ".vulture_cache" / "dati").write_bytes(b"cache")
             (base / "archivi").mkdir()
             (base / "archivi" / "vecchio.zip").write_bytes(b"zip")
             esito = modulo.crea_archivio(base=base)
@@ -2684,6 +2688,43 @@ class TestStruttura(unittest.TestCase):
         self.assertIn("crea_archivio.py", pubblica)
         self.assertIn("--percorso", pubblica)
         self.assertIn("%ARCHIVIO%", pubblica)
+        # La pubblicazione non si ferma se non c'e' nulla da committare o se il tag esiste gia'
+        self.assertIn("git diff --cached --quiet", pubblica)
+        self.assertIn("git rev-parse", pubblica)
+
+    def test_demo_ed_esempio_senza_uscite(self):
+        """Le cartelle di esempio contengono gli ingressi, non le uscite generate."""
+        self.assertEqual({voce.name for voce in (BASE_PROGETTO / "demo").iterdir()
+                          if voce.is_dir()}, {"prove"})
+        self.assertFalse((BASE_PROGETTO / "demo" / "uscita").exists())
+        self.assertEqual([voce.name for voce in (BASE_PROGETTO / "esempio").iterdir()
+                          if voce.is_dir()], [])
+        for cartella in ("demo", "esempio"):
+            for prodotto in ("prova_anonimizzata.txt", "rapporto_revisione.md",
+                             "testo_estratto.txt", "prompt_agente.txt"):
+                self.assertFalse((BASE_PROGETTO / cartella / prodotto).exists(),
+                                 f"{cartella}/{prodotto}")
+
+    def test_preferenze_locali_fuori_dal_repository(self):
+        gitignore = (self.RADICE / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("impostazioni_gui.json", gitignore)
+        git = shutil.which("git")
+        if not git:
+            self.skipTest("git non installato")
+        esito = subprocess.run(
+            [git, "ls-files", "--error-unmatch", "programma/impostazioni_gui.json"],
+            cwd=str(self.RADICE), capture_output=True, text=True, check=False)
+        self.assertNotEqual(esito.returncode, 0,
+                            "impostazioni_gui.json non deve essere tracciato da git")
+
+    def test_versione_coerente_in_codice_readme_changelog(self):
+        readme = (BASE_PROGETTO / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"Versione attuale: **{comuni.VERSIONE}**", readme)
+        changelog = (BASE_PROGETTO / "CHANGELOG.md").read_text(encoding="utf-8")
+        intestazioni = [riga.strip() for riga in changelog.splitlines()
+                        if riga.startswith("## ")]
+        self.assertTrue(intestazioni, "CHANGELOG.md senza versioni")
+        self.assertEqual(intestazioni[0], f"## {comuni.VERSIONE}")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.1** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.2** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -290,9 +290,10 @@ e `prova_2.txt` (testo) — più `classe.txt`, `consegna.txt`, `griglia.txt` e
 repository: si crea in `demo/uscita/` al primo passo. Per rifare la demo: cancella
 `demo/uscita` (o usa "Svuota lotto…") e ripeti i tre passi.
 
-Nella cartella `esempio/` c'è invece la stessa prova sintetica in quattro formati
-(`.txt`, PDF con testo, PDF scansionato, PNG) con `classe.txt`, `consegna.txt`, `griglia.txt`
-e `elenco_locale.txt` per il vecchio flusso a file singolo. Anche qui le uscite non sono
+Nella cartella `esempio/` c'è invece la stessa prova sintetica in tre formati
+(`.txt`, PDF con testo, PDF scansionato) con `consegna.txt`, `griglia.txt` e
+`elenco_locale.txt` per il vecchio flusso a file singolo; la foto PNG è la stessa immagine
+di `demo/prove/prova_1.png` (una sola copia nel progetto). Anche qui le uscite non sono
 conservate nel repository e si rigenerano con:
 
 ```bash
@@ -490,7 +491,7 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `crea_archivio.bat` | doppio clic: crea in `archivi/` uno zip datato del progetto (con `avvia_gui.bat` e `programma/`, senza cache né `impostazioni_gui.json`); restano i 5 zip più recenti |
 | `avvia_test.bat` | doppio clic: esegue tutte le suite di test e mostra gli strumenti opzionali presenti |
 | `verifiche_sviluppo.bat` | doppio clic: strumenti di sviluppo mancanti, installazione guidata, test, `ruff check .` e smoke test della finestra reale |
-| `pubblica.bat` | doppio clic: esegue i test, crea la copia zip in `archivi/` e pubblica su GitHub (commit, tag, push); alla fine mostra versione, tag e percorso dello zip |
+| `pubblica.bat` | doppio clic: esegue i test, crea la copia zip in `archivi/` e pubblica su GitHub (commit, tag, push); se non ci sono modifiche da salvare salta il commit e crea il tag solo se manca, così ripetere la pubblicazione non fallisce; alla fine mostra versione, tag e percorso dello zip |
 | `GUIDA_RAPIDA.md` | foglio di una pagina per il docente (6 passi) |
 | `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
@@ -505,7 +506,7 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `test_gui.py` | test automatici dell'interfaccia grafica (finestra nascosta) |
 | `test_smoke_gui.py` | smoke test della finestra reale con cinque screenshot in TEMP e pulizia dei vecchi (lo esegue anche `verifiche_sviluppo.bat`) |
 | `demo/` | prova dimostrativa pronta: due studenti sintetici (l'uscita si crea al primo passo) |
-| `esempio/` | esempi del flusso a file singolo (4 formati, senza uscite) |
+| `esempio/` | esempi del flusso a file singolo (testo e due PDF, senza uscite; la foto PNG è in `demo/prove/`) |
 | `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
 | `profili/` | profili di valutazione pronti (es. `Tema argomentativo/`) |
 | `requirements.txt` | Pillow e cryptography (opzionali, consigliati) |
@@ -531,7 +532,7 @@ marcatore `.lotto-docente`.
 Tutti i comandi si lanciano dalla cartella `programma/` (es. `cd programma`).
 
 ```bash
-python -m unittest test_prototipo -v    # 158 test di logica
+python -m unittest test_prototipo -v    # 161 test di logica
 python -m unittest test_gui -v          # 56 test dell'interfaccia (finestra nascosta)
 python -m unittest test_smoke_gui -v    # smoke test della finestra vera (a parte, vede il desktop)
 ```
@@ -566,10 +567,10 @@ python -m unittest test_prototipo test_gui
 In alternativa doppio clic su `verifiche_sviluppo.bat`: elenca gli strumenti mancanti,
 propone l'installazione, esegue i test, poi `ruff check .` e infine lo smoke test della
 finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
-`pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET), escludendo solo
-E501 (stringhe HTML/CSS e modelli di prompt) e SIM108.
+`pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET, ARG, PERF),
+escludendo solo E501 (stringhe HTML/CSS e modelli di prompt).
 
-158 test di logica (pochi secondi) + 56 test GUI (saltati se non c'è un desktop):
+161 test di logica (pochi secondi) + 56 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -684,10 +685,13 @@ attenzioni", ordinamento per esito) e la copia di sicurezza zip (`crea_archivio`
 `avvia_gui.bat` e `programma/` nella struttura normale; esclude
 cache, `impostazioni_gui.json`, `*.autosave`, temporanei e `archivi/`; verificata anche da
 riga di comando; rotazione degli archivi in `archivi/` con gli ultimi 5 zip conservati; con
-`--percorso` stampa solo il percorso dello zip creato, usato da `pubblica.bat`), e un test di
-guardia sulla struttura (radice con il solo `avvia_gui.bat`
+`--percorso` stampa solo il percorso dello zip creato, usato da `pubblica.bat`), e test di
+guardia sulla struttura e sull'igiene del repository (radice con il solo `avvia_gui.bat`
 più i file git, `avvia_gui.bat` che entra in `programma/` e avvia `gui_lotto.py`, `.bat` e
-file richiamati presenti in `programma/`, `pubblica.bat` che crea l'archivio).
+file richiamati presenti in `programma/`, `pubblica.bat` che crea l'archivio e non si ferma
+senza modifiche da committare o con il tag già presente, `demo/` ed `esempio/` senza uscite
+generate, `impostazioni_gui.json` in `.gitignore` e mai tracciato da git, versione allineata
+tra `comuni.VERSIONE`, `README.md` e `CHANGELOG.md`).
 
 ## Limiti
 

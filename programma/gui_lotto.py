@@ -3384,10 +3384,8 @@ class App(tk.Tk):
 
     def _cambia_zoom_interfaccia(self, passo=0):
         """Ctrl+piu'/Ctrl+meno/Ctrl+Shift+0: ingrandisce, riduce o ripristina l'interfaccia."""
-        if passo == 0:
-            nuovo = ZOOM_INTERFACCIA_DEFAULT
-        else:
-            nuovo = self._zoom_interfaccia + passo
+        nuovo = (ZOOM_INTERFACCIA_DEFAULT if passo == 0
+                 else self._zoom_interfaccia + passo)
         nuovo = max(ZOOM_INTERFACCIA_MIN, min(ZOOM_INTERFACCIA_MAX, nuovo))
         if nuovo == self._zoom_interfaccia:
             return

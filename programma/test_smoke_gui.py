@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Smoke test della finestra reale: apre la GUI su dati temporanei e salva tre screenshot in TEMP.
+"""Smoke test della finestra reale: apre la GUI su dati temporanei e salva cinque screenshot in TEMP.
 
 Esecuzione:  python -m unittest test_smoke_gui -v
 
 Non fa parte di avvia_test.bat (che resta senza finestre) ma viene eseguito da
 verifiche_sviluppo.bat con un avviso. Usa una BASE temporanea (nessun file del programma o
 dell'utente viene toccato); senza desktop o senza un modo di catturare lo schermo si salta
-dichiarandolo. Gli screenshot (Percorsi, elenco prove popolato e finestra di conferma
-dell'import) vengono salvati nella cartella temporanea del sistema, i percorsi sono stampati
+dichiarandolo. Gli screenshot (Percorsi, elenco prove popolato, conferma dell'import,
+ripristino elenco studenti da backup, statistiche del lotto) vengono salvati nella cartella
+temporanea del sistema, i percorsi sono stampati
 e in TEMP restano solo i piu' recenti. Su Windows la cattura di ogni finestra usa PrintWindow
 (funziona anche se un'altra applicazione e' in primo piano), con il fattore di scala DPI.
 """
@@ -191,11 +192,9 @@ def _pulisci_screenshot_vecchi(cartella, massimo=5):
 
     rimossi = 0
     for vecchio in sorted(file, key=_data, reverse=True)[massimo:]:
-        try:
+        with contextlib.suppress(OSError):
             vecchio.unlink()
             rimossi += 1
-        except OSError:
-            pass
     return rimossi
 
 

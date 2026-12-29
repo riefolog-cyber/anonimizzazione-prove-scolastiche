@@ -1,4 +1,0 @@
-# Elenco degli studenti della classe (uno per riga, nome e cognome).
-# Esempio interamente inventato: resta solo sul computer del docente.
-Mario Rossi
-Giulia Bianchi

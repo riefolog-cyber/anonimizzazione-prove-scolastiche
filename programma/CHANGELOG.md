@@ -2,6 +2,27 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.44.2
+
+- **`pubblica.bat` piu' robusto**: se non ci sono modifiche da salvare il commit viene saltato
+  (prima la pubblicazione si fermava con "Commit non riuscito"), il tag si crea solo se manca e
+  la pubblicazione prosegue con push e riepilogo: ripetere il doppio clic su un albero gia'
+  pubblicato non fallisce piu'.
+- **Test di guardia su struttura e igiene**: `demo/` ed `esempio/` non devono contenere uscite
+  generate, `impostazioni_gui.json` deve restare in `.gitignore` e mai tracciato da git, la
+  versione deve essere la stessa in `comuni.VERSIONE`, `README.md` e nel titolo piu' recente di
+  `CHANGELOG.md`; verificato anche che `pubblica.bat` gestisca commit vuoto e tag esistente.
+- **Analisi statica piu' severa**: regole ruff estese con `ARG` e `PERF`; `SIM108` non e' piu'
+  esclusa (ternario in `profili.py` e `gui_lotto.py`) e i due `try/except` dentro i cicli di
+  `crea_archivio.py` e `test_smoke_gui.py` usano `contextlib.suppress`.
+- **Meno duplicati tra gli esempi**: rimossi `esempio/classe.txt` (non usato dal flusso a file
+  singolo) e `esempio/prova_sintetica.png` (byte identico a `demo/prove/prova_1.png`); il README
+  indica dove si trova la foto.
+- **Igiene**: `.gitignore` copre anche `.pytest_cache/` e `.vulture_cache/`, e la copia zip del
+  progetto (`crea_archivio.py`) le esclude come già fa con `__pycache__` e `.ruff_cache`;
+  allineata la docstring di `test_smoke_gui.py` (cinque screenshot, non tre).
+- **Test**: 161 test di logica + 56 GUI.
+
 ## 0.44.1
 
 - **Pulizia della cartella del progetto**: rimosse le uscite di esempio del vecchio flusso a

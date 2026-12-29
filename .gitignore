@@ -2,6 +2,8 @@
 __pycache__/
 *.pyc
 .ruff_cache/
+.pytest_cache/
+.vulture_cache/
 
 # Preferenze locali della GUI (contengono percorsi del computer del docente)
 impostazioni_gui.json

@@ -6,9 +6,8 @@ line-length = 120
 target-version = "py310"
 
 [tool.ruff.lint]
-# Regole estese usate per rilevare errori reali, import inutili, semplificazioni e
-# pattern sospetti. Sono escluse solo due famiglie motivate:
-# - E501: le righe lunghe sono stringhe HTML/CSS e modelli di prompt del formato.
-# - SIM108: in profili.py la forma if/else e' piu' leggibile del ternario.
-select = ["E", "F", "W", "B", "UP", "SIM", "C4", "PIE", "RET"]
-ignore = ["E501", "SIM108"]
+# Regole estese usate per rilevare errori reali, import inutili, semplificazioni,
+# argomenti inutilizzati e pattern sospetti. E' esclusa solo E501: le righe lunghe sono
+# stringhe HTML/CSS e modelli di prompt del formato.
+select = ["E", "F", "W", "B", "UP", "SIM", "C4", "PIE", "RET", "ARG", "PERF"]
+ignore = ["E501"]

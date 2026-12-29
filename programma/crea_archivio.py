@@ -5,12 +5,13 @@ Non usa git e non modifica il progetto: legge i file del progetto e scrive uno z
 "archivi/" (oppure nel percorso indicato con --uscita). Nella struttura normale (cartella
 principale con avvia_gui.bat e sottocartella programma/) l'archivio contiene avvia_gui.bat
 e programma/: estratto, il progetto riparte con un doppio clic sullo stesso .bat.
-Restano fuori le cache (__pycache__, .ruff_cache), i file locali (impostazioni_gui.json,
-*.autosave, *.pyc), i temporanei e la cartella archivi/. Gli archivi gia' creati non
-vengono toccati.
+Restano fuori le cache (__pycache__, .ruff_cache, .pytest_cache, .vulture_cache), i file
+locali (impostazioni_gui.json, *.autosave, *.pyc), i temporanei e la cartella archivi/.
+Gli archivi gia' creati non vengono toccati.
 """
 
 import argparse
+import contextlib
 import io
 import sys
 import time
@@ -20,8 +21,8 @@ from pathlib import Path
 from comuni import VERSIONE, scrivi_bytes_sicuro
 
 CARTELLA_ARCHIVI = "archivi"
-NOMI_ESCLUSI = {".git", "__pycache__", ".ruff_cache", CARTELLA_ARCHIVI,
-                "impostazioni_gui.json", "Thumbs.db", "desktop.ini"}
+NOMI_ESCLUSI = {".git", "__pycache__", ".ruff_cache", ".pytest_cache", ".vulture_cache",
+                CARTELLA_ARCHIVI, "impostazioni_gui.json", "Thumbs.db", "desktop.ini"}
 SUFFISSI_ESCLUSI = (".pyc", ".pyo", ".autosave", ".zip")
 PREFISSI_ESCLUSI = (".tmp-", "~$")
 PREFISSO_ARCHIVIO = "progetto-"
@@ -85,11 +86,9 @@ def pota_archivi(cartella, massimo=MAX_ARCHIVI):
 
     rimossi = 0
     for vecchio in sorted(file, key=_data, reverse=True)[massimo:]:
-        try:
+        with contextlib.suppress(OSError):
             vecchio.unlink()
             rimossi += 1
-        except OSError:
-            pass
     return rimossi
 
 
