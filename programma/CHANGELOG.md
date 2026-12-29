@@ -4,11 +4,20 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.14](#04414) · [0.44.13](#04413) · [0.44.12](#04412) · [0.44.11](#04411) ·
-[0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) · [0.44.7](#0447) · [0.44.6](#0446) ·
-[0.44.5](#0445)
+Ultime versioni: [0.44.15](#04415) · [0.44.14](#04414) · [0.44.13](#04413) · [0.44.12](#04412) ·
+[0.44.11](#04411) · [0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) · [0.44.7](#0447) ·
+[0.44.6](#0446)
 
-Le versioni precedenti (dalla 0.44.4 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.44.5 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.15
+
+- **CI aggiornata a Node.js 24 (`actions/checkout@v7`, `actions/setup-python@v7`)**: rimossi i
+  warning di deprecazione Node.js 20 da tutti i job GitHub Actions (Linux e Windows).
+- **Test OCR e PDF scansionati reali in CI Linux**: installati `tesseract-ocr`,
+  `tesseract-ocr-ita` e `poppler-utils` in `.github/workflows/ci.yml` e aggiunti i test di
+  integrazione `test_ocr_reale_su_immagine_demo` e `test_ocr_reale_su_pdf_scansionato_esempio`.
+- **Test**: 176 test di logica (0 saltati su Linux CI) + 65 GUI + `ruff`.
 
 ## 0.44.14
 

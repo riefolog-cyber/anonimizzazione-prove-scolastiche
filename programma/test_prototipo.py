@@ -2267,6 +2267,28 @@ class TestEstrazione(unittest.TestCase):
         if strumenti_disponibili()["ocr"]:
             self.assertIn("tesseract", versioni_strumenti())
 
+    def test_ocr_reale_su_immagine_demo(self):
+        from estrai_testo import strumenti_disponibili
+        if not strumenti_disponibili()["ocr"]:
+            self.skipTest("Tesseract OCR non installato")
+        risultato = estrai_testo(BASE_PROGETTO / "demo" / "prove" / "prova_1.png")
+        self.assertTrue(risultato.ocr_usato)
+        self.assertEqual(risultato.tipo, "immagine OCR")
+        self.assertGreater(len(risultato.testo.strip()), 20)
+        self.assertIsNotNone(risultato.confidenza_media)
+
+    def test_ocr_reale_su_pdf_scansionato_esempio(self):
+        from estrai_testo import strumenti_disponibili
+        strumenti = strumenti_disponibili()
+        if not (strumenti["ocr"] and strumenti["pdf"]):
+            self.skipTest("Tesseract OCR o Poppler non installati")
+        risultato = estrai_testo(
+            BASE_PROGETTO / "esempio" / "prova_sintetica_scansionata.pdf")
+        self.assertTrue(risultato.ocr_usato)
+        self.assertEqual(risultato.tipo, "PDF scansionato OCR")
+        self.assertGreaterEqual(risultato.pagine, 1)
+        self.assertGreater(len(risultato.testo.strip()), 20)
+
     def test_formato_non_supportato(self):
         with tempfile.TemporaryDirectory() as tmp:
             percorso = Path(tmp) / "prova.xyz"
@@ -2843,7 +2865,8 @@ class TestStruttura(unittest.TestCase):
         self.assertTrue(workflow.is_file(), "manca .github/workflows/ci.yml")
         testo = workflow.read_text(encoding="utf-8")
         for voce in ("test_prototipo", "test_gui", "xvfb-run", "windows-latest",
-                     "libreoffice-calc", "ruff check"):
+                     "libreoffice-calc", "tesseract-ocr", "poppler-utils",
+                     "actions/checkout@v7", "actions/setup-python@v7", "ruff check"):
             self.assertIn(voce, testo, f"CI mancante di {voce}")
 
     def test_avvio_entra_in_programma(self):

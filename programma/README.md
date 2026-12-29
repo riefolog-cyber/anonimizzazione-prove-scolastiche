@@ -8,7 +8,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.14** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.15** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Indice
 
@@ -559,7 +559,7 @@ marcatore `.lotto-docente`.
 Tutti i comandi si lanciano dalla cartella `programma/` (es. `cd programma`).
 
 ```bash
-python -m unittest test_prototipo -v    # 174 test di logica
+python -m unittest test_prototipo -v    # 176 test di logica
 python -m unittest test_gui -v          # 65 test dell'interfaccia (finestra nascosta)
 python -m unittest test_smoke_gui -v    # smoke test della finestra vera (a parte, vede il desktop)
 ```
@@ -598,10 +598,10 @@ finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
 escludendo solo E501 (stringhe HTML/CSS e modelli di prompt). Ad ogni push e pull request
 su `main`, il workflow GitHub Actions `.github/workflows/ci.yml` esegue automaticamente
 `test_prototipo`, `test_gui` (con `xvfb-run` su Linux) e `ruff check --no-cache .` su
-Linux (`ubuntu-latest`, Python 3.11 e 3.13, con `libreoffice-calc` per eseguire anche il
-test reale di lettura `.xlsx`) e su Windows (`windows-latest`, Python 3.13).
+Linux (`ubuntu-latest`, Python 3.11 e 3.13, con `libreoffice-calc`, `tesseract-ocr` e
+`poppler-utils` per eseguire anche i test reali di lettura `.xlsx`, OCR e PDF scansionati) e su Windows (`windows-latest`, Python 3.13).
 
-174 test di logica (pochi secondi) + 65 test GUI (saltati se non c'è un desktop):
+176 test di logica (pochi secondi) + 65 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e

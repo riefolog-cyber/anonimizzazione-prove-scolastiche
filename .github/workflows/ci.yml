@@ -15,15 +15,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Installa xvfb, tk e libreoffice-calc per i test
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb tk libreoffice-calc
+      - name: Installa xvfb, tk, libreoffice-calc, tesseract e poppler
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb tk libreoffice-calc tesseract-ocr tesseract-ocr-ita poppler-utils
 
       - name: Installa strumenti di sviluppo
         run: python -m pip install --upgrade pip && python -m pip install -r programma/requirements-dev.txt
@@ -45,10 +45,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
