@@ -6,6 +6,7 @@ Senza desktop/interfaccia i test vengono saltati automaticamente.
 """
 
 import contextlib
+import importlib.util
 import json
 import os
 import shutil
@@ -1974,6 +1975,84 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
             impostazioni.unlink(missing_ok=True)
+
+    @unittest.skipUnless(importlib.util.find_spec("cryptography") is not None,
+                         "cryptography non installato")
+    def test_cifra_decifra_aggiorna_elenco(self):
+        uscita = self.tmp / "uscita-cifra-gui"
+        lotto.elabora_lotto(self.tmp / "prove", classe=self.tmp / "classe.txt",
+                            uscita=uscita, log=lambda *_a: None)
+        app = self._nuova_app()
+        try:
+            app.var_uscita.set(str(uscita))
+            app._aggiorna_tabella()
+            self.assertGreater(len(app.tree.get_children()), 0)
+            with mock.patch.object(self.gui.simpledialog, "askstring", return_value="segreta123"):
+                app._cifra_mappa()
+            self.assertEqual(len(app.tree.get_children()), 0)
+            self.assertIn("cifrata", app.lbl_stato.cget("text").lower())
+            with mock.patch.object(self.gui.simpledialog, "askstring", return_value="segreta123"):
+                app._decifra_mappa()
+            self.assertGreater(len(app.tree.get_children()), 0)
+            self.assertIn("decifrata", app.lbl_stato.cget("text").lower())
+        finally:
+            app.destroy()
+
+    def test_dati_controllo_segnala_nomi_e_residui_insieme(self):
+        uscita = self.tmp / "uscita-controllo-combo"
+        uscita.mkdir(parents=True, exist_ok=True)
+        (uscita / lotto.FILE_BUNDLE).write_text(
+            "Testo con Mario Rossi e contatto mario@scuola.it\n", encoding="utf-8")
+        voci = self.gui.dati_controllo(uscita, classe=self.tmp / "classe.txt")
+        voce = next(v for v in voci if v["titolo"] == "Dati nel file per l'IA")
+        self.assertEqual(voce["livello"], "problema")
+        self.assertIn("Mario Rossi", voce["dettaglio"])
+        self.assertIn("mario@scuola.it", voce["dettaglio"])
+
+    def test_statistiche_etichette_non_sovrappongono_barre(self):
+        uscita = self.tmp / "uscita-stat-overlap"
+        lotto.elabora_lotto(self.tmp / "prove", classe=self.tmp / "classe.txt",
+                            uscita=uscita, log=lambda *_a: None)
+        app = self._nuova_app()
+        try:
+            finestra = self.gui.FinestraStatistiche(app, uscita)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                rettangoli = [
+                    finestra.canvas_stati.bbox(elemento)
+                    for elemento in finestra.canvas_stati.find_all()
+                    if finestra.canvas_stati.type(elemento) == "rectangle"
+                ]
+                min_x_barra = min(r[0] for r in rettangoli if r is not None)
+                for elemento in finestra.canvas_stati.find_all():
+                    if finestra.canvas_stati.type(elemento) != "text":
+                        continue
+                    testo = finestra.canvas_stati.itemcget(elemento, "text")
+                    if testo.isdigit():
+                        continue
+                    riquadro = finestra.canvas_stati.bbox(elemento)
+                    self.assertIsNotNone(riquadro)
+                    self.assertLessEqual(
+                        riquadro[2], min_x_barra,
+                        f"etichetta '{testo}' sovrapposta alla barra ({riquadro[2]} > {min_x_barra})")
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+
+    def test_barra_stato_e_sottotitolo_layout(self):
+        app = self._nuova_app()
+        try:
+            app.update()
+            self.assertEqual(app.lbl_sottotitolo_testata.cget("anchor"), "w")
+            ordine = app.barra_stato.pack_slaves()
+            riservatezza = app.lbl_riservatezza.master
+            self.assertIn(riservatezza, ordine)
+            self.assertIn(app.lbl_stato, ordine)
+            self.assertLess(ordine.index(riservatezza), ordine.index(app.lbl_stato))
+        finally:
+            app.destroy()
 
 
 if __name__ == "__main__":

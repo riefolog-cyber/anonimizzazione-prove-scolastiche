@@ -145,7 +145,7 @@ def escludi_prova(uscita, codice):
     attuale = _file_revisione(revisione, codice)
     if not attuale.exists():
         return False
-    attuale.rename(revisione / f"{codice}.txt{SUFFISSO_ESCLUSO}")
+    attuale.replace(revisione / f"{codice}.txt{SUFFISSO_ESCLUSO}")
     return True
 
 
@@ -157,7 +157,7 @@ def reintegra_prova(uscita, codice):
     escluso = revisione / f"{codice}.txt{SUFFISSO_ESCLUSO}"
     if not escluso.exists():
         return False
-    escluso.rename(_file_revisione(revisione, codice))
+    escluso.replace(_file_revisione(revisione, codice))
     return True
 
 
@@ -1131,8 +1131,10 @@ def _correggi_duplicati(mappa):
                 riga["nota_abbinamento"] = f"{nota}; {avviso}" if nota else avviso
 
 
-def _estrai_sicuro(prova, lingua_ocr):
+def _estrai_sicuro(prova, lingua_ocr, annulla=None):
     """Estrae il testo di una prova senza propagare l'eccezione (una prova rotta non blocca il lotto)."""
+    if annulla is not None and annulla():
+        return None, None
     try:
         return estrai_testo(prova, lingua_ocr=lingua_ocr), None
     except Exception as errore:  # noqa: BLE001 - una prova rotta non deve fermare le altre
@@ -1224,11 +1226,11 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
         if len(da_estrarre) > 1:
             lavoratori = min(MAX_ESTRAZIONI_PARALLELE, len(da_estrarre))
             with ThreadPoolExecutor(max_workers=lavoratori) as pool:
-                risultati = list(pool.map(lambda voce: (voce, _estrai_sicuro(voce[1], lingua_ocr)),
+                risultati = list(pool.map(lambda voce: (voce, _estrai_sicuro(voce[1], lingua_ocr, annulla)),
                                           da_estrarre))
         else:
             voce = da_estrarre[0]
-            risultati = [(voce, _estrai_sicuro(voce[1], lingua_ocr))]
+            risultati = [(voce, _estrai_sicuro(voce[1], lingua_ocr, annulla))]
 
     # Salvataggio del testo originale estratto, per il confronto (diff) successivo.
     # Le estrazioni precedenti vengono conservate: si aggiungono in coda le nuove.
@@ -1239,9 +1241,9 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
         cartella_revisione.mkdir(parents=True, exist_ok=True)
         parti = []
         for (_indice, percorso_prova), (estrazione, errore) in risultati:
-            if errore:
+            if errore or estrazione is None:
                 continue
-            parti.append(f"===== {Path(percorso_prova).name} =====\n{estrazione}\n")
+            parti.append(f"===== {Path(percorso_prova).name} =====\n{estrazione.testo}\n")
         if parti:
             percorso_originale = cartella_revisione / "testo_originale.txt"
             precedente = ""

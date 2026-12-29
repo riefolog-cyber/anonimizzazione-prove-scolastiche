@@ -710,7 +710,9 @@ class TestLotto(unittest.TestCase):
     def test_testo_originale_conserva_estrazioni_precedenti(self):
         self._elabora()
         originale = self.uscita / "revisione" / "testo_originale.txt"
-        self.assertIn("a.txt", originale.read_text(encoding="utf-8"))
+        contenuto_iniziale = originale.read_text(encoding="utf-8")
+        self.assertIn("a.txt", contenuto_iniziale)
+        self.assertNotIn("RisultatoEstrazione(", contenuto_iniziale)
         (self.base / "prove" / "c.txt").write_text(
             "Nome: Luca Verdi\nTema: prova aggiunta.\n", encoding="utf-8")
         self._elabora()
@@ -718,6 +720,47 @@ class TestLotto(unittest.TestCase):
         self.assertIn("a.txt", contenuto)
         self.assertIn("b.txt", contenuto)
         self.assertIn("c.txt", contenuto)
+        self.assertNotIn("RisultatoEstrazione(", contenuto)
+
+    def test_testo_originale_contiene_testo_estratto_non_repr(self):
+        self._elabora()
+        originale = self.uscita / "revisione" / "testo_originale.txt"
+        contenuto = originale.read_text(encoding="utf-8")
+        self.assertIn("Nome: Mario Rossi", contenuto)
+        self.assertIn("Nome: Giulia Bianchi", contenuto)
+        self.assertNotIn("RisultatoEstrazione", contenuto)
+
+    def test_elabora_lotto_annulla_interrompe_estrazione(self):
+        chiamate = []
+        originale_estrai = lotto.estrai_testo
+
+        def estrai_contata(percorso, lingua_ocr=None):
+            chiamate.append(Path(percorso).name)
+            return originale_estrai(percorso, lingua_ocr=lingua_ocr)
+
+        with (
+            mock.patch.object(lotto, "estrai_testo", side_effect=estrai_contata),
+            self.assertRaisesRegex(RuntimeError, "annullata"),
+        ):
+            lotto.elabora_lotto(
+                self.base / "prove", classe=self.base / "classe.txt",
+                uscita=self.uscita, annulla=lambda: True, log=lambda *_a: None)
+        self.assertEqual(chiamate, [])
+
+    def test_escludi_e_reintegra_con_residuo(self):
+        self._elabora()
+        codice = lotto.leggi_mappa(self.uscita / lotto.FILE_MAPPA)["a.txt"]["codice"]
+        revisione = self.uscita / "revisione"
+        escluso = revisione / f"{codice}.txt{lotto.SUFFISSO_ESCLUSO}"
+        escluso.write_text("residuo vecchio", encoding="utf-8")
+        self.assertTrue(lotto.escludi_prova(self.uscita, codice))
+        self.assertTrue(escluso.is_file())
+        self.assertNotEqual(escluso.read_text(encoding="utf-8"), "residuo vecchio")
+        attivo = revisione / f"{codice}.txt"
+        attivo.write_text("residuo attivo", encoding="utf-8")
+        self.assertTrue(lotto.reintegra_prova(self.uscita, codice))
+        self.assertTrue(attivo.is_file())
+        self.assertNotEqual(attivo.read_text(encoding="utf-8"), "residuo attivo")
 
     def test_testo_originale_non_sovrascritto_se_troppo_grande(self):
         self._elabora()

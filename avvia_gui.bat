@@ -1,5 +1,6 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
+set "PYTHONDONTWRITEBYTECODE=1"
 rem I file del programma (codice, dati demo, guide) stanno nella cartella "programma"
 rem accanto a questo .bat: si entra li' per avviare la finestra.
 cd /d "%~dp0programma"

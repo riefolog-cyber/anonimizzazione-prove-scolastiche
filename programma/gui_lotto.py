@@ -22,6 +22,7 @@ import traceback
 from html import escape as html_escape
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import font as tkfont
 
 import anonimizza
 import estrai_testo
@@ -1204,27 +1205,38 @@ class FinestraStatistiche(tk.Toplevel):
         canvas.pack(fill="x", pady=(0, 12))
         return canvas
 
-    def _disegna_barre(self, canvas, dati, colore):
-        """Barre orizzontali con etichetta e valore, disegnate su Canvas."""
+    def _disegna_barre(self, canvas, dati, colore, x_barra=None):
+        """Barre orizzontali con etichetta e valore, disegnate su Canvas senza sovrapposizioni."""
         canvas.delete("all")
-        canvas.configure(height=14 + self.PASSO_RIGA * max(1, len(dati)))
+        font_et = tkfont.Font(root=self, font=FONT_PICCOLO)
+        font_val = tkfont.Font(root=self, font=FONT_PICCOLO_BOLD)
+        altezza_testo = font_et.metrics("linespace")
+        max_et = max((font_et.measure(etichetta) for etichetta, _valore in dati), default=0)
+        max_val = max((font_val.measure(str(valore)) for _etichetta, valore in dati), default=0)
+        if x_barra is None:
+            x_barra = max(self.LARGHEZZA_ETICHETTA, 10 + max_et + 14)
+        altezza_barra = max(14, int(altezza_testo * 0.85))
+        passo = max(self.PASSO_RIGA, altezza_testo + 10)
+        larghezza_tot = x_barra + self.LARGHEZZA_BARRA + 10 + max_val + 16
+        canvas.configure(width=larghezza_tot, height=16 + passo * max(1, len(dati)))
         massimo = max((valore for _etichetta, valore in dati), default=0) or 1
         for indice, (etichetta, valore) in enumerate(dati):
-            y = 8 + indice * self.PASSO_RIGA
-            canvas.create_text(8, y + 7, text=etichetta, anchor="w",
+            y = 8 + indice * passo
+            y_centro = y + altezza_barra / 2
+            canvas.create_text(10, y_centro, text=etichetta, anchor="w",
                                font=FONT_PICCOLO, fill=COLORI["testo"])
             canvas.create_rectangle(
-                self.LARGHEZZA_ETICHETTA, y,
-                self.LARGHEZZA_ETICHETTA + self.LARGHEZZA_BARRA, y + 14,
+                x_barra, y,
+                x_barra + self.LARGHEZZA_BARRA, y + altezza_barra,
                 fill=COLORI["superficie_alt"], outline=COLORI["bordo"])
             if valore:
                 lunghezza = max(2, int(valore / massimo * self.LARGHEZZA_BARRA))
                 canvas.create_rectangle(
-                    self.LARGHEZZA_ETICHETTA, y,
-                    self.LARGHEZZA_ETICHETTA + lunghezza, y + 14,
+                    x_barra, y,
+                    x_barra + lunghezza, y + altezza_barra,
                     fill=colore, outline=colore)
             canvas.create_text(
-                self.LARGHEZZA_ETICHETTA + self.LARGHEZZA_BARRA + 10, y + 7,
+                x_barra + self.LARGHEZZA_BARRA + 10, y_centro,
                 text=str(valore), anchor="w", font=FONT_PICCOLO_BOLD,
                 fill=COLORI["testo_tenue"])
 
@@ -1253,20 +1265,25 @@ class FinestraStatistiche(tk.Toplevel):
                 f"{riepilogo['confermati']} confermate, {riepilogo['modificati']} modificate")
         self.lbl_riepilogo.configure(text="\n".join(righe))
 
-        self._disegna_barre(self.canvas_stati, [
+        barre_stati = [
             ("Pronta per la revisione", dati["pronta"]),
             ("Da abbinare", dati["da_abbinare"]),
             ("Esclusa dal lotto", dati["esclusa"]),
             ("Manca il testo", dati["mancante"]),
-        ], COLORI["ok"])
-
+        ]
         gruppi = self._gruppi_voti(riepilogo["voti_docente"] if riepilogo else [])
         if gruppi:
             dati_barre = [(f"voto {trascodifica._formatta_voto(voto)}", numero)
                           for voto, numero in sorted(gruppi.items())]
         else:
             dati_barre = [("Nessun voto del docente", 0)]
-        self._disegna_barre(self.canvas_voti, dati_barre, COLORI["primario"])
+        font_et = tkfont.Font(root=self, font=FONT_PICCOLO)
+        max_et = max(
+            (font_et.measure(etichetta) for etichetta, _valore in barre_stati + dati_barre),
+            default=0)
+        x_barra = max(self.LARGHEZZA_ETICHETTA, 10 + max_et + 14)
+        self._disegna_barre(self.canvas_stati, barre_stati, COLORI["ok"], x_barra=x_barra)
+        self._disegna_barre(self.canvas_voti, dati_barre, COLORI["primario"], x_barra=x_barra)
         _mano_sui_pulsanti(self)
 
     def _esporta_html(self):
@@ -1942,15 +1959,16 @@ def dati_controllo(uscita, classe=None, proponi_voto=None, elenco=None):
             except (OSError, ValueError, RuntimeError):
                 classe_leggibile = False
         residui = anonimizza.dati_personali_residui(testo_bundle)
-        if nomi:
-            elenco = ", ".join(nomi[:4]) + (" ..." if len(nomi) > 4 else "")
+        if nomi or residui:
+            parti = []
+            if nomi:
+                elenco_nomi = ", ".join(nomi[:4]) + (" ..." if len(nomi) > 4 else "")
+                parti.append(f"Nomi della classe nel file: {elenco_nomi}")
+            if residui:
+                esempi = ", ".join(f"{categoria}: {valore}" for categoria, valore in residui[:3])
+                parti.append(f"Dati personali residui: {esempi}")
             aggiungi("problema", "Dati nel file per l'IA",
-                     "Nomi della classe nel file: " + elenco + ".",
-                     "Correggi revisione/, rigenera il punto 2.")
-        elif residui:
-            esempi = ", ".join(f"{categoria}: {valore}" for categoria, valore in residui[:3])
-            aggiungi("problema", "Dati nel file per l'IA",
-                     f"Dati personali residui: {esempi}.",
+                     "; ".join(parti) + ".",
                      "Correggi revisione/, rigenera il punto 2.")
         elif not classe_leggibile:
             aggiungi("attenzione", "Dati nel file per l'IA",
@@ -2949,7 +2967,7 @@ class App(tk.Tk):
         marchio.create_text(27, 27, text="PA", fill=COLORI["primario_scuro"],
                             font=FONT_BADGE)
         titolo = tk.Frame(testata, bg=COLORI["primario_scuro"])
-        titolo.grid(row=0, column=1, sticky="w", pady=14)
+        titolo.grid(row=0, column=1, sticky="ew", pady=14, padx=(0, 10))
         riga_titolo = tk.Frame(titolo, bg=COLORI["primario_scuro"])
         riga_titolo.pack(anchor="w")
         self.lbl_titolo_prove = tk.Label(riga_titolo, text="Prove", bg=COLORI["primario_scuro"],
@@ -2965,8 +2983,13 @@ class App(tk.Tk):
                  highlightbackground=COLORI["testata_bordo"]).pack(side="left", padx=(12, 0))
         self.lbl_sottotitolo_testata = tk.Label(
             titolo, text="Anonimizza in locale, rivedi le prove, prepara il file per l'IA e la tabella dei voti.",
-            bg=COLORI["primario_scuro"], fg=COLORI["testata_testo"], font=FONT_PICCOLO)
-        self.lbl_sottotitolo_testata.pack(anchor="w", pady=(3, 0))
+            bg=COLORI["primario_scuro"], fg=COLORI["testata_testo"], font=FONT_PICCOLO,
+            anchor="w", justify="left")
+        self.lbl_sottotitolo_testata.pack(fill="x", anchor="w", pady=(3, 0))
+        titolo.bind(
+            "<Configure>",
+            lambda evento: self.lbl_sottotitolo_testata.configure(
+                wraplength=max(120, evento.width - 8)))
         self.chip_ocr = tk.Label(testata, text="", font=FONT_CHIP, padx=12, pady=6,
                                  fg="#FFFFFF", cursor="hand2", bd=0, highlightthickness=1,
                                  highlightbackground=COLORI["testata_bordo"],
@@ -3350,7 +3373,7 @@ class App(tk.Tk):
             if compatta:
                 self.lbl_sottotitolo_testata.pack_forget()
             else:
-                self.lbl_sottotitolo_testata.pack(anchor="w", pady=(3, 0))
+                self.lbl_sottotitolo_testata.pack(fill="x", anchor="w", pady=(3, 0))
             for etichetta in (self.lbl_titolo_prove, self.lbl_titolo_anonimizzate):
                 etichetta.configure(font=("Segoe UI Semibold", 19) if compatta else FONT_TITOLO)
         for etichetta in self._sottotitoli_card:
@@ -4057,12 +4080,8 @@ class App(tk.Tk):
         self.barra_stato = barra
         barra.grid(row=2, column=0, sticky="ew")
         tk.Frame(barra, bg=COLORI["accento"], width=6).pack(side="left", fill="y")
-        self.lbl_stato = tk.Label(barra, text="Pronto", bg=COLORI["primario_scuro"],
-                                  fg=COLORI["barra_testo"], font=FONT_BASE, anchor="w",
-                                  padx=12, pady=8)
-        self.lbl_stato.pack(side="left", fill="x", expand=True)
         riservatezza = tk.Frame(barra, bg=COLORI["primario_scuro"])
-        riservatezza.pack(side="right", padx=(0, 12))
+        riservatezza.pack(side="right", padx=(8, 12))
         tk.Label(riservatezza, text="●", bg=COLORI["primario_scuro"], fg=COLORI["barra_ok"],
                  font=FONT_PICCOLO).pack(side="left", padx=(0, 4))
         self.lbl_riservatezza = tk.Label(
@@ -4070,6 +4089,10 @@ class App(tk.Tk):
             bg=COLORI["primario_scuro"], fg=COLORI["barra_testo_tenue"],
             font=FONT_PICCOLO_BOLD, pady=7)
         self.lbl_riservatezza.pack(side="left")
+        self.lbl_stato = tk.Label(barra, text="Pronto", bg=COLORI["primario_scuro"],
+                                  fg=COLORI["barra_testo"], font=FONT_BASE, anchor="w",
+                                  padx=12, pady=8)
+        self.lbl_stato.pack(side="left", fill="x", expand=True)
         self.progresso = ttk.Progressbar(barra, mode="indeterminate", length=130,
                                          style="Sottile.Horizontal.TProgressbar")
 
@@ -4333,7 +4356,7 @@ class App(tk.Tk):
         else:
             messagebox.showinfo(
                 "Testo mancante",
-                f"Il testo {codice}.txt non e' piu' presente in revisione/: riscansione l'elenco.")
+                f"Il testo {codice}.txt non e' piu' presente in revisione/: riscansiona l'elenco.")
 
     def _dopo_sostituzione_blocco(self):
         """Dopo una sostituzione in blocco: elenco aggiornato e conferma revisione da ridare."""
@@ -4492,6 +4515,10 @@ class App(tk.Tk):
         except (OSError, RuntimeError) as errore:
             messagebox.showerror("Cifratura non riuscita", str(errore))
             return
+        self._cache_mappa = (None, {})
+        self._aggiorna_tabella()
+        self._aggiorna_stepper()
+        self._stato(f"Mappa cifrata in {destinazione.name}: la mappa in chiaro e' stata rimossa.")
         messagebox.showinfo("Mappa cifrata", f"File creato: {destinazione.name}\n"
                             "La mappa in chiaro e' stata rimossa.\n"
                             "Conserva la password: senza di essa non potrai decifrare la mappa.")
@@ -4505,6 +4532,10 @@ class App(tk.Tk):
         except (OSError, RuntimeError) as errore:
             messagebox.showerror("Decifratura non riuscita", str(errore))
             return
+        self._cache_mappa = (None, {})
+        self._aggiorna_tabella()
+        self._aggiorna_stepper()
+        self._stato(f"Mappa decifrata: {destinazione.name}.")
         messagebox.showinfo("Mappa decifrata", f"File ripristinato: {destinazione.name}")
 
     def _mostra_diff(self):
@@ -4514,9 +4545,7 @@ class App(tk.Tk):
         if not originale.is_file():
             messagebox.showinfo("File mancante", "Esegui prima il punto 1) 'Anonimizza le prove'.")
             return
-        anonimi = (sorted(p for p in cartella_rev.glob("*.txt")
-                          if p.name not in ("testo_originale.txt", "rapporto_revisione.txt"))
-                   if cartella_rev.is_dir() else [])
+        anonimi = lotto.testi_revisione(uscita)
         try:
             testo_orig = leggi_testo_limitato(originale, MAX_TESTO_DIFF, "testo originale")
             totale = len(testo_orig.encode("utf-8"))
@@ -5274,15 +5303,15 @@ class App(tk.Tk):
         self._stato(messaggio)
         if progresso:
             self.progresso.configure(mode="determinate", maximum=100, value=0)
-            self.progresso.pack(side="right", padx=(0, 8), pady=5)
+            self.progresso.pack(side="right", padx=(0, 8), pady=5, before=self.lbl_stato)
             if not hasattr(self, "_btn_annulla"):
                 self._btn_annulla = ttk.Button(self.barra_stato, text="Annulla",
                                                style="Pericolo.TButton",
                                                command=self._richiedi_annulla)
-            self._btn_annulla.pack(side="right", padx=(0, 8), pady=5)
+            self._btn_annulla.pack(side="right", padx=(0, 8), pady=5, before=self.lbl_stato)
         else:
             self.progresso.configure(mode="indeterminate")
-            self.progresso.pack(side="right", padx=(0, 8), pady=5)
+            self.progresso.pack(side="right", padx=(0, 8), pady=5, before=self.lbl_stato)
             self.progresso.start(12)
 
         risultati = queue.Queue(maxsize=1)
@@ -5511,7 +5540,7 @@ class App(tk.Tk):
         if not testo:
             messagebox.showwarning(
                 "Risposta mancante",
-                "Incolla la risposta dell'IA nel riquadro qui sopra (oppure usa 'Carica risposta da file...').")
+                "Incolla la risposta dell'IA nel riquadro qui sopra (oppure usa 'Carica da file...').")
             return
         if len(testo.encode("utf-8")) > trascodifica.MAX_DIMENSIONE_RISPOSTA:
             messagebox.showwarning(
@@ -5547,6 +5576,8 @@ class App(tk.Tk):
         if risultato.get("feedback_conservati"):
             testo_esito += f" - {risultato['feedback_conservati']} feedback personalizzati conservati."
         self.lbl_esito.configure(text=testo_esito)
+        self._cache_voti = (None, {})
+        self._aggiorna_tabella()
         self._aggiorna_stepper()
         self._stato(f"Tabella finale pronta: {Path(risultato['uscita']).name} "
                     "(apri con Excel e compila voto_docente, decisione_docente, note_docente).")

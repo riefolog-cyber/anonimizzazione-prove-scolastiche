@@ -4,11 +4,43 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) · [0.44.2](#0442) ·
-[0.44.1](#0441) · [0.44.0](#0440) · [0.43.0](#0430) · [0.42.2](#0422) · [0.42.1](#0421) ·
-[0.42.0](#0420)
+Ultime versioni: [0.44.6](#0446) · [0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) ·
+[0.44.2](#0442) · [0.44.1](#0441) · [0.44.0](#0440) · [0.43.0](#0430) · [0.42.2](#0422) ·
+[0.42.1](#0421)
 
-Le versioni precedenti (dalla 0.41.13 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.42.0 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.6
+
+- **Bug `testo_originale.txt` corretto**: in `lotto.elabora_lotto` veniva scritta la
+  rappresentazione dell'oggetto `RisultatoEstrazione(...)` invece del testo estratto; ora
+  viene scritto `estrazione.testo`, così il confronto **Diff** mostra sempre il testo
+  originale vero.
+- **Annullamento reattivo ed esclusione sicura su Windows**: `_estrai_sicuro` controlla
+  l'eventuale richiesta di annullamento prima di avviare l'estrazione delle prove in coda;
+  `escludi_prova` e `reintegra_prova` usano `.replace()` invece di `.rename()` per evitare
+  `FileExistsError` se esiste già un file residuo.
+- **Grafici delle statistiche senza sovrapposizioni**: in `FinestraStatistiche` le etichette
+  e i valori sono misurati con `tkinter.font.Font`, così le barre partono sempre dopo
+  l'etichetta più lunga (con asse condiviso tra i due grafici) senza tagli né sovrapposizioni
+  a qualsiasi DPI o zoom.
+- **Testata e barra di stato più leggibili**: il sottotitolo della testata ora va a capo con
+  `wraplength` dinamico invece di tagliarsi ai bordi; nella barra di stato l'indicatore
+  "Solo locale" ha priorità di spazio a destra e non viene più coperto dai messaggi lunghi;
+  la barra di avanzamento e il pulsante **Annulla** compaiono alla sua sinistra.
+- **Coerenza GUI e privacy**: dopo **Cifra mappa** / **Decifra mappa** la finestra aggiorna
+  subito elenco prove, barra di avanzamento e barra di stato (niente nomi ancora visibili
+  dopo la cifratura); dopo il punto 3 la colonna del voto nell'elenco prove si aggiorna
+  subito; **Diff** legge solo i file attivi tramite `lotto.testi_revisione`; `dati_controllo`
+  segnala sia i nomi della classe sia eventuali dati personali residui quando compaiono
+  insieme nel file per l'IA (evitando di nascondere il secondo controllo).
+- **Piccole rifiniture**: corretto il refuso "riscansione" → "riscansiona" e allineato il
+  riferimento al pulsante `'Carica da file...'` nel messaggio del punto 3; `avvia_gui.bat`
+  imposta `PYTHONDONTWRITEBYTECODE=1` per non rigenerare `__pycache__` ad ogni avvio.
+- **Test**: 170 test di logica + 60 GUI (aggiunti test di regressione per
+  `testo_originale.txt`, annullamento, `escludi_prova`/`reintegra_prova`, cifra/decifra in
+  GUI, controllo combinato nomi+residui, etichette dei grafici e layout testata/barra di
+  stato).
 
 ## 0.44.5
 
