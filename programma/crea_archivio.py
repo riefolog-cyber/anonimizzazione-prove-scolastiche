@@ -34,9 +34,8 @@ def _da_includere(percorso, base):
     relativo = percorso.relative_to(base)
     if any(parte in NOMI_ESCLUSI for parte in relativo.parts):
         return False
-    if relativo.name.endswith(SUFFISSI_ESCLUSI) or relativo.name.startswith(PREFISSI_ESCLUSI):
-        return False
-    return True
+    return not (relativo.name.endswith(SUFFISSI_ESCLUSI)
+                or relativo.name.startswith(PREFISSI_ESCLUSI))
 
 
 def cartella_progetto():

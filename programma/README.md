@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.1** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Avvio facile con la finestra grafica (consigliato)
 
@@ -285,13 +285,20 @@ bloccare il lotto**.
 ## Demo pronta
 
 Nella cartella `demo/` ci sono due studenti sintetici — `prova_1.png` (foto, letta con OCR)
-e `prova_2.txt` (testo) — più `classe.txt`, `consegna.txt`, `griglia.txt`,
-`risposta_agente.txt` (risposta di esempio di un agente IA) e l'uscita completa in
-`demo/uscita/`. Per rifare la demo: cancella `demo/uscita` (o usa "Svuota lotto…") e ripeti
-i tre passi.
+e `prova_2.txt` (testo) — più `classe.txt`, `consegna.txt`, `griglia.txt` e
+`risposta_agente.txt` (risposta di esempio di un agente IA). L'uscita non è conservata nel
+repository: si crea in `demo/uscita/` al primo passo. Per rifare la demo: cancella
+`demo/uscita` (o usa "Svuota lotto…") e ripeti i tre passi.
 
 Nella cartella `esempio/` c'è invece la stessa prova sintetica in quattro formati
-(`.txt`, PDF con testo, PDF scansionato, PNG) con le uscite del vecchio flusso a file singolo.
+(`.txt`, PDF con testo, PDF scansionato, PNG) con `classe.txt`, `consegna.txt`, `griglia.txt`
+e `elenco_locale.txt` per il vecchio flusso a file singolo. Anche qui le uscite non sono
+conservate nel repository e si rigenerano con:
+
+```bash
+python anonimizza.py esempio/prova_sintetica.txt --elenco esempio/elenco_locale.txt \
+    --consegna esempio/consegna.txt --griglia esempio/griglia.txt --uscita esempio/uscita
+```
 
 ## Uso da terminale (stesse funzioni della GUI)
 
@@ -497,8 +504,8 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `test_prototipo.py` | test automatici (solo libreria standard) |
 | `test_gui.py` | test automatici dell'interfaccia grafica (finestra nascosta) |
 | `test_smoke_gui.py` | smoke test della finestra reale con cinque screenshot in TEMP e pulizia dei vecchi (lo esegue anche `verifiche_sviluppo.bat`) |
-| `demo/` | prova dimostrativa pronta: due studenti sintetici, uscita completa |
-| `esempio/` | esempi del flusso a file singolo (4 formati) |
+| `demo/` | prova dimostrativa pronta: due studenti sintetici (l'uscita si crea al primo passo) |
+| `esempio/` | esempi del flusso a file singolo (4 formati, senza uscite) |
 | `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
 | `profili/` | profili di valutazione pronti (es. `Tema argomentativo/`) |
 | `requirements.txt` | Pillow e cryptography (opzionali, consigliati) |

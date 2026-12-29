@@ -2,6 +2,22 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.44.1
+
+- **Pulizia della cartella del progetto**: rimosse le uscite di esempio del vecchio flusso a
+  file singolo (`esempio/uscita/`, `esempio/uscita-immagine/`, `esempio/uscita-pdf-scansionato/`,
+  `esempio/uscita-pdf-testo/`): restano le quattro prove di esempio con le loro configurazioni
+  (`classe.txt`, `consegna.txt`, `griglia.txt`, `elenco_locale.txt`) e il README spiega come
+  rigenerare le uscite in una riga. Aggiornato il README anche sulla demo: `demo/uscita/` nasce
+  al primo passo e non sta nel repository. Rimossi cache e preferenze locali (`__pycache__`,
+  `.ruff_cache`, `impostazioni_gui.json` con i percorsi del computer del docente) e compattato
+  `.git` con `git gc` (oggetti sciolti e alberi pendenti).
+- **Analisi statica di nuovo senza rilievi**: `_da_includere` in `crea_archivio.py` restituisce
+  direttamente la condizione negata (ruff SIM103), cosi' `ruff check .` e il test di igiene
+  tornano verdi.
+- **`.bat` coerenti**: `verifiche_sviluppo.bat` termina con un ritorno a capo come gli altri
+  `.bat` della cartella (fine riga CRLF).
+
 ## 0.44.0
 
 - **Cartella del progetto riorganizzata**: nella cartella principale resta solo
