@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.10** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.11** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Indice
 
@@ -594,7 +594,8 @@ finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
 `pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET, ARG, PERF),
 escludendo solo E501 (stringhe HTML/CSS e modelli di prompt). Ad ogni push e pull request
 su `main`, il workflow GitHub Actions `.github/workflows/ci.yml` esegue automaticamente
-`test_prototipo` e `ruff check --no-cache .` su Python 3.11 e 3.13.
+`test_prototipo`, `test_gui` (con `xvfb-run` su Linux) e `ruff check --no-cache .` su
+Linux (`ubuntu-latest`, Python 3.11 e 3.13) e su Windows (`windows-latest`, Python 3.13).
 
 174 test di logica (pochi secondi) + 65 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,

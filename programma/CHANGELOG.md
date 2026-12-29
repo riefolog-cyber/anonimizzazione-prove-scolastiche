@@ -4,11 +4,22 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) · [0.44.7](#0447) ·
-[0.44.6](#0446) · [0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) · [0.44.2](#0442) ·
-[0.44.1](#0441)
+Ultime versioni: [0.44.11](#04411) · [0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) ·
+[0.44.7](#0447) · [0.44.6](#0446) · [0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) ·
+[0.44.2](#0442)
 
-Le versioni precedenti (dalla 0.44.0 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.44.1 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.11
+
+- **CI multipiattaforma (Linux + `xvfb-run` + Windows)**: esteso `.github/workflows/ci.yml`
+  con l'esecuzione di `test_gui` tramite `xvfb-run` su `ubuntu-latest` (Python 3.11 e 3.13)
+  e un job nativo `windows-latest` (Python 3.13) per `test_prototipo`, `test_gui` e `ruff`.
+- **Guardia CI rafforzata**: `TestStruttura.test_ci_github_presente_e_coerente` verifica ora
+  la presenza di `test_prototipo`, `test_gui`, `xvfb-run`, `windows-latest` e `ruff check`.
+- **Copia di sicurezza zip aggiornata**: rigenerato un archivio datato della versione corrente
+  in `programma/archivi/`.
+- **Test**: 174 test di logica + 65 GUI + smoke test (8 screenshot) + `ruff`.
 
 ## 0.44.10
 

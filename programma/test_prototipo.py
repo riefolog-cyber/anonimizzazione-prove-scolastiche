@@ -2840,8 +2840,8 @@ class TestStruttura(unittest.TestCase):
         workflow = self.RADICE / ".github" / "workflows" / "ci.yml"
         self.assertTrue(workflow.is_file(), "manca .github/workflows/ci.yml")
         testo = workflow.read_text(encoding="utf-8")
-        self.assertIn("test_prototipo", testo)
-        self.assertIn("ruff check", testo)
+        for voce in ("test_prototipo", "test_gui", "xvfb-run", "windows-latest", "ruff check"):
+            self.assertIn(voce, testo, f"CI mancante di {voce}")
 
     def test_avvio_entra_in_programma(self):
         testo = (self.RADICE / "avvia_gui.bat").read_text(encoding="utf-8", errors="replace")
