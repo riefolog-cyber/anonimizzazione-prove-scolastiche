@@ -26,7 +26,7 @@ NOMI_ESCLUSI = {".git", "__pycache__", ".ruff_cache", ".pytest_cache", ".vulture
 SUFFISSI_ESCLUSI = (".pyc", ".pyo", ".autosave", ".zip")
 PREFISSI_ESCLUSI = (".tmp-", "~$")
 PREFISSO_ARCHIVIO = "progetto-"
-MAX_ARCHIVI = 5  # quanti zip conservare in archivi/ (i piu' recenti)
+MAX_ARCHIVI = 5  # zip recenti che restano in archivi/ (piu' uno per ogni mese piu' vecchio)
 _CARTELLA_SCRIPT = Path(__file__).resolve().parent
 
 
@@ -66,9 +66,19 @@ def file_progetto(base=None):
                   and _da_includere(percorso, base))
 
 
-def pota_archivi(cartella, massimo=MAX_ARCHIVI):
-    """Tiene solo i 'massimo' zip piu' recenti creati dal programma (progetto-*.zip).
+def _mese_archivio(percorso, data):
+    """Mese (AAAA-MM) dedotto dal nome progetto-AAAAMMGG-HHMMSS.zip, altrimenti dalla data."""
+    testa = percorso.stem[len(PREFISSO_ARCHIVIO):].split("-", 1)[0]
+    if len(testa) == 8 and testa.isdigit():
+        return f"{testa[:4]}-{testa[4:6]}"
+    return time.strftime("%Y-%m", time.localtime(data))
 
+
+def pota_archivi(cartella, massimo=MAX_ARCHIVI):
+    """Tiene i 'massimo' zip piu' recenti (progetto-*.zip) piu' uno per ogni mese piu' vecchio.
+
+    Di ogni mese non coperto dagli ultimi 'massimo' resta l'archivio piu' recente, cosi' le
+    copie di sicurezza non si perdono tutte dopo piu' pubblicazioni ravvicinate.
     Restituisce quanti archivi vecchi sono stati rimossi; gli altri file non si toccano.
     """
     cartella = Path(cartella)
@@ -84,8 +94,18 @@ def pota_archivi(cartella, massimo=MAX_ARCHIVI):
         except OSError:
             return 0.0
 
+    ordinati = sorted(file, key=_data, reverse=True)
+    tenuti = set(ordinati[:massimo])
+    mesi = {_mese_archivio(percorso, _data(percorso)) for percorso in tenuti}
+    for percorso in ordinati[massimo:]:
+        mese = _mese_archivio(percorso, _data(percorso))
+        if mese not in mesi:
+            mesi.add(mese)
+            tenuti.add(percorso)
     rimossi = 0
-    for vecchio in sorted(file, key=_data, reverse=True)[massimo:]:
+    for vecchio in ordinati[massimo:]:
+        if vecchio in tenuti:
+            continue
         with contextlib.suppress(OSError):
             vecchio.unlink()
             rimossi += 1
@@ -97,8 +117,8 @@ def crea_archivio(destinazione=None, base=None):
 
     Nella struttura normale l'archivio contiene avvia_gui.bat e la cartella programma/ e
     viene scritto in programma/archivi; con `base` esplicito l'archivio e' relativo a quella
-    cartella (usato dai test). Nella cartella degli archivi restano i piu' recenti
-    (MAX_ARCHIVI): i progetto-*.zip piu' vecchi vengono rimossi.
+    cartella (usato dai test). Nella cartella degli archivi restano gli ultimi MAX_ARCHIVI zip
+    piu' uno per ogni mese piu' vecchio (l'archivio piu' recente di quel mese).
     """
     base = Path(base) if base else cartella_progetto()
     cartella = cartella_archivi(base)
@@ -145,7 +165,8 @@ def main():
     print(f"Copia di sicurezza creata (v{VERSIONE}): {esito['archivio']} "
           f"({esito['file']} file, {esito['byte']} byte)")
     if esito["rimossi"]:
-        print(f"Archivi vecchi rimossi: {esito['rimossi']} (restano i {MAX_ARCHIVI} piu' recenti)")
+        print(f"Archivi vecchi rimossi: {esito['rimossi']} "
+              f"(restano gli ultimi {MAX_ARCHIVI} piu' uno per ogni mese piu' vecchio)")
     return 0
 
 

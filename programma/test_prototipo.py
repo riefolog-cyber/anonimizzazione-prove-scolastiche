@@ -2544,6 +2544,36 @@ class TestArchivio(unittest.TestCase):
             self.assertIn(esito["archivio"].name, rimasti)
             self.assertTrue(altro.exists())  # gli altri file non si toccano
 
+    def test_pota_archivi_tiene_uno_per_mese(self):
+        import crea_archivio as modulo
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "progetto"
+            archivi = base / modulo.CARTELLA_ARCHIVI
+            archivi.mkdir(parents=True)
+            (base / "codice.py").write_text("x = 1\n", encoding="utf-8")
+            nomi = ["progetto-20250110-090000.zip",
+                    "progetto-20250120-090000.zip",
+                    "progetto-20250205-090000.zip",
+                    "progetto-20250215-090000.zip",
+                    "progetto-20250301-090000.zip",
+                    "progetto-20250302-090000.zip",
+                    "progetto-20250303-090000.zip"]
+            for indice, nome in enumerate(nomi):
+                vecchio = archivi / nome
+                vecchio.write_bytes(b"zip")
+                os.utime(vecchio, (1000 + indice, 1000 + indice))
+            esito = modulo.crea_archivio(base=base)
+            # 7 vecchi + il nuovo: restano gli ultimi 5 (il nuovo, tre di marzo e il 15/02)
+            # piu' il piu' recente di gennaio 2025 (mese non coperto dagli ultimi 5)
+            self.assertEqual(esito["rimossi"], 2)
+            rimasti = sorted(p.name for p in archivi.glob("progetto-*.zip"))
+            self.assertEqual(len(rimasti), 6)
+            self.assertIn(esito["archivio"].name, rimasti)
+            self.assertIn("progetto-20250215-090000.zip", rimasti)
+            self.assertIn("progetto-20250120-090000.zip", rimasti)
+            self.assertNotIn("progetto-20250205-090000.zip", rimasti)
+            self.assertNotIn("progetto-20250110-090000.zip", rimasti)
+
     def test_archivi_nello_stesso_secondo_non_si_sovrascrivono(self):
         import crea_archivio as modulo
         with tempfile.TemporaryDirectory() as tmp:
@@ -2662,6 +2692,23 @@ class TestStruttura(unittest.TestCase):
     """La cartella principale resta con il solo avvia_gui.bat; il programma sta in programma/."""
 
     RADICE = BASE_PROGETTO.parent
+    # Etichette della finestra documentate nelle guide: devono esistere in gui_lotto.py.
+    ETICHETTE_GUIDA = (
+        "Escludi dal lotto", "Reincludi nel lotto", "Cifra mappa", "Decifra mappa",
+        "Apri revisione", "Apri rapporto", "Esporta HTML", "Sostituzioni",
+        "Cerca nelle prove", "Scansiona privacy", "Importa...", "Incolla...",
+        "Svuota lotto...", "Ripristina demo", "Anteprima tabella", "Anteprima elenco",
+        "Confronta con l'attuale", "Importa da Excel", "Salva risposta", "Carica da file...",
+        "Copia per la chat", "Copia testo", "Controllo del lotto...",
+        "Statistiche del lotto...", "Verifica file per l'IA...", "Esporta registro voti...",
+        "Scansiona i testi in revisione...", "Ripristina da backup...",
+        "Annulla ultima importazione da Excel",
+        "Riporta l'elenco studenti allo stato precedente",
+        "Ripristina elenco studenti da backup...", "Diagnostica",
+        "1 Anonimizza", "2 File per l'IA", "3 Tabella",
+        "1) Anonimizza le prove", "2) Crea il file per l'agente IA",
+        "3) Crea la tabella finale",
+    )
 
     def test_radice_con_solo_bat_e_cartella_programma(self):
         voci = {voce.name for voce in self.RADICE.iterdir()}
@@ -2722,9 +2769,49 @@ class TestStruttura(unittest.TestCase):
         self.assertIn(f"Versione attuale: **{comuni.VERSIONE}**", readme)
         changelog = (BASE_PROGETTO / "CHANGELOG.md").read_text(encoding="utf-8")
         intestazioni = [riga.strip() for riga in changelog.splitlines()
-                        if riga.startswith("## ")]
+                        if re.match(r"^## \d+\.\d+", riga)]
         self.assertTrue(intestazioni, "CHANGELOG.md senza versioni")
         self.assertEqual(intestazioni[0], f"## {comuni.VERSIONE}")
+
+    def test_indice_changelog_coerente_con_le_versioni(self):
+        """I link dell'indice in cima al CHANGELOG puntano alle versioni presenti sotto."""
+        changelog = (BASE_PROGETTO / "CHANGELOG.md").read_text(encoding="utf-8")
+
+        def ancora(titolo):
+            pulito = re.sub(r"[^\w\s-]", "", titolo.strip().lower())
+            return re.sub(r"\s", "-", pulito)
+
+        versioni = re.findall(r"(?m)^## (\d[\d.]*)\s*$", changelog)
+        self.assertGreaterEqual(len(versioni), 10)
+        indice = changelog.split("## Indice delle versioni", 1)[1].split("\n## ", 1)[0]
+        link = re.findall(r"\]\(#([^)]+)\)", indice)
+        self.assertGreaterEqual(len(link), 5, "indice delle versioni mancante")
+        self.assertEqual(link, [ancora(versione) for versione in versioni[:len(link)]])
+
+    def test_etichette_gui_citate_nelle_guide(self):
+        """Le etichette della finestra citate nelle guide esistono davvero in gui_lotto.py."""
+        sorgente = (BASE_PROGETTO / "gui_lotto.py").read_text(encoding="utf-8")
+        guide = "\n".join(
+            (BASE_PROGETTO / nome).read_text(encoding="utf-8").replace("\u2026", "...")
+            for nome in ("GUIDA_RAPIDA.md", "README.md"))
+        for etichetta in self.ETICHETTE_GUIDA:
+            self.assertIn(etichetta, sorgente, f"etichetta assente in gui_lotto.py: {etichetta}")
+            self.assertIn(etichetta, guide, f"etichetta non citata nelle guide: {etichetta}")
+
+    def test_percorsi_citati_nella_guida_rapida(self):
+        """I file e le cartelle citati nella guida rapida esistono davvero nel progetto."""
+        guida = (BASE_PROGETTO / "GUIDA_RAPIDA.md").read_text(encoding="utf-8")
+        attesi = {
+            "avvia_gui.bat": self.RADICE / "avvia_gui.bat",
+            "programma/": BASE_PROGETTO,
+            "programma\\crea_archivio.bat": BASE_PROGETTO / "crea_archivio.bat",
+            "avvia_test.bat": BASE_PROGETTO / "avvia_test.bat",
+            "README.md": BASE_PROGETTO / "README.md",
+            "CHANGELOG.md": BASE_PROGETTO / "CHANGELOG.md",
+        }
+        for citato, percorso in attesi.items():
+            self.assertIn(citato, guida, f"la guida rapida non cita più {citato}")
+            self.assertTrue(percorso.exists(), f"{citato} è citato nella guida ma non esiste")
 
     def test_tabella_struttura_allineata_alla_cartella(self):
         """Ogni voce della tabella «Struttura del progetto» esiste davvero nella cartella."""

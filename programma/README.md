@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.4** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.5** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Indice
 
@@ -32,7 +32,7 @@ stanno nella sottocartella **`programma/`** accanto a lui (gli altri `.bat` sono
   un clic collega consegna, griglia e istruzioni di un profilo. Sotto: prove, `classe.txt`,
   cartella di uscita, consegna, griglia, **istruzioni per l'IA** (opzionale), termini extra —
   con "Sfoglia…", pulsanti "Modifica…" (editor integrato con ricerca e conteggio parole),
-  anche per `classe.txt` e per i termini extra, e "Ripristina percorsi demo". Con il tasto
+  anche per `classe.txt` e per i termini extra, e "Ripristina demo". Con il tasto
   destro su un campo percorso puoi **copiare il percorso** o aprire la sua cartella.
   Accanto a `classe.txt` il pulsante **Importa…** legge un elenco studenti da CSV o Excel
   (colonne "nome" e "cognome" riconosciute per intestazione, in qualunque ordine; senza
@@ -501,7 +501,7 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | File | Ruolo |
 |---|---|
 | `avvia_gui.bat` (cartella principale) | avvio con doppio clic della finestra grafica |
-| `crea_archivio.bat` | doppio clic: crea in `archivi/` uno zip datato del progetto (con `avvia_gui.bat` e `programma/`, senza cache né `impostazioni_gui.json`); restano i 5 zip più recenti |
+| `crea_archivio.bat` | doppio clic: crea in `archivi/` uno zip datato del progetto (con `avvia_gui.bat` e `programma/`, senza cache né `impostazioni_gui.json`); restano gli ultimi 5 zip più uno per ogni mese più vecchio |
 | `avvia_test.bat` | doppio clic: esegue tutte le suite di test e mostra gli strumenti opzionali presenti |
 | `verifiche_sviluppo.bat` | doppio clic: strumenti di sviluppo mancanti, installazione guidata, test, `ruff check .` e smoke test della finestra reale |
 | `pubblica.bat` | doppio clic: esegue i test, crea la copia zip in `archivi/` e pubblica su GitHub (commit, tag, push); se non ci sono modifiche da salvare salta il commit e crea il tag solo se manca, così ripetere la pubblicazione non fallisce; alla fine mostra versione, tag e percorso dello zip |
@@ -548,7 +548,7 @@ marcatore `.lotto-docente`.
 Tutti i comandi si lanciano dalla cartella `programma/` (es. `cd programma`).
 
 ```bash
-python -m unittest test_prototipo -v    # 163 test di logica
+python -m unittest test_prototipo -v    # 167 test di logica
 python -m unittest test_gui -v          # 56 test dell'interfaccia (finestra nascosta)
 python -m unittest test_smoke_gui -v    # smoke test della finestra vera (a parte, vede il desktop)
 ```
@@ -586,7 +586,7 @@ finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
 `pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET, ARG, PERF),
 escludendo solo E501 (stringhe HTML/CSS e modelli di prompt).
 
-163 test di logica (pochi secondi) + 56 test GUI (saltati se non c'è un desktop):
+167 test di logica (pochi secondi) + 56 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -700,7 +700,8 @@ test coprono il filtro del Controllo del lotto (ricerca testuale, "solo problemi
 attenzioni", ordinamento per esito) e la copia di sicurezza zip (`crea_archivio`: include
 `avvia_gui.bat` e `programma/` nella struttura normale; esclude
 cache, `impostazioni_gui.json`, `*.autosave`, temporanei e `archivi/`; verificata anche da
-riga di comando; rotazione degli archivi in `archivi/` con gli ultimi 5 zip conservati; con
+riga di comando; rotazione degli archivi in `archivi/` con gli ultimi 5 zip più uno per ogni
+mese più vecchio; con
 `--percorso` stampa solo il percorso dello zip creato, usato da `pubblica.bat`), e test di
 guardia sulla struttura e sull'igiene del repository (radice con il solo `avvia_gui.bat`
 più i file git, `avvia_gui.bat` che entra in `programma/` e avvia `gui_lotto.py`, `.bat` e
@@ -709,7 +710,9 @@ senza modifiche da committare o con il tag già presente, `demo/` ed `esempio/` 
 generate, `impostazioni_gui.json` in `.gitignore` e mai tracciato da git, versione allineata
 tra `comuni.VERSIONE`, `README.md` e `CHANGELOG.md`, ogni voce della tabella «Struttura del
 progetto» presente nella cartella, ogni link dell'indice del README con un titolo reale della
-pagina).
+pagina, ogni link dell'indice del `CHANGELOG.md` con la versione corrispondente, le etichette
+della finestra citate in `GUIDA_RAPIDA.md`/`README.md` presenti in `gui_lotto.py`, i file e le
+cartelle citati nella guida rapida esistenti davvero).
 
 ## Limiti
 

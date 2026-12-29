@@ -2,6 +2,32 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## Indice delle versioni
+
+Ultime versioni: [0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) · [0.44.2](#0442) ·
+[0.44.1](#0441) · [0.44.0](#0440) · [0.43.0](#0430) · [0.42.2](#0422) · [0.42.1](#0421) ·
+[0.42.0](#0420)
+
+Le versioni precedenti (dalla 0.41.13 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.5
+
+- **Rotazione archivi con memoria mensile**: in `programma/archivi/` restano gli ultimi 5 zip
+  piu' l'archivio piu' recente di ogni mese piu' vecchio (`crea_archivio.pota_archivi`, con
+  `_mese_archivio` che legge il mese dal nome `progetto-AAAAMMGG-HHMMSS.zip`): piu'
+  pubblicazioni ravvicinate non cancellano tutte le copie storiche. Gli altri file non si
+  toccano e la rotazione vale solo per la cartella degli archivi del programma.
+- **Test etichette e percorsi delle guide**: le etichette della finestra citate in
+  `GUIDA_RAPIDA.md` e `README.md` devono esistere in `gui_lotto.py` (38 etichette, tra cui
+  `Escludi dal lotto`, `Reincludi nel lotto`, `Cifra mappa`, `Decifra mappa`, `Apri revisione`,
+  `Apri rapporto`, `Scansiona privacy`, `Ripristina demo`) e i percorsi citati nella guida
+  (`avvia_gui.bat`, `programma/`, `programma\crea_archivio.bat`, `avvia_test.bat`, `README.md`,
+  `CHANGELOG.md`) devono esistere davvero. Il controllo ha subito trovato un'etichetta sbagliata
+  nel README ("Ripristina percorsi demo" invece di "Ripristina demo"), corretta.
+- **Indice del CHANGELOG**: in cima al `CHANGELOG.md` un sommario con i link alle ultime 10
+  versioni; un test verifica che i link corrispondano alle versioni presenti sotto.
+- **Test**: 167 test di logica + 56 GUI.
+
 ## 0.44.4
 
 - **Guida rapida allineata alla finestra**: nella `GUIDA_RAPIDA.md` la barra in alto ora e'
