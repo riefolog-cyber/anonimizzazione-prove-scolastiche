@@ -1,7 +1,8 @@
 # Guida rapida per il docente
 
 1. **Avvia**: doppio clic su `avvia_gui.bat` (nella cartella principale: i file del programma
-   stanno nella sottocartella `programma/` accanto al `.bat`). La barra in alto (Percorsi · 1 · 2 · 3)
+   stanno nella sottocartella `programma/` accanto al `.bat`). La barra in alto
+   (Percorsi › 1 Anonimizza › 2 File per l'IA › 3 Tabella)
    mostra con ✓ le sezioni pronte e porta a quella scelta con un clic (sotto la testata
    petrolio profondo con il marchio ottone PA e la striscia gradiente). Con il tasto destro
    su un percorso lo copi o apri la sua cartella.
@@ -24,12 +25,14 @@
    **Pronte / Da controllare / Escluse** per filtrare l'elenco (secondo clic: togli il filtro).
    Se riapri lo stesso file, torna
    la finestra già aperta. Se il file è stato cambiato da un altro programma, l'editor chiede
-   conferma prima di sovrascriverlo. Per escludere una prova premi **Escludi dal lotto**.
+   conferma prima di sovrascriverlo. Per escludere una prova premi **Escludi dal lotto** (lo
+   stesso pulsante diventa **Reincludi nel lotto** per rimetterla).
    Se compare `DA_ABBINARE`, seleziona la riga e premi **Studente…** per abbinarla a mano.
-   Dagli strumenti in cima alla sezione: **Apri revisione/rapporto**, **Esporta HTML**,
-   **Sostituzioni**, **Diff** (confronto affiancato originale/anonimizzato), **Cifra/Decifra
-   mappa** (opzionale, serve `cryptography`) e **Cerca nelle prove** (trova e sostituisce un
-   testo in tutti i file di `revisione/`, con copia in `backup/`).
+   Dagli strumenti in cima alla sezione: **Apri revisione**, **Apri rapporto**, **Esporta HTML**,
+   **Sostituzioni**, **Diff** (confronto affiancato originale/anonimizzato), **Cifra mappa** e
+   **Decifra mappa** (opzionali, serve `cryptography`), **Cerca nelle prove** (trova e sostituisce
+   un testo in tutti i file di `revisione/`, con copia in `backup/`) e **Scansiona privacy**
+   (cerca nomi e dati residui nei testi).
 4. **2) Crea il file per l'agente IA** (spunta la conferma; la casella "proposta di voto" è
    facoltativa). Se rilanci il punto 1 o cambi cartella prove/uscita, la conferma si azzera:
    rileggi i testi prima di premere 2). → usa **Anteprima** (barra in basso con Copia testo/Ricarica/Chiudi sempre visibile)
@@ -38,7 +41,7 @@
    Per un controllo in più: menu **File → Verifica file per l'IA…** (nomi e dati personali
    residui nel rapporto).
 5. **3) Crea la tabella finale**: incolla la risposta dell'IA (puoi conservarla con **Salva
-   risposta**), premi il pulsante e apri l'`.xlsx` oppure guarda **Anteprima tabella** senza
+   risposta** o riprenderla con **Carica da file…**), premi il pulsante e apri l'`.xlsx` oppure guarda **Anteprima tabella** senza
    aprire Excel (filtro, righe e dettaglio per studente, con pulsante **Ricarica** per rileggere il file). Compila solo `voto_docente`, `decisione_docente`, `note_docente`: **il voto è
    tuo**. Se compili l'`.xlsx`, premi **Importa da Excel** (o **Ctrl+Shift+I**) per riportare voti, decisioni e note
    nella tabella letta dal programma (con copia in `backup/`); **File → Annulla ultima

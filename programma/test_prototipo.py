@@ -2737,6 +2737,21 @@ class TestStruttura(unittest.TestCase):
             percorso = (self.RADICE if nome == "avvia_gui.bat" else BASE_PROGETTO) / nome
             self.assertTrue(percorso.exists(), voce)
 
+    def test_indice_readme_coerente_con_le_sezioni(self):
+        """Ogni link dell'indice del README punta a un titolo reale della pagina (anchor GitHub)."""
+        readme = (BASE_PROGETTO / "README.md").read_text(encoding="utf-8")
+
+        def ancora(titolo):
+            pulito = re.sub(r"[^\w\s-]", "", titolo.strip().lower())
+            return re.sub(r"\s", "-", pulito)
+
+        titoli = {ancora(titolo) for titolo in
+                  re.findall(r"(?m)^#{2,3}\s+(.+?)\s*$", readme)}
+        indice = readme.split("## Indice", 1)[1].split("\n## ", 1)[0]
+        link = re.findall(r"(?m)^- \[[^\]]+\]\(#([^)]+)\)\s*$", indice)
+        self.assertGreaterEqual(len(link), 8, "indice del README mancante o incompleto")
+        self.assertEqual([voce for voce in link if voce not in titoli], [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

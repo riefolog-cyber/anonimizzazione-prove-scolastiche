@@ -2,6 +2,23 @@
 
 Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
+## 0.44.4
+
+- **Guida rapida allineata alla finestra**: nella `GUIDA_RAPIDA.md` la barra in alto ora e'
+  descritta con le etichette vere (`Percorsi > 1 Anonimizza > 2 File per l'IA > 3 Tabella`), gli
+  strumenti della sezione 1 hanno i nomi reali (`Apri revisione`, `Apri rapporto`,
+  `Esporta HTML`, `Sostituzioni`, `Diff`, `Cifra mappa`, `Decifra mappa`, `Cerca nelle prove`,
+  `Scansiona privacy`), `Escludi dal lotto` ricorda che lo stesso pulsante diventa `Reincludi
+  nel lotto` e per la risposta dell'IA e' citato anche `Carica da file...`.
+- **Tabella «Struttura del progetto» completa**: aggiunte le voci `README.md`, `CHANGELOG.md` e
+  `schema-tecnico-software-anonimizzazione-prove-ia.md` (documento storico), cosi' la tabella
+  elenca anche guide e documento di progetto e il test di coerenza le protegge.
+- **Test sugli anchor dell'indice**: ogni link del sommario del README deve corrispondere a un
+  titolo della pagina (stesse regole degli anchor di GitHub), per non avere collegamenti morti.
+- **Tag storici**: creati e pubblicati anche `v0.44.1` e `v0.44.2` sui rispettivi commit, come
+  `pubblica.bat` fa per la versione corrente.
+- **Test**: 163 test di logica + 56 GUI.
+
 ## 0.44.3
 
 - **Indice nel README**: sommario con i link alle sezioni in cima al documento, per orientarsi

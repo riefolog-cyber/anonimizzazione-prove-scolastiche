@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.3** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.4** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Indice
 
@@ -506,6 +506,9 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `verifiche_sviluppo.bat` | doppio clic: strumenti di sviluppo mancanti, installazione guidata, test, `ruff check .` e smoke test della finestra reale |
 | `pubblica.bat` | doppio clic: esegue i test, crea la copia zip in `archivi/` e pubblica su GitHub (commit, tag, push); se non ci sono modifiche da salvare salta il commit e crea il tag solo se manca, così ripetere la pubblicazione non fallisce; alla fine mostra versione, tag e percorso dello zip |
 | `GUIDA_RAPIDA.md` | foglio di una pagina per il docente (6 passi) |
+| `README.md` | guida completa: finestra grafica, uso da terminale, sicurezza, struttura del progetto e test |
+| `CHANGELOG.md` | storia delle versioni (formato Keep a Changelog) |
+| `schema-tecnico-software-anonimizzazione-prove-ia.md` | documento storico di progetto (dicembre 2026): impianto iniziale del prototipo |
 | `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
@@ -545,7 +548,7 @@ marcatore `.lotto-docente`.
 Tutti i comandi si lanciano dalla cartella `programma/` (es. `cd programma`).
 
 ```bash
-python -m unittest test_prototipo -v    # 162 test di logica
+python -m unittest test_prototipo -v    # 163 test di logica
 python -m unittest test_gui -v          # 56 test dell'interfaccia (finestra nascosta)
 python -m unittest test_smoke_gui -v    # smoke test della finestra vera (a parte, vede il desktop)
 ```
@@ -583,7 +586,7 @@ finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
 `pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET, ARG, PERF),
 escludendo solo E501 (stringhe HTML/CSS e modelli di prompt).
 
-162 test di logica (pochi secondi) + 56 test GUI (saltati se non c'è un desktop):
+163 test di logica (pochi secondi) + 56 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e
@@ -705,7 +708,8 @@ file richiamati presenti in `programma/`, `pubblica.bat` che crea l'archivio e n
 senza modifiche da committare o con il tag già presente, `demo/` ed `esempio/` senza uscite
 generate, `impostazioni_gui.json` in `.gitignore` e mai tracciato da git, versione allineata
 tra `comuni.VERSIONE`, `README.md` e `CHANGELOG.md`, ogni voce della tabella «Struttura del
-progetto» presente nella cartella).
+progetto» presente nella cartella, ogni link dell'indice del README con un titolo reale della
+pagina).
 
 ## Limiti
 
