@@ -2054,6 +2054,52 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_statistiche_zoom_140_senza_sovrapposizioni(self):
+        import gui_controllo
+        import gui_diff
+        import gui_statistiche
+        import gui_tema
+
+        self.assertIs(self.gui.FinestraDiff, gui_diff.FinestraDiff)
+        self.assertIs(self.gui.FinestraStatistiche, gui_statistiche.FinestraStatistiche)
+        self.assertIs(self.gui.FinestraControllo, gui_controllo.FinestraControllo)
+        self.assertIs(self.gui.COLORI, gui_tema.COLORI)
+
+        uscita = self.tmp / "uscita-stat-140"
+        lotto.elabora_lotto(self.tmp / "prove", classe=self.tmp / "classe.txt",
+                            uscita=uscita, log=lambda *_a: None)
+        app = self._nuova_app()
+        try:
+            app._zoom_interfaccia = 140
+            app._applica_zoom_interfaccia()
+            app.update()
+            finestra = self.gui.FinestraStatistiche(app, uscita)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                for canvas in (finestra.canvas_stati, finestra.canvas_voti):
+                    rettangoli = [
+                        canvas.bbox(elemento)
+                        for elemento in canvas.find_all()
+                        if canvas.type(elemento) == "rectangle"
+                    ]
+                    min_x_barra = min(r[0] for r in rettangoli if r is not None)
+                    for elemento in canvas.find_all():
+                        if canvas.type(elemento) != "text":
+                            continue
+                        testo = canvas.itemcget(elemento, "text")
+                        if testo.isdigit():
+                            continue
+                        riquadro = canvas.bbox(elemento)
+                        self.assertIsNotNone(riquadro)
+                        self.assertLessEqual(
+                            riquadro[2], min_x_barra,
+                            f"zoom 140%: etichetta '{testo}' sovrapposta alla barra")
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -4,11 +4,32 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.6](#0446) · [0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) ·
-[0.44.2](#0442) · [0.44.1](#0441) · [0.44.0](#0440) · [0.43.0](#0430) · [0.42.2](#0422) ·
-[0.42.1](#0421)
+Ultime versioni: [0.44.7](#0447) · [0.44.6](#0446) · [0.44.5](#0445) · [0.44.4](#0444) ·
+[0.44.3](#0443) · [0.44.2](#0442) · [0.44.1](#0441) · [0.44.0](#0440) · [0.43.0](#0430) ·
+[0.42.2](#0422)
 
-Le versioni precedenti (dalla 0.42.0 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.42.1 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.7
+
+- **Modularizzazione leggera della GUI (retrocompatibile)**: estratti da `gui_lotto.py`
+  quattro moduli dedicati senza dipendenze circolari e riesportati in `gui_lotto.py` per
+  preservare la compatibilità:
+  - `gui_tema.py` (palette, font, scaling/zoom, helper e testate coordinate);
+  - `gui_diff.py` (`FinestraDiff`);
+  - `gui_statistiche.py` (`dati_statistiche`, `esporta_statistiche_html`, `FinestraStatistiche`);
+  - `gui_controllo.py` (`LIVELLI_CONTROLLO`, `LIVELLI_ORDINE`, `dati_controllo`, `FinestraControllo`).
+- **Annullamento realmente reattivo in Fase 1**: `estrai_testo._esegui` ora accetta
+  `annulla` e termina rapidamente i sottoprocessi OCR/Poppler in esecuzione (`Popen` +
+  `communicate` a brevi intervalli); `estrai_testo.estrai_testo` (PDF scansionati) e
+  `lotto.elabora_lotto` usano `concurrent.futures.wait(..., FIRST_COMPLETED)` con
+  cancellazione dei `Future` in coda (`cancel_futures=True`) preservando l'ordine dei
+  risultati.
+- **Verifica visiva allo zoom massimo (140%)**: `test_smoke_gui.py` apre ora anche
+  `FinestraStatistiche` a zoom 140% (6° screenshot `*-statistiche-140.png` in TEMP) e
+  verifica che etichette e conteggi non si sovrappongano alle barre né escano dal bordo
+  destro del `Canvas`.
+- **Test**: 173 test di logica + 61 GUI + smoke test (6 screenshot) + `ruff`.
 
 ## 0.44.6
 

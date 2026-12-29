@@ -734,8 +734,8 @@ class TestLotto(unittest.TestCase):
         chiamate = []
         originale_estrai = lotto.estrai_testo
 
-        def estrai_contata(percorso, lingua_ocr=None):
-            chiamate.append(Path(percorso).name)
+        def estrai_contata(percorso, lingua_ocr=None, annulla=None):
+            chiamate.append((Path(percorso).name, annulla))
             return originale_estrai(percorso, lingua_ocr=lingua_ocr)
 
         with (
@@ -746,6 +746,80 @@ class TestLotto(unittest.TestCase):
                 self.base / "prove", classe=self.base / "classe.txt",
                 uscita=self.uscita, annulla=lambda: True, log=lambda *_a: None)
         self.assertEqual(chiamate, [])
+
+    def test_elabora_lotto_annulla_durante_estrazione_parallela(self):
+        import threading
+        import time
+
+        prove = self.base / "prove-parallele"
+        prove.mkdir()
+        for indice in range(6):
+            (prove / f"p{indice}.txt").write_text(f"Prova {indice}\n", encoding="utf-8")
+        evento = threading.Event()
+        chiamate = []
+        lucchetto = threading.Lock()
+
+        def estrai_lento(percorso, **_opzioni):
+            with lucchetto:
+                chiamate.append(Path(percorso).name)
+            time.sleep(0.05)
+            evento.set()
+            return mod_estrai.RisultatoEstrazione("Testo di prova", "testo")
+
+        import estrai_testo as mod_estrai
+        with (
+            mock.patch.object(lotto, "estrai_testo", side_effect=estrai_lento),
+            mock.patch.object(lotto, "MAX_ESTRAZIONI_PARALLELE", 2),
+            self.assertRaisesRegex(RuntimeError, "annullata"),
+        ):
+            lotto.elabora_lotto(
+                prove, classe=self.base / "classe.txt",
+                uscita=self.uscita, annulla=evento.is_set, log=lambda *_a: None)
+        self.assertLess(len(chiamate), 6)
+
+    def test_estrai_testo_pdf_scansionato_annulla_tra_pagine(self):
+        import threading
+        import time
+
+        import estrai_testo as mod_estrai
+
+        pdf = self.base / "scansionato.pdf"
+        pdf.write_bytes(b"%PDF-1.4\n")
+        pagine = [self.base / f"pagina-{i}.png" for i in range(1, 7)]
+        evento = threading.Event()
+        chiamate = []
+        lucchetto = threading.Lock()
+
+        def finto_ocr(immagine, *_args, **_opzioni):
+            with lucchetto:
+                chiamate.append(Path(immagine).name)
+            time.sleep(0.05)
+            evento.set()
+            return "testo", 90.0
+
+        with (
+            mock.patch.object(mod_estrai, "_testo_pdf_incorporato", return_value=""),
+            mock.patch.object(mod_estrai, "_pagine_pdf_come_immagini", return_value=pagine),
+            mock.patch.object(mod_estrai, "_lingua_ocr", return_value="ita"),
+            mock.patch.object(mod_estrai, "_ocr_immagine", side_effect=finto_ocr),
+            mock.patch.object(mod_estrai, "MAX_OCR_PARALLELI", 2),
+            self.assertRaisesRegex(RuntimeError, "annullata"),
+        ):
+            mod_estrai.estrai_testo(pdf, annulla=evento.is_set)
+        self.assertLess(len(chiamate), 6)
+
+    def test_esegui_annulla_termina_sottoprocesso(self):
+        import time
+
+        import estrai_testo as mod_estrai
+
+        inizio = time.monotonic()
+        scadenza = inizio + 0.1
+        with self.assertRaisesRegex(RuntimeError, "annullata"):
+            mod_estrai._esegui(
+                [sys.executable, "-c", "import time; time.sleep(10)"],
+                annulla=lambda: time.monotonic() >= scadenza)
+        self.assertLess(time.monotonic() - inizio, 2.0)
 
     def test_escludi_e_reintegra_con_residuo(self):
         self._elabora()

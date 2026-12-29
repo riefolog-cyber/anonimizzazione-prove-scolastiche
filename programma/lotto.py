@@ -25,7 +25,7 @@ import re
 import secrets
 import shutil
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime
 from pathlib import Path
 
@@ -1136,7 +1136,9 @@ def _estrai_sicuro(prova, lingua_ocr, annulla=None):
     if annulla is not None and annulla():
         return None, None
     try:
-        return estrai_testo(prova, lingua_ocr=lingua_ocr), None
+        if annulla is None:
+            return estrai_testo(prova, lingua_ocr=lingua_ocr), None
+        return estrai_testo(prova, lingua_ocr=lingua_ocr, annulla=annulla), None
     except Exception as errore:  # noqa: BLE001 - una prova rotta non deve fermare le altre
         return None, errore
 
@@ -1225,9 +1227,26 @@ def elabora_lotto(prova, classe=None, elenco=None, uscita="uscita-classe", lingu
     if da_estrarre:
         if len(da_estrarre) > 1:
             lavoratori = min(MAX_ESTRAZIONI_PARALLELE, len(da_estrarre))
-            with ThreadPoolExecutor(max_workers=lavoratori) as pool:
-                risultati = list(pool.map(lambda voce: (voce, _estrai_sicuro(voce[1], lingua_ocr, annulla)),
-                                          da_estrarre))
+            risultati_ordinati = [None] * len(da_estrarre)
+            pool = ThreadPoolExecutor(max_workers=lavoratori)
+            try:
+                futuri = {
+                    pool.submit(_estrai_sicuro, voce[1], lingua_ocr, annulla): pos
+                    for pos, voce in enumerate(da_estrarre)
+                }
+                in_attesa = set(futuri)
+                while in_attesa:
+                    if annulla is not None and annulla():
+                        for futuro in in_attesa:
+                            futuro.cancel()
+                        raise RuntimeError("Operazione annullata dal docente.")
+                    fatti, in_attesa = wait(in_attesa, timeout=0.1, return_when=FIRST_COMPLETED)
+                    for futuro in fatti:
+                        pos = futuri[futuro]
+                        risultati_ordinati[pos] = (da_estrarre[pos], futuro.result())
+            finally:
+                pool.shutdown(wait=True, cancel_futures=True)
+            risultati = [voce for voce in risultati_ordinati if voce is not None]
         else:
             voce = da_estrarre[0]
             risultati = [(voce, _estrai_sicuro(voce[1], lingua_ocr, annulla))]

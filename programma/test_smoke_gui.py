@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke test della finestra reale: apre la GUI su dati temporanei e salva cinque screenshot in TEMP.
+"""Smoke test della finestra reale: apre la GUI su dati temporanei e salva sei screenshot in TEMP.
 
 Esecuzione:  python -m unittest test_smoke_gui -v
 
@@ -7,10 +7,10 @@ Non fa parte di avvia_test.bat (che resta senza finestre) ma viene eseguito da
 verifiche_sviluppo.bat con un avviso. Usa una BASE temporanea (nessun file del programma o
 dell'utente viene toccato); senza desktop o senza un modo di catturare lo schermo si salta
 dichiarandolo. Gli screenshot (Percorsi, elenco prove popolato, conferma dell'import,
-ripristino elenco studenti da backup, statistiche del lotto) vengono salvati nella cartella
-temporanea del sistema, i percorsi sono stampati
-e in TEMP restano solo i piu' recenti. Su Windows la cattura di ogni finestra usa PrintWindow
-(funziona anche se un'altra applicazione e' in primo piano), con il fattore di scala DPI.
+ripristino elenco studenti da backup, statistiche del lotto al 100% e al 140%) vengono salvati
+nella cartella temporanea del sistema, i percorsi sono stampati e in TEMP restano solo i piu'
+recenti. Su Windows la cattura di ogni finestra usa PrintWindow (funziona anche se un'altra
+applicazione e' in primo piano), con il fattore di scala DPI.
 """
 
 import contextlib
@@ -174,7 +174,7 @@ def _trova_bottone(widget, testo):
     return None
 
 
-def _pulisci_screenshot_vecchi(cartella, massimo=5):
+def _pulisci_screenshot_vecchi(cartella, massimo=6):
     """Tiene solo i `massimo` screenshot piu' recenti dello smoke test nella cartella (TEMP).
 
     Restituisce quanti file vecchi sono stati rimossi.
@@ -303,6 +303,7 @@ class TestFinestraReale(unittest.TestCase):
         percorso_conferma = base.with_name(base.name + "-conferma.png")
         percorso_backup = base.with_name(base.name + "-backup-elenco.png")
         percorso_statistiche = base.with_name(base.name + "-statistiche.png")
+        percorso_statistiche_140 = base.with_name(base.name + "-statistiche-140.png")
         catturati = []
         try:
             app.state("normal")
@@ -407,11 +408,50 @@ class TestFinestraReale(unittest.TestCase):
                 catturati.append(self._scatta(statistiche, percorso_statistiche))
             finally:
                 statistiche.destroy()
+            # 6) finestra "Statistiche del lotto" allo zoom massimo (140%)
+            zoom_precedente = app._zoom_interfaccia
+            try:
+                app._zoom_interfaccia = 140
+                app._applica_zoom_interfaccia()
+                app.update()
+                statistiche_140 = self.gui.FinestraStatistiche(app, uscita)
+                statistiche_140.deiconify()
+                statistiche_140.lift()
+                statistiche_140.update()
+                try:
+                    for canvas in (statistiche_140.canvas_stati, statistiche_140.canvas_voti):
+                        rettangoli = [
+                            canvas.bbox(elemento)
+                            for elemento in canvas.find_all()
+                            if canvas.type(elemento) == "rectangle"
+                        ]
+                        min_x_barra = min(r[0] for r in rettangoli if r is not None)
+                        larghezza_canvas = canvas.winfo_width()
+                        for elemento in canvas.find_all():
+                            if canvas.type(elemento) != "text":
+                                continue
+                            testo = canvas.itemcget(elemento, "text")
+                            riquadro = canvas.bbox(elemento)
+                            self.assertIsNotNone(riquadro)
+                            if not testo.isdigit():
+                                self.assertLessEqual(
+                                    riquadro[2], min_x_barra,
+                                    f"zoom 140%: etichetta '{testo}' sovrapposta alla barra")
+                            self.assertLessEqual(
+                                riquadro[2], larghezza_canvas,
+                                f"zoom 140%: testo '{testo}' tagliato a destra")
+                    catturati.append(self._scatta(statistiche_140, percorso_statistiche_140))
+                finally:
+                    statistiche_140.destroy()
+            finally:
+                app._zoom_interfaccia = zoom_precedente
+                app._applica_zoom_interfaccia()
+                app.update()
             if not all(catturati):
                 self.skipTest("cattura dello schermo non disponibile in questo momento "
                               "(altra finestra in primo piano o desktop non visibile)")
             for percorso in (percorso_percorsi, percorso_elenco, percorso_conferma,
-                             percorso_backup, percorso_statistiche):
+                             percorso_backup, percorso_statistiche, percorso_statistiche_140):
                 self.assertTrue(percorso.is_file(), f"screenshot non creato: {percorso}")
                 self.assertGreater(percorso.stat().st_size, 3000,
                                    f"screenshot sospettosamente piccolo: {percorso}")
@@ -419,7 +459,7 @@ class TestFinestraReale(unittest.TestCase):
         finally:
             # Igiene: via gli screenshot non validi e quelli vecchi dello smoke test.
             for percorso in (percorso_percorsi, percorso_elenco, percorso_conferma,
-                             percorso_backup, percorso_statistiche):
+                             percorso_backup, percorso_statistiche, percorso_statistiche_140):
                 if percorso.is_file() and not _screenshot_valido(percorso):
                     with contextlib.suppress(OSError):
                         percorso.unlink()

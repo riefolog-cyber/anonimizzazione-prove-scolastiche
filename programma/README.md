@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.6** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.7** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Indice
 
@@ -509,7 +509,11 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `README.md` | guida completa: finestra grafica, uso da terminale, sicurezza, struttura del progetto e test |
 | `CHANGELOG.md` | storia delle versioni (formato Keep a Changelog) |
 | `schema-tecnico-software-anonimizzazione-prove-ia.md` | documento storico di progetto (dicembre 2026): impianto iniziale del prototipo |
-| `gui_lotto.py` | interfaccia grafica (tkinter, nessuna dipendenza esterna) |
+| `gui_lotto.py` | interfaccia grafica principale (tkinter, nessuna dipendenza esterna); riesporta i moduli di supporto qui sotto |
+| `gui_tema.py` | palette, font, scaling/zoom, testate coordinate e utilità grafiche condivise tra i moduli GUI |
+| `gui_diff.py` | finestra di confronto affiancato (`FinestraDiff`) per testi originali/anonimizzati e backup |
+| `gui_statistiche.py` | calcolo statistiche del lotto, esportazione HTML e finestra con grafici a barre (`FinestraStatistiche`) |
+| `gui_controllo.py` | controlli pre-condivisione (`dati_controllo`) e finestra navigabile `FinestraControllo` |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
 | `excel.py` | scrittura del file `.xlsx` leggibile (testo a capo, larghezze, prima riga fissa) e lettura dello stesso formato per riportare in tabella le modifiche fatte in Excel |
@@ -520,7 +524,7 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `crea_archivio.py` | copia di sicurezza zip del progetto in `programma/archivi/`: contiene `avvia_gui.bat` e `programma/` (estratto, il progetto riparte dal `.bat`) ed esclude cache, preferenze locali, temporanei e la cartella stessa |
 | `test_prototipo.py` | test automatici (solo libreria standard) |
 | `test_gui.py` | test automatici dell'interfaccia grafica (finestra nascosta) |
-| `test_smoke_gui.py` | smoke test della finestra reale con cinque screenshot in TEMP e pulizia dei vecchi (lo esegue anche `verifiche_sviluppo.bat`) |
+| `test_smoke_gui.py` | smoke test della finestra reale con sei screenshot in TEMP (incluso zoom 140% delle statistiche) e pulizia dei vecchi (lo esegue anche `verifiche_sviluppo.bat`) |
 | `demo/` | prova dimostrativa pronta: due studenti sintetici (l'uscita si crea al primo passo) |
 | `esempio/` | esempi del flusso a file singolo (testo e due PDF, senza uscite; la foto PNG è in `demo/prove/`) |
 | `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
@@ -548,8 +552,8 @@ marcatore `.lotto-docente`.
 Tutti i comandi si lanciano dalla cartella `programma/` (es. `cd programma`).
 
 ```bash
-python -m unittest test_prototipo -v    # 170 test di logica
-python -m unittest test_gui -v          # 60 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 173 test di logica
+python -m unittest test_gui -v          # 61 test dell'interfaccia (finestra nascosta)
 python -m unittest test_smoke_gui -v    # smoke test della finestra vera (a parte, vede il desktop)
 ```
 
@@ -586,7 +590,7 @@ finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
 `pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET, ARG, PERF),
 escludendo solo E501 (stringhe HTML/CSS e modelli di prompt).
 
-170 test di logica (pochi secondi) + 60 test GUI (saltati se non c'è un desktop):
+173 test di logica (pochi secondi) + 61 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e

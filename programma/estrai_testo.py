@@ -24,10 +24,11 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -135,28 +136,76 @@ def versioni_strumenti() -> dict[str, str]:
     return versioni
 
 
-def _esegui(comando: list[str]) -> subprocess.CompletedProcess:
+def _controlla_annulla(annulla):
+    """Solleva RuntimeError se il docente ha richiesto l'annullamento."""
+    if annulla is not None and annulla():
+        raise RuntimeError("Operazione annullata dal docente.")
+
+
+def _esegui(comando: list[str], annulla=None) -> subprocess.CompletedProcess:
     """Esegue un programma locale e decodifica l'output come UTF-8.
 
     Tesseract e Poppler scrivono UTF-8: con `text=True` Python userebbe la
     codifica locale di Windows (cp1252) e gli accenti diventerebbero errati.
+    Se `annulla` e' fornito, il processo viene terminato rapidamente quando richiesto.
     """
+    _controlla_annulla(annulla)
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    if annulla is None:
+        try:
+            risultato = subprocess.run(comando, check=True, capture_output=True,
+                                       stdin=subprocess.DEVNULL, timeout=TIMEOUT_COMANDO,
+                                       creationflags=creationflags)
+        except subprocess.TimeoutExpired as errore:
+            raise RuntimeError(
+                f"{comando[0]} non ha risposto entro {TIMEOUT_COMANDO} secondi: "
+                "prova ad aumentare il contrasto/ridurre le pagine o riavvia il programma.") from errore
+        except subprocess.CalledProcessError as errore:
+            dettaglio = (errore.stderr or b"").decode("utf-8", errors="replace").strip().splitlines()
+            messaggio = dettaglio[-1] if dettaglio else f"codice di uscita {errore.returncode}"
+            raise RuntimeError(f"{comando[0]} ha segnalato un errore: {messaggio}") from errore
+        risultato.stdout = risultato.stdout.decode("utf-8", errors="replace")
+        risultato.stderr = risultato.stderr.decode("utf-8", errors="replace")
+        return risultato
+
+    proc = subprocess.Popen(
+        comando, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        creationflags=creationflags)
+    scadenza = time.monotonic() + TIMEOUT_COMANDO
+    stdout_bytes = stderr_bytes = b""
     try:
-        risultato = subprocess.run(comando, check=True, capture_output=True,
-                                   stdin=subprocess.DEVNULL, timeout=TIMEOUT_COMANDO,
-                                   creationflags=creationflags)
-    except subprocess.TimeoutExpired as errore:
-        raise RuntimeError(
-            f"{comando[0]} non ha risposto entro {TIMEOUT_COMANDO} secondi: "
-            "prova ad aumentare il contrasto/ridurre le pagine o riavvia il programma.") from errore
-    except subprocess.CalledProcessError as errore:
-        dettaglio = (errore.stderr or b"").decode("utf-8", errors="replace").strip().splitlines()
-        messaggio = dettaglio[-1] if dettaglio else f"codice di uscita {errore.returncode}"
-        raise RuntimeError(f"{comando[0]} ha segnalato un errore: {messaggio}") from errore
-    risultato.stdout = risultato.stdout.decode("utf-8", errors="replace")
-    risultato.stderr = risultato.stderr.decode("utf-8", errors="replace")
-    return risultato
+        while True:
+            _controlla_annulla(annulla)
+            rimanente = scadenza - time.monotonic()
+            if rimanente <= 0:
+                proc.kill()
+                proc.communicate()
+                raise RuntimeError(
+                    f"{comando[0]} non ha risposto entro {TIMEOUT_COMANDO} secondi: "
+                    "prova ad aumentare il contrasto/ridurre le pagine o riavvia il programma.")
+            try:
+                stdout_bytes, stderr_bytes = proc.communicate(timeout=min(0.1, rimanente))
+                break
+            except subprocess.TimeoutExpired:
+                continue
+    except RuntimeError:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=1.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            with contextlib.suppress(OSError, ValueError):
+                proc.communicate(timeout=1.0)
+        raise
+    if proc.returncode != 0:
+        dettaglio = stderr_bytes.decode("utf-8", errors="replace").strip().splitlines()
+        messaggio = dettaglio[-1] if dettaglio else f"codice di uscita {proc.returncode}"
+        raise RuntimeError(f"{comando[0]} ha segnalato un errore: {messaggio}")
+    return subprocess.CompletedProcess(
+        comando, proc.returncode,
+        stdout_bytes.decode("utf-8", errors="replace"),
+        stderr_bytes.decode("utf-8", errors="replace"))
 
 
 @functools.cache
@@ -214,7 +263,8 @@ def _prepara_immagine(sorgente: Path, destinazione: Path) -> Path:
         raise RuntimeError(f"Immagine non leggibile ({sorgente.name}): {errore}") from errore
 
 
-def _ocr_immagine(percorso: Path, lingua: str) -> tuple[str, float | None]:
+def _ocr_immagine(percorso: Path, lingua: str, annulla=None) -> tuple[str, float | None]:
+    _controlla_annulla(annulla)
     if not _ha("tesseract"):
         raise RuntimeError(
             "Tesseract OCR non trovato. Installalo in locale "
@@ -225,7 +275,7 @@ def _ocr_immagine(percorso: Path, lingua: str) -> tuple[str, float | None]:
         preparata = _prepara_immagine(percorso, Path(tmp) / "pagina.png")
         # TSV per ricavare testo e confidenza media per parola.
         out = _esegui(["tesseract", str(preparata), "stdout", "-l", lingua, "--psm", "6",
-                       "--dpi", "300", "tsv"]).stdout
+                       "--dpi", "300", "tsv"], annulla=annulla).stdout
     if len(out.encode("utf-8", errors="ignore")) > MAX_TESTO_FILE:
         raise RuntimeError(f"Testo OCR troppo grande (limite {MAX_TESTO_FILE} byte): {percorso.name}")
     righe: dict[tuple[str, str, str, str], list[str]] = {}
@@ -531,13 +581,14 @@ def _testo_pdf_puro(percorso: Path) -> str:
     return "\n".join(pezzi)
 
 
-def _testo_pdf_incorporato(percorso: Path) -> str:
+def _testo_pdf_incorporato(percorso: Path, annulla=None) -> str:
+    _controlla_annulla(annulla)
     if not _ha("pdftotext"):
         # Compatibilita' PDF senza Poppler: lettore nativo minimale.
         return _testo_pdf_puro(percorso)
     with tempfile.TemporaryDirectory(prefix="pdf-prova-") as tmp:
         uscita = Path(tmp) / "testo.txt"
-        _esegui(["pdftotext", "-layout", str(percorso), str(uscita)])
+        _esegui(["pdftotext", "-layout", str(percorso), str(uscita)], annulla=annulla)
         try:
             dati = leggi_bytes_limitato(uscita, MAX_TESTO_FILE, "testo del PDF")
         except RuntimeError as errore:
@@ -575,7 +626,9 @@ def _errore_troppe_pagine() -> RuntimeError:
         f"PDF con troppe pagine (oltre {MAX_PAGINE_PDF}): dividilo in piu' parti e riprova.")
 
 
-def _pagine_pdf_come_immagini(percorso: Path, cartella: Path, dpi: int = 300) -> list[Path]:
+def _pagine_pdf_come_immagini(percorso: Path, cartella: Path, dpi: int = 300,
+                              annulla=None) -> list[Path]:
+    _controlla_annulla(annulla)
     if not _ha("pdftoppm"):
         raise RuntimeError(
             "pdftoppm (Poppler) non trovato: serve per trasformare un PDF scansionato in immagini da OCR. "
@@ -587,14 +640,24 @@ def _pagine_pdf_come_immagini(percorso: Path, cartella: Path, dpi: int = 300) ->
     prefisso = cartella / "pagina"
     # -l limita il numero di pagine renderizzate: un PDF enorme non riempie disco e CPU.
     _esegui(["pdftoppm", "-png", "-r", str(dpi), "-l", str(MAX_PAGINE_PDF + 1),
-             str(percorso), str(prefisso)])
+             str(percorso), str(prefisso)], annulla=annulla)
     immagini = sorted(cartella.glob("pagina-*.png"), key=_chiave_pagina)
     if len(immagini) > MAX_PAGINE_PDF:
         raise _errore_troppe_pagine()
     return immagini
 
 
-def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> RisultatoEstrazione:
+def _ocr_pagina_sicuro(immagine: Path, lingua: str, annulla=None) -> tuple[str, float | None]:
+    """Esegue OCR su una pagina se non e' stato richiesto l'annullamento."""
+    _controlla_annulla(annulla)
+    if annulla is None:
+        return _ocr_immagine(immagine, lingua)
+    return _ocr_immagine(immagine, lingua, annulla=annulla)
+
+
+def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None,
+                 annulla=None) -> RisultatoEstrazione:
+    _controlla_annulla(annulla)
     aggiungi_percorsi_comuni()
     percorso = Path(percorso)
     if not percorso.is_file():
@@ -616,11 +679,11 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
 
     if ext in ESTENSIONI_IMMAGINE:
         lingua = lingua_ocr or _lingua_ocr()
-        testo, conf = _ocr_immagine(percorso, lingua)
+        testo, conf = _ocr_pagina_sicuro(percorso, lingua, annulla=annulla)
         return RisultatoEstrazione(testo, "immagine OCR", 1, True, conf, _avviso_confidenza(conf))
 
     if ext == ".pdf":
-        incorporato = _testo_pdf_incorporato(percorso)
+        incorporato = _testo_pdf_incorporato(percorso, annulla=annulla)
         # Se il PDF contiene gia' testo leggibile, evitiamo l'OCR.
         caratteri_utili = sum(c.isalnum() for c in incorporato)
         if caratteri_utili >= 100:
@@ -629,12 +692,29 @@ def estrai_testo(percorso: str | Path, lingua_ocr: str | None = None) -> Risulta
         # PDF scansionato: renderizza le pagine e applica OCR locale in parallelo.
         lingua = lingua_ocr or _lingua_ocr()
         with tempfile.TemporaryDirectory(prefix="pdf-ocr-") as tmp:
-            immagini = _pagine_pdf_come_immagini(percorso, Path(tmp))
+            immagini = _pagine_pdf_come_immagini(percorso, Path(tmp), annulla=annulla)
             if not immagini:
                 raise RuntimeError("Nessuna pagina ricavata dal PDF.")
             lavoratori = min(MAX_OCR_PARALLELI, len(immagini))
-            with ThreadPoolExecutor(max_workers=lavoratori) as pool:
-                risultati = list(pool.map(lambda immagine: _ocr_immagine(immagine, lingua), immagini))
+            risultati_ordinati: list[tuple[str, float | None] | None] = [None] * len(immagini)
+            pool = ThreadPoolExecutor(max_workers=lavoratori)
+            try:
+                futuri = {
+                    pool.submit(_ocr_pagina_sicuro, immagine, lingua, annulla): indice
+                    for indice, immagine in enumerate(immagini)
+                }
+                in_attesa = set(futuri)
+                while in_attesa:
+                    if annulla is not None and annulla():
+                        for futuro in in_attesa:
+                            futuro.cancel()
+                        raise RuntimeError("Operazione annullata dal docente.")
+                    fatti, in_attesa = wait(in_attesa, timeout=0.1, return_when=FIRST_COMPLETED)
+                    for futuro in fatti:
+                        risultati_ordinati[futuri[futuro]] = futuro.result()
+            finally:
+                pool.shutdown(wait=True, cancel_futures=True)
+            risultati = [voce for voce in risultati_ordinati if voce is not None]
             testi, confidenze = [], []
             for indice, (testo, conf) in enumerate(risultati, start=1):
                 testi.append(f"\n--- Pagina {indice} ---\n{testo}")
