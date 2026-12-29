@@ -4,11 +4,28 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.8](#0448) · [0.44.7](#0447) · [0.44.6](#0446) · [0.44.5](#0445) ·
-[0.44.4](#0444) · [0.44.3](#0443) · [0.44.2](#0442) · [0.44.1](#0441) · [0.44.0](#0440) ·
-[0.43.0](#0430)
+Ultime versioni: [0.44.9](#0449) · [0.44.8](#0448) · [0.44.7](#0447) · [0.44.6](#0446) ·
+[0.44.5](#0445) · [0.44.4](#0444) · [0.44.3](#0443) · [0.44.2](#0442) · [0.44.1](#0441) ·
+[0.44.0](#0440)
 
-Le versioni precedenti (dalla 0.42.2 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.43.0 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.9
+
+- **Estrazione `gui_editor.py` (retrocompatibile)**: spostati `_FinestraTesto`, `EditorTesto`,
+  `AnteprimaTesto`, `_FinestraConfermaImport`, `_Tooltip`, `MAX_CORRISPONDENZE_CERCA` e
+  `MAX_SOSTITUZIONI_TUTTE` da `gui_lotto.py` (ora ~3.180 righe, -44% rispetto alle 5.676
+  iniziali) a `gui_editor.py`, con riesportazione completa in `gui_lotto.py`.
+- **Test sui rami di errore dei dialoghi estratti**: `test_gestione_errori_dialoghi_estratti`
+  verifica la gestione corretta (`showerror` / messaggio in finestra) su `FinestraBackup`,
+  `FinestraBackupClasse`, `FinestraTabella`, `FinestraCercaRevisione` e
+  `FinestraScansionePrivacy`, più `test_moduli_editor_riesportati`.
+- **Fine riga Python uniformati**: aggiunto `*.py text eol=lf` in `.gitattributes` e
+  normalizzati i file `.py` a LF (mantenendo `*.bat` in CRLF), eliminando i warning di Git
+  su Windows.
+- **Copia di sicurezza zip aggiornata**: rigenerato un archivio datato della versione corrente
+  in `programma/archivi/`.
+- **Test**: 173 test di logica + 64 GUI + smoke test (8 screenshot) + `ruff`.
 
 ## 0.44.8
 

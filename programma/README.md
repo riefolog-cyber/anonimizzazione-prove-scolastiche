@@ -6,7 +6,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.8** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.44.9** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Indice
 
@@ -517,6 +517,7 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `gui_backup.py` | finestre di gestione backup di tabella/mappa (`FinestraBackup`) ed elenco studenti (`FinestraBackupClasse`) |
 | `gui_tabella.py` | vista strutturata della tabella valutazioni (`FinestraTabella`) con filtro e dettaglio |
 | `gui_strumenti.py` | ricerca/sostituzione in blocco (`FinestraCercaRevisione`) e scansione privacy (`FinestraScansionePrivacy`) |
+| `gui_editor.py` | editor e anteprima testi (`EditorTesto`, `AnteprimaTesto`), conferma import elenco (`_FinestraConfermaImport`) e tooltip |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
 | `excel.py` | scrittura del file `.xlsx` leggibile (testo a capo, larghezze, prima riga fissa) e lettura dello stesso formato per riportare in tabella le modifiche fatte in Excel |
@@ -556,7 +557,7 @@ Tutti i comandi si lanciano dalla cartella `programma/` (es. `cd programma`).
 
 ```bash
 python -m unittest test_prototipo -v    # 173 test di logica
-python -m unittest test_gui -v          # 62 test dell'interfaccia (finestra nascosta)
+python -m unittest test_gui -v          # 64 test dell'interfaccia (finestra nascosta)
 python -m unittest test_smoke_gui -v    # smoke test della finestra vera (a parte, vede il desktop)
 ```
 
@@ -593,7 +594,7 @@ finestra reale (`test_smoke_gui`, con avviso). La configurazione di ruff in
 `pyproject.toml` usa regole estese (E, F, W, B, UP, SIM, C4, PIE, RET, ARG, PERF),
 escludendo solo E501 (stringhe HTML/CSS e modelli di prompt).
 
-173 test di logica (pochi secondi) + 62 test GUI (saltati se non c'è un desktop):
+173 test di logica (pochi secondi) + 64 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e

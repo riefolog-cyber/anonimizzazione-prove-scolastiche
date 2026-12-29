@@ -2131,6 +2131,130 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_moduli_editor_riesportati(self):
+        import gui_editor
+
+        self.assertIs(self.gui._FinestraTesto, gui_editor._FinestraTesto)
+        self.assertIs(self.gui.EditorTesto, gui_editor.EditorTesto)
+        self.assertIs(self.gui.AnteprimaTesto, gui_editor.AnteprimaTesto)
+        self.assertIs(self.gui._FinestraConfermaImport, gui_editor._FinestraConfermaImport)
+        self.assertIs(self.gui._Tooltip, gui_editor._Tooltip)
+        self.assertEqual(self.gui.MAX_CORRISPONDENZE_CERCA, gui_editor.MAX_CORRISPONDENZE_CERCA)
+        self.assertEqual(self.gui.MAX_SOSTITUZIONI_TUTTE, gui_editor.MAX_SOSTITUZIONI_TUTTE)
+
+    def test_gestione_errori_dialoghi_estratti(self):
+        import gui_backup
+        import gui_strumenti
+        import gui_tabella
+
+        uscita = self.tmp / "uscita-errori-dialoghi"
+        lotto.elabora_lotto(self.tmp / "prove", classe=self.tmp / "classe.txt",
+                            uscita=uscita, log=lambda *_a: None)
+        tabella = uscita / lotto.FILE_VALUTAZIONI
+        comuni.scrivi_righe_csv(
+            tabella, trascodifica.CAMPI_TABELLA,
+            [{"codice": "ABCDE", "studente": "Mario Rossi", "voto_docente": "7"}])
+        trascodifica._backup_tabella([tabella])
+        classe = self.tmp / "classe-errori.txt"
+        classe.write_text("Mario Rossi\n", encoding="utf-8")
+        lotto.backup_classe(uscita, classe)
+
+        app = self._nuova_app()
+        try:
+            # 1) FinestraBackup: errori in _confronta e _ripristina
+            fb = gui_backup.FinestraBackup(app, uscita)
+            fb.withdraw()
+            fb.update()
+            try:
+                with (
+                    mock.patch.object(gui_backup, "leggi_righe_csv", side_effect=OSError("boom")),
+                    mock.patch.object(gui_backup.messagebox, "showerror") as err_c,
+                ):
+                    fb._confronta()
+                    err_c.assert_called_once()
+                    self.assertIn("boom", err_c.call_args.args[1])
+                with (
+                    mock.patch.object(gui_backup.trascodifica, "ripristina_backup_tabella",
+                                      side_effect=RuntimeError("rotta")),
+                    mock.patch.object(gui_backup.messagebox, "showerror") as err_r,
+                ):
+                    fb._ripristina()
+                    err_r.assert_called_once()
+                    self.assertIn("rotta", err_r.call_args.args[1])
+            finally:
+                fb.destroy()
+
+            # 2) FinestraBackupClasse: errori in _confronta e _ripristina
+            fbc = gui_backup.FinestraBackupClasse(app, uscita, classe)
+            fbc.withdraw()
+            fbc.update()
+            try:
+                with (
+                    mock.patch.object(gui_backup, "leggi_testo_limitato",
+                                      side_effect=OSError("illeggibile")),
+                    mock.patch.object(gui_backup.messagebox, "showerror") as err_cc,
+                ):
+                    fbc._confronta()
+                    err_cc.assert_called_once()
+                    self.assertIn("illeggibile", err_cc.call_args.args[1])
+                with (
+                    mock.patch.object(gui_backup.lotto, "ripristina_classe",
+                                      side_effect=RuntimeError("classe_err")),
+                    mock.patch.object(gui_backup.messagebox, "showerror") as err_rc,
+                ):
+                    fbc._ripristina()
+                    err_rc.assert_called_once()
+                    self.assertIn("classe_err", err_rc.call_args.args[1])
+            finally:
+                fbc.destroy()
+
+            # 3) FinestraTabella: errore in _leggi
+            ft = gui_tabella.FinestraTabella(app, tabella, righe=[])
+            ft.withdraw()
+            ft.update()
+            try:
+                with mock.patch.object(gui_tabella, "leggi_righe_csv",
+                                       side_effect=OSError("tab_err")):
+                    self.assertEqual(ft._leggi(), [])
+                self.assertIn("Lettura non riuscita", ft.lbl_riepilogo.cget("text"))
+                self.assertIn("tab_err", ft.lbl_riepilogo.cget("text"))
+            finally:
+                ft.destroy()
+
+            # 4) FinestraCercaRevisione: errore in _sostituisci (copre il typo str(errore))
+            fc = gui_strumenti.FinestraCercaRevisione(app, uscita)
+            fc.withdraw()
+            fc.update()
+            try:
+                fc.var_trova.set("prova")
+                fc.var_sostituisci.set("test")
+                fc._cerca()
+                with (
+                    mock.patch.object(gui_strumenti.lotto, "sostituisci_in_revisione",
+                                      side_effect=RuntimeError("sost_err")),
+                    mock.patch.object(gui_strumenti.messagebox, "showerror") as err_s,
+                ):
+                    fc._sostituisci()
+                    err_s.assert_called_once()
+                    self.assertIn("sost_err", err_s.call_args.args[1])
+            finally:
+                fc.destroy()
+
+            # 5) FinestraScansionePrivacy: errore in _scansiona
+            fs = gui_strumenti.FinestraScansionePrivacy(app, uscita)
+            fs.withdraw()
+            fs.update()
+            try:
+                with mock.patch.object(gui_strumenti.lotto, "scansione_privacy",
+                                       side_effect=RuntimeError("scan_err")):
+                    fs._scansiona()
+                self.assertIn("Scansione non riuscita", fs.lbl_riepilogo.cget("text"))
+                self.assertIn("scan_err", fs.lbl_riepilogo.cget("text"))
+            finally:
+                fs.destroy()
+        finally:
+            app.destroy()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
