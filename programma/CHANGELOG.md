@@ -4,11 +4,18 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.13](#04413) · [0.44.12](#04412) · [0.44.11](#04411) · [0.44.10](#04410) ·
-[0.44.9](#0449) · [0.44.8](#0448) · [0.44.7](#0447) · [0.44.6](#0446) · [0.44.5](#0445) ·
-[0.44.4](#0444)
+Ultime versioni: [0.44.14](#04414) · [0.44.13](#04413) · [0.44.12](#04412) · [0.44.11](#04411) ·
+[0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) · [0.44.7](#0447) · [0.44.6](#0446) ·
+[0.44.5](#0445)
 
-Le versioni precedenti (dalla 0.44.3 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.44.4 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.44.14
+
+- **Fix test LibreOffice in locale non italiano**: `test_leggi_xlsx_da_foglio_di_calcolo`
+  passa esplicitamente `--infilter=Text - txt - csv (StarCalc):59,34,76,1` a `soffice`, così
+  il CSV separato da `;` viene sempre importato correttamente come 3 colonne anche su Ubuntu
+  in locale inglese (`en_US`).
 
 ## 0.44.13
 

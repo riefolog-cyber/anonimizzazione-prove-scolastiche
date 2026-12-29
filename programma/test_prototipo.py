@@ -507,7 +507,9 @@ class TestExcel(unittest.TestCase):
                                 encoding="utf-8")
             try:
                 esito = subprocess.run(
-                    ["soffice", "--headless", "--convert-to", "xlsx", "--outdir", tmp, str(sorgente)],
+                    ["soffice", "--headless",
+                     "--infilter=Text - txt - csv (StarCalc):59,34,76,1",
+                     "--convert-to", "xlsx", "--outdir", tmp, str(sorgente)],
                     capture_output=True, timeout=120, check=False)
             except (OSError, subprocess.SubprocessError):
                 self.skipTest("conversione con LibreOffice non riuscita")
