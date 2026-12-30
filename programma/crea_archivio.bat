@@ -1,5 +1,6 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
+set "PYTHONDONTWRITEBYTECODE=1"
 cd /d "%~dp0"
 title Copia di sicurezza del progetto (zip)
 

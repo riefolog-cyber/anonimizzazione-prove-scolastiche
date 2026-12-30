@@ -307,6 +307,7 @@ class TestFinestraReale(unittest.TestCase):
         percorso_statistiche_140 = base.with_name(base.name + "-statistiche-140.png")
         percorso_percorsi_140 = base.with_name(base.name + "-percorsi-140.png")
         percorso_controllo_140 = base.with_name(base.name + "-controllo-140.png")
+        percorso_scuro = base.with_name(base.name + "-scuro.png")
         catturati = []
         try:
             app.state("normal")
@@ -481,13 +482,24 @@ class TestFinestraReale(unittest.TestCase):
                 app._zoom_interfaccia = zoom_precedente
                 app._applica_zoom_interfaccia()
                 app.update()
+            # 9) schermata Percorsi in tema scuro "Ardesia notte" (100%)
+            import gui_tema
+            try:
+                app._cambia_tema_scuro(True)
+                app._vai_al_passo("percorsi")
+                app.update()
+                catturati.append(self._scatta(app, percorso_scuro))
+            finally:
+                app._cambia_tema_scuro(False)
+                gui_tema.applica_tema(False)
+                app.update()
             if not all(catturati):
                 self.skipTest("cattura dello schermo non disponibile in questo momento "
                               "(altra finestra in primo piano o desktop non visibile)")
             tutti_screenshot = (
                 percorso_percorsi, percorso_elenco, percorso_conferma,
                 percorso_backup, percorso_statistiche, percorso_statistiche_140,
-                percorso_percorsi_140, percorso_controllo_140)
+                percorso_percorsi_140, percorso_controllo_140, percorso_scuro)
             for percorso in tutti_screenshot:
                 self.assertTrue(percorso.is_file(), f"screenshot non creato: {percorso}")
                 self.assertGreater(percorso.stat().st_size, 3000,
@@ -497,7 +509,7 @@ class TestFinestraReale(unittest.TestCase):
             # Igiene: via gli screenshot non validi e quelli vecchi dello smoke test.
             for percorso in (percorso_percorsi, percorso_elenco, percorso_conferma,
                              percorso_backup, percorso_statistiche, percorso_statistiche_140,
-                             percorso_percorsi_140, percorso_controllo_140):
+                             percorso_percorsi_140, percorso_controllo_140, percorso_scuro):
                 if percorso.is_file() and not _screenshot_valido(percorso):
                     with contextlib.suppress(OSError):
                         percorso.unlink()

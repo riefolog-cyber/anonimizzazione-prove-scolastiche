@@ -8,18 +8,20 @@ from tkinter import ttk
 
 from comuni import PALETTA_REPORT
 
-COLORI = {
-    # Tema 0.45.0 "Ardesia e cobalto": fondo alabastro-ardesia fresco, superfici bianche,
-    # testata blu notte profondo con accento cobalto/corallo e stepper chiaro rialzato.
+COLORI_CHIARO = {
+    # Tema 0.46.0 "Ardesia e cobalto" (chiaro, conforme WCAG AA >= 4.5:1).
     "sfondo": PALETTA_REPORT["sfondo"],
     "superficie": PALETTA_REPORT["superficie"],
     "superficie_alt": PALETTA_REPORT["superficie_alt"],
     "superficie_testa": PALETTA_REPORT["superficie_testa"],
+    "campo": "#FFFFFF",
     "bordo": PALETTA_REPORT["bordo"],
     "bordo_forte": "#C5D0E0",
     "ombra": "#D2DBE9",
     "testo": PALETTA_REPORT["testo"],
     "testo_tenue": PALETTA_REPORT["testo_tenue"],
+    "titolo_sezione": "#111827",
+    "primario_testo": "#2563EB",
     "primario": PALETTA_REPORT["primario"],
     "primario_scuro": PALETTA_REPORT["primario_scuro"],
     "primario_hover": "#1D4ED8",
@@ -39,7 +41,7 @@ COLORI = {
     "attenzione": "#B45309",
     "attenzione_bordo": "#FDE68A",
     "attenzione_sfondo": "#FFFBEB",
-    "errore": "#DC2626",
+    "errore": "#B91C1C",
     "errore_bordo": "#FECACA",
     "errore_hover": "#FEE2E2",
     "errore_sfondo": "#FEF2F2",
@@ -48,7 +50,7 @@ COLORI = {
     "stepper": "#FFFFFF",
     "stepper_testo": "#334155",
     "stepper_sep": "#94A3B8",
-    "stepper_fatto": "#059669",
+    "stepper_fatto": "#047857",
     "stepper_fatto_sfondo": "#ECFDF5",
     "stepper_hover": "#EEF2F8",
     "stepper_bordo": "#DCE3EE",
@@ -68,6 +70,87 @@ COLORI = {
     "barra_testo_tenue": "#CBD5E1",
     "barra_ok": "#34D399",
 }
+
+COLORI_SCURO = {
+    # Tema 0.46.0 "Ardesia notte" (scuro, conforme WCAG AA >= 4.5:1).
+    "sfondo": "#0B1120",
+    "superficie": "#162032",
+    "superficie_alt": "#1E293B",
+    "superficie_testa": "#243247",
+    "campo": "#0F172A",
+    "bordo": "#334155",
+    "bordo_forte": "#475569",
+    "ombra": "#050914",
+    "testo": "#F1F5F9",
+    "testo_tenue": "#94A3B8",
+    "titolo_sezione": "#F1F5F9",
+    "primario_testo": "#60A5FA",
+    "primario": "#2563EB",
+    "primario_scuro": "#090E1A",
+    "primario_hover": "#1D4ED8",
+    "primario_soft": "#1E3A5F",
+    "accento": "#F97316",
+    "accento_chiaro": "#FB923C",
+    "accento_scuro": "#FED7AA",
+    "accento_soft": "#431407",
+    "testata_testo": "#CBD5E1",
+    "testata_pillola": "#1E293B",
+    "testata_pillola_hover": "#293548",
+    "testata_bordo": "#334155",
+    "testata_accento": "#93C5FD",
+    "ok": "#34D399",
+    "ok_bordo": "#6EE7B7",
+    "ok_sfondo": "#064E3B",
+    "attenzione": "#FBBF24",
+    "attenzione_bordo": "#FDE68A",
+    "attenzione_sfondo": "#451A03",
+    "errore": "#F87171",
+    "errore_bordo": "#FCA5A5",
+    "errore_hover": "#7F1D1D",
+    "errore_sfondo": "#450A0A",
+    "esclusa_sfondo": "#1E293B",
+    "selezione": "#1E3A5F",
+    "stepper": "#162032",
+    "stepper_testo": "#CBD5E1",
+    "stepper_sep": "#64748B",
+    "stepper_fatto": "#6EE7B7",
+    "stepper_fatto_sfondo": "#064E3B",
+    "stepper_hover": "#243247",
+    "stepper_bordo": "#334155",
+    "gradiente": ("#2563EB", "#6366F1", "#F97316"),
+    "evidenzia": "#854D0E",
+    "disabilitato_sfondo": "#1E293B",
+    "disabilitato_bordo": "#334155",
+    "disabilitato_testo": "#64748B",
+    "primario_disabilitato": "#1E3A5F",
+    "primario_disabilitato_testo": "#94A3B8",
+    "progressione_fondo": "#1E293B",
+    "diff_rimosso_sfondo": "#450A0A",
+    "diff_rimosso_testo": "#FECACA",
+    "diff_aggiunto_sfondo": "#064E3B",
+    "diff_aggiunto_testo": "#A7F3D0",
+    "barra_testo": "#F1F5F9",
+    "barra_testo_tenue": "#CBD5E1",
+    "barra_ok": "#34D399",
+}
+
+# Dizionario mutabile in-place: ogni modulo che importa COLORI vede sempre il tema attivo.
+COLORI = dict(COLORI_CHIARO)
+_TEMA_SCURO = False
+
+
+def applica_tema(scuro=False):
+    """Attiva in-place la paletta chiara ("Ardesia e cobalto") o scura ("Ardesia notte")."""
+    global _TEMA_SCURO
+    _TEMA_SCURO = bool(scuro)
+    COLORI.clear()
+    COLORI.update(COLORI_SCURO if _TEMA_SCURO else COLORI_CHIARO)
+    return _TEMA_SCURO
+
+
+def tema_scuro_attivo():
+    """True se e' attualmente attivo il tema scuro "Ardesia notte"."""
+    return _TEMA_SCURO
 
 FONT_BASE = ("Segoe UI", 10)
 FONT_PICCOLO = ("Segoe UI", 9)
@@ -145,6 +228,19 @@ def _hex_rgb(colore):
 
 def _rgb_hex(rgb):
     return "#{:02X}{:02X}{:02X}".format(*(max(0, min(255, int(valore))) for valore in rgb))
+
+
+def contrasto_wcag(colore1, colore2):
+    """Rapporto di contrasto WCAG 2.1 tra due colori esadecimali (#RRGGBB)."""
+    def _luminanza(colore):
+        canali = []
+        for valore in _hex_rgb(colore):
+            c = valore / 255.0
+            canali.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * canali[0] + 0.7152 * canali[1] + 0.0722 * canali[2]
+
+    l1, l2 = _luminanza(colore1), _luminanza(colore2)
+    return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
 
 
 def _gradiente(colori, frazione):

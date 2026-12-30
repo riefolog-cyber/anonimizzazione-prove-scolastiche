@@ -29,7 +29,7 @@ class FinestraDiff(tk.Toplevel):
         _testata_finestra(
             self, "Diff del testo",
             sottotitolo,
-            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+            etichetta="Solo locale", colore_etichetta=COLORI["testata_pillola"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)
@@ -100,7 +100,7 @@ class FinestraDiff(tk.Toplevel):
         cornice.rowconfigure(0, weight=1)
         testo = tk.Text(
             cornice, wrap="word", font=FONT_TESTO, relief="flat", state="disabled",
-            bg="#FFFFFF", fg=COLORI["testo"], padx=12, pady=10,
+            bg=COLORI["campo"], fg=COLORI["testo"], padx=12, pady=10,
             selectbackground=COLORI["selezione"], selectforeground=COLORI["testo"],
             highlightthickness=0, bd=0)
         scorri = ttk.Scrollbar(cornice, orient="vertical", command=testo.yview)

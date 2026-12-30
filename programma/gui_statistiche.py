@@ -176,7 +176,7 @@ class FinestraStatistiche(tk.Toplevel):
         _testata_finestra(
             self, "Statistiche del lotto",
             "Riepilogo locale di prove, testi in revisione e tabella voti",
-            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+            etichetta="Solo locale", colore_etichetta=COLORI["testata_pillola"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)
@@ -204,7 +204,7 @@ class FinestraStatistiche(tk.Toplevel):
 
     def _nuovo_canvas(self, genitore, titolo):
         etichetta = tk.Label(genitore, text=titolo, bg=COLORI["sfondo"],
-                             fg=COLORI["primario_scuro"], font=FONT_PICCOLO_BOLD, anchor="w")
+                             fg=COLORI["titolo_sezione"], font=FONT_PICCOLO_BOLD, anchor="w")
         etichetta.pack(fill="x", pady=(4, 4))
         canvas = tk.Canvas(genitore, bg=COLORI["superficie"],
                            highlightthickness=1, highlightbackground=COLORI["bordo"],
@@ -249,7 +249,7 @@ class FinestraStatistiche(tk.Toplevel):
             canvas.create_text(
                 x_barra + self.LARGHEZZA_BARRA + 10, y_centro,
                 text=str(valore), anchor="w", font=FONT_PICCOLO_BOLD,
-                fill=COLORI["primario_scuro"])
+                fill=COLORI["titolo_sezione"])
 
     @staticmethod
     def _gruppi_voti(voti):

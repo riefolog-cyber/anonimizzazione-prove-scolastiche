@@ -38,7 +38,7 @@ class FinestraCercaRevisione(tk.Toplevel):
         _testata_finestra(
             self, "Cerca nelle prove",
             "Cerca e sostituisci in tutti i testi di revisione/ (le prove escluse restano intatte)",
-            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+            etichetta="Solo locale", colore_etichetta=COLORI["testata_pillola"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)
@@ -213,7 +213,7 @@ class FinestraScansionePrivacy(tk.Toplevel):
         _testata_finestra(
             self, "Scansione testi in revisione",
             "Nomi della classe, dati personali e termini extra nei testi di revisione/",
-            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+            etichetta="Solo locale", colore_etichetta=COLORI["testata_pillola"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)

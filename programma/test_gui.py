@@ -1808,6 +1808,56 @@ class TestGui(unittest.TestCase):
         finally:
             app.destroy()
 
+    def test_tema_scuro_commutazione_e_persistenza(self):
+        import gui_tema
+        impostazioni = self.tmp / self.gui.FILE_IMPOSTAZIONI
+        impostazioni.unlink(missing_ok=True)
+        app = self._nuova_app()
+        try:
+            self.assertFalse(app._tema_scuro)
+            app.txt_risposta.insert("1.0", "ABCDE;err;om;pf;fb;bassa")
+            app._cambia_tema_scuro(True)
+            app.update()
+            self.assertTrue(app._tema_scuro)
+            self.assertTrue(gui_tema.tema_scuro_attivo())
+            self.assertEqual(app.cget("bg"), gui_tema.COLORI_SCURO["sfondo"])
+            self.assertEqual(
+                app.txt_risposta.get("1.0", "end-1c"),
+                "ABCDE;err;om;pf;fb;bassa")
+            dati = json.loads(impostazioni.read_text(encoding="utf-8"))
+            self.assertTrue(dati.get("tema_scuro"))
+            app._cambia_tema_scuro(False)
+            self.assertFalse(app._tema_scuro)
+            self.assertEqual(app.cget("bg"), gui_tema.COLORI_CHIARO["sfondo"])
+        finally:
+            gui_tema.applica_tema(False)
+            impostazioni.unlink(missing_ok=True)
+            app.destroy()
+
+    def test_badge_finestre_secondarie_uniforme(self):
+        uscita = self.tmp / "uscita-badge"
+        uscita.mkdir(exist_ok=True)
+        app = self._nuova_app()
+        try:
+            finestra = self.gui.FinestraStatistiche(app, uscita)
+            finestra.withdraw()
+            finestra.update()
+            try:
+                badge = None
+                for figlio in finestra.winfo_children():
+                    for sub in figlio.winfo_children():
+                        for w in sub.winfo_children():
+                            for g in w.winfo_children():
+                                for k in g.winfo_children():
+                                    if isinstance(k, tk.Label) and k.cget("text") == "Solo locale":
+                                        badge = k
+                self.assertIsNotNone(badge)
+                self.assertEqual(badge.cget("bg"), self.gui.COLORI["testata_pillola"])
+            finally:
+                finestra.destroy()
+        finally:
+            app.destroy()
+
     def test_restyling_ardesia_cobalto_e_stepper(self):
         app = self._nuova_app()
         try:

@@ -22,6 +22,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 import anonimizza
 import estrai_testo
 import gui_menu
+import gui_percorsi
 import gui_tema
 import lotto
 import profili
@@ -207,6 +208,9 @@ class App(tk.Tk):
             impostazioni.get("larghezza_compatto") or LARGHEZZA_LAYOUT_COMPATTO)
         self._zoom_interfaccia = int(
             impostazioni.get("zoom_interfaccia") or ZOOM_INTERFACCIA_DEFAULT)
+        self._tema_scuro = bool(impostazioni.get("tema_scuro", False))
+        gui_tema.applica_tema(self._tema_scuro)
+        self.var_tema_scuro = tk.BooleanVar(value=self._tema_scuro)
         # Zoom dell'interfaccia: si scala tk scaling (i font sono in punti) e le misure
         # in pixel delle tabelle; i valori di riferimento restano quelli a 100%.
         self._scaling_base = float(self.tk.call("tk", "scaling"))
@@ -248,6 +252,13 @@ class App(tk.Tk):
         self._ultimo_backup_classe = None
         self._testata_compatta = False
         self._sottotitoli_card = []
+        self._testata_frame = None
+        self._esterno_frame = None
+
+        self.var_filtro.trace_add("write", lambda *_argomenti: self._filtro_cambiato())
+        gui_menu.collega_scorciatoie(self, PASSO_ZOOM_INTERFACCIA)
+        self.protocol("WM_DELETE_WINDOW", self._chiudi)
+        self.bind("<Configure>", self._adatta_layout, add="+")
 
         self._prepara_stile()
         self._costruisci_interfaccia()
@@ -330,6 +341,7 @@ class App(tk.Tk):
                                              LARGHEZZA_LAYOUT_COMPATTO)),
             "zoom_interfaccia": int(getattr(self, "_zoom_interfaccia",
                                             ZOOM_INTERFACCIA_DEFAULT)),
+            "tema_scuro": bool(getattr(self, "_tema_scuro", False)),
         }
         with contextlib.suppress(OSError):
             scrivi_testo_sicuro(BASE / FILE_IMPOSTAZIONI, json.dumps(dati, ensure_ascii=False, indent=2) + "\n")
@@ -353,31 +365,31 @@ class App(tk.Tk):
         stile.configure("TenueStrumenti.TLabel", background=COLORI["superficie_alt"],
                         foreground=COLORI["testo_tenue"], font=FONT_PICCOLO)
         stile.configure("EtichettaStrumenti.TLabel", background=COLORI["superficie_alt"],
-                        foreground=COLORI["primario_scuro"], font=FONT_ETICHETTA)
+                        foreground=COLORI["titolo_sezione"], font=FONT_ETICHETTA)
         stile.configure("Cerca.TLabel", background=COLORI["superficie_alt"],
-                        foreground=COLORI["primario"], font=FONT_PICCOLO_BOLD)
-        stile.configure("TEntry", fieldbackground="#FFFFFF", foreground=COLORI["testo"],
+                        foreground=COLORI["primario_testo"], font=FONT_PICCOLO_BOLD)
+        stile.configure("TEntry", fieldbackground=COLORI["campo"], foreground=COLORI["testo"],
                         bordercolor=COLORI["bordo"], lightcolor=COLORI["bordo"],
                         darkcolor=COLORI["bordo"], padding=(10, 7))
         stile.map("TEntry", bordercolor=[("focus", COLORI["primario"])],
                   lightcolor=[("focus", COLORI["primario"])],
                   darkcolor=[("focus", COLORI["primario"])],
                   fieldbackground=[("disabled", COLORI["superficie_alt"])])
-        stile.configure("TCombobox", fieldbackground="#FFFFFF", background=COLORI["superficie_alt"],
+        stile.configure("TCombobox", fieldbackground=COLORI["campo"], background=COLORI["superficie_alt"],
                         foreground=COLORI["testo"], bordercolor=COLORI["bordo"],
                         lightcolor=COLORI["bordo"], darkcolor=COLORI["bordo"],
-                        arrowcolor=COLORI["primario"], padding=(10, 6))
-        stile.map("TCombobox", fieldbackground=[("readonly", "#FFFFFF")],
+                        arrowcolor=COLORI["primario_testo"], padding=(10, 6))
+        stile.map("TCombobox", fieldbackground=[("readonly", COLORI["campo"])],
                   foreground=[("readonly", COLORI["testo"])],
                   bordercolor=[("focus", COLORI["primario"])],
-                  selectbackground=[("readonly", "#FFFFFF")],
+                  selectbackground=[("readonly", COLORI["campo"])],
                   selectforeground=[("readonly", COLORI["testo"])])
         stile.configure("TCheckbutton", background=COLORI["superficie"],
                         foreground=COLORI["testo"], padding=(2, 5),
-                        indicatorcolor="#FFFFFF", focuscolor=COLORI["primario"])
+                        indicatorcolor=COLORI["campo"], focuscolor=COLORI["primario"])
         stile.configure("Strumenti.TCheckbutton", background=COLORI["superficie_alt"],
                         foreground=COLORI["testo_tenue"], font=FONT_PICCOLO,
-                        indicatorcolor="#FFFFFF", focuscolor=COLORI["primario"])
+                        indicatorcolor=COLORI["campo"], focuscolor=COLORI["primario"])
         stile.map("Strumenti.TCheckbutton",
                   background=[("active", COLORI["superficie_alt"])],
                   indicatorcolor=[("selected", COLORI["primario"]),
@@ -396,8 +408,8 @@ class App(tk.Tk):
                               ("pressed", COLORI["primario_scuro"]),
                               ("active", COLORI["primario_hover"])],
                   foreground=[("disabled", COLORI["primario_disabilitato_testo"])])
-        stile.configure("Secondario.TButton", background="#FFFFFF",
-                        foreground=COLORI["primario_scuro"], padding=(14, 9),
+        stile.configure("Secondario.TButton", background=COLORI["superficie"],
+                        foreground=COLORI["titolo_sezione"], padding=(14, 9),
                         font=FONT_BASE, borderwidth=1, bordercolor=COLORI["bordo_forte"],
                         lightcolor=COLORI["bordo_forte"], darkcolor=COLORI["bordo_forte"],
                         relief="flat")
@@ -412,18 +424,18 @@ class App(tk.Tk):
                   darkcolor=[("disabled", COLORI["disabilitato_bordo"]),
                              ("active", COLORI["primario"])],
                   foreground=[("disabled", COLORI["disabilitato_testo"]),
-                              ("active", COLORI["primario"])])
+                              ("active", COLORI["primario_testo"])])
         stile.configure("Strumento.TButton", background=COLORI["superficie_alt"],
-                        foreground=COLORI["primario_scuro"], padding=(11, 7),
+                        foreground=COLORI["titolo_sezione"], padding=(11, 7),
                         font=FONT_PICCOLO_BOLD, borderwidth=1, bordercolor=COLORI["bordo"],
                         lightcolor=COLORI["bordo"], darkcolor=COLORI["bordo"], relief="flat")
         stile.map("Strumento.TButton",
                   background=[("pressed", COLORI["primario_soft"]),
-                              ("active", "#FFFFFF")],
+                              ("active", COLORI["superficie"])],
                   bordercolor=[("active", COLORI["primario"])],
                   lightcolor=[("active", COLORI["primario"])],
                   darkcolor=[("active", COLORI["primario"])],
-                  foreground=[("active", COLORI["primario"])])
+                  foreground=[("active", COLORI["primario_testo"])])
         stile.configure("Pericolo.TButton", background=COLORI["errore_sfondo"],
                         foreground=COLORI["errore"], padding=(14, 9), font=FONT_BASE,
                         borderwidth=1, bordercolor=COLORI["errore_bordo"],
@@ -454,17 +466,17 @@ class App(tk.Tk):
         stile.map("Horizontal.TScrollbar",
                   background=[("active", COLORI["primario"]),
                               ("pressed", COLORI["primario_hover"])])
-        stile.configure("Treeview", background="#FFFFFF", fieldbackground="#FFFFFF",
+        stile.configure("Treeview", background=COLORI["campo"], fieldbackground=COLORI["campo"],
                         foreground=COLORI["testo"], rowheight=max(30, round(44 * fattore)),
                         bordercolor=COLORI["bordo"], font=FONT_BASE, borderwidth=0)
-        stile.configure("Controllo.Treeview", background="#FFFFFF", fieldbackground="#FFFFFF",
+        stile.configure("Controllo.Treeview", background=COLORI["campo"], fieldbackground=COLORI["campo"],
                         foreground=COLORI["testo"], rowheight=max(24, round(34 * fattore)),
                         bordercolor=COLORI["bordo"], font=FONT_PICCOLO, borderwidth=0)
         stile.map("Controllo.Treeview",
                   background=[("selected", COLORI["selezione"])],
                   foreground=[("selected", COLORI["testo"])])
         stile.configure("Treeview.Heading", background=COLORI["superficie_testa"],
-                        foreground=COLORI["primario_scuro"], font=FONT_PICCOLO_BOLD,
+                        foreground=COLORI["titolo_sezione"], font=FONT_PICCOLO_BOLD,
                         relief="flat", padding=(12, 12), borderwidth=0)
         stile.map("Treeview.Heading", background=[("active", COLORI["primario_soft"])])
         stile.map("Treeview", background=[("selected", COLORI["selezione"])],
@@ -472,6 +484,7 @@ class App(tk.Tk):
 
     def _intestazione(self):
         testata = tk.Frame(self, bg=COLORI["primario_scuro"])
+        self._testata_frame = testata
         testata.grid(row=0, column=0, sticky="ew")
         testata.columnconfigure(1, weight=1)
         marchio = tk.Canvas(testata, width=54, height=54, bg=COLORI["primario_scuro"],
@@ -564,7 +577,7 @@ class App(tk.Tk):
             etichetta.bind("<Button-1>", lambda _evento, k=chiave: self._vai_al_passo(k))
             _rendi_cliccabile(etichetta, lambda k=chiave: self._vai_al_passo(k))
             etichetta.bind("<Enter>", lambda evento, k=chiave: evento.widget.configure(
-                fg="#FFFFFF" if self._passo_attivo == k else COLORI["primario_scuro"],
+                fg="#FFFFFF" if self._passo_attivo == k else COLORI["titolo_sezione"],
                 bg=COLORI["primario_hover"] if self._passo_attivo == k else COLORI["stepper_hover"]))
             etichetta.bind("<Leave>", lambda _evento, k=chiave: self._colora_stepper(k))
             self._lbl_stepper[chiave] = etichetta
@@ -900,14 +913,50 @@ class App(tk.Tk):
             self.update_idletasks()
             self._adatta_scorrimento_elenco()
 
+    def _cambia_tema_scuro(self, scuro=None):
+        """Commuta a caldo tra tema chiaro (Ardesia e cobalto) e scuro (Ardesia notte)."""
+        nuovo = (not self._tema_scuro) if scuro is None else bool(scuro)
+        self._tema_scuro = nuovo
+        self.var_tema_scuro.set(nuovo)
+        gui_tema.applica_tema(nuovo)
+        risposta_salvata = ""
+        if hasattr(self, "txt_risposta"):
+            with contextlib.suppress(tk.TclError):
+                risposta_salvata = self.txt_risposta.get("1.0", "end-1c")
+        passo_precedente = self._passo_attivo
+        for attr in ("_testata_frame", "_esterno_frame", "barra_stato"):
+            widget = getattr(self, attr, None)
+            if widget is not None:
+                with contextlib.suppress(tk.TclError):
+                    widget.destroy()
+        self._card_frames = {}
+        self._lbl_stepper = {}
+        self._testi_stepper = {}
+        self._sottotitoli_card = []
+        self._cache_pulsanti_secondari = None
+        self._stato_chip = None
+        self._testata_compatta = False
+        self._prepara_stile()
+        self._costruisci_interfaccia()
+        if risposta_salvata:
+            self.txt_risposta.insert("1.0", risposta_salvata)
+        self._pulsanti = [self.btn1, self.btn2, self.btn3]
+        self._aggiorna_tutto()
+        self._aggiorna_pulsanti()
+        if passo_precedente:
+            self._vai_al_passo(passo_precedente)
+        self._salva_impostazioni()
+        nome_tema = "scuro (Ardesia notte)" if nuovo else "chiaro (Ardesia e cobalto)"
+        self._stato(f"Tema attivo: {nome_tema}.")
+
     def _costruisci_interfaccia(self):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
         self._barra_menu()
-        gui_menu.collega_scorciatoie(self, PASSO_ZOOM_INTERFACCIA)
         self._intestazione()
 
         esterno = ttk.Frame(self)
+        self._esterno_frame = esterno
         esterno.grid(row=1, column=0, sticky="nsew")
         esterno.columnconfigure(0, weight=1)
         esterno.rowconfigure(0, weight=1)
@@ -937,8 +986,6 @@ class App(tk.Tk):
         self._card_passo3(contenitore)
         self._barra_stato()
         self._pulsanti = [self.btn1, self.btn2, self.btn3]
-        self.protocol("WM_DELETE_WINDOW", self._chiudi)
-        self.bind("<Configure>", self._adatta_layout, add="+")
 
     def _dimensiona_finestra(self):
         """Adatta la finestra allo schermo (anche con zoom/DPI alti) e la centra."""
@@ -1002,7 +1049,7 @@ class App(tk.Tk):
             icona.create_text(19, 19, text="\u25c6", fill=COLORI["accento_scuro"],
                               font=FONT_PICCOLO_BOLD)
             icona.grid(row=0, column=0, rowspan=2 if sottotitolo else 1, sticky="nw", padx=(0, 12))
-        tk.Label(testa, text=titolo, bg=COLORI["superficie_alt"], fg=COLORI["primario_scuro"],
+        tk.Label(testa, text=titolo, bg=COLORI["superficie_alt"], fg=COLORI["titolo_sezione"],
                  font=FONT_SEZIONE).grid(row=0, column=1, sticky="w")
         if sottotitolo:
             etichetta_sottotitolo = tk.Label(testa, text=sottotitolo, bg=COLORI["superficie_alt"],
@@ -1018,27 +1065,7 @@ class App(tk.Tk):
         return testa, corpo
 
     def _riga_percorso(self, card, riga, etichetta, variabile, modo, extra=None):
-        tk.Label(card, text=etichetta, bg=COLORI["superficie"], fg=COLORI["primario_scuro"],
-                 font=FONT_PICCOLO_BOLD).grid(row=riga, column=0, sticky="w", padx=(2, 12), pady=4)
-        voce = ttk.Entry(card, textvariable=variabile)
-        voce.grid(row=riga, column=1, sticky="ew", pady=4)
-        voce.bind("<Button-3>", lambda evento, v=variabile: self._menu_percorso(evento, v))
-        if variabile is self.var_uscita:
-            voce.bind("<Return>", lambda _evento: self._uscita_modificata())
-            voce.bind("<FocusOut>", lambda _evento: self._uscita_modificata())
-        if variabile is self.var_prove:
-            voce.bind("<Return>", lambda _evento: self._prove_modificata())
-            voce.bind("<FocusOut>", lambda _evento: self._prove_modificata())
-        ttk.Button(card, text="Sfoglia...", style="Secondario.TButton",
-                   command=lambda: self._scegli_percorso(etichetta, variabile, modo)).grid(
-            row=riga, column=2, padx=(10, 0), pady=4)
-        if extra:
-            # Un solo pulsante in piu' ("Modifica...") oppure un elenco di pulsanti.
-            pulsanti = (extra,) if isinstance(extra[0], str) else tuple(extra)
-            for indice, (testo, comando) in enumerate(pulsanti, start=3):
-                stile = "Pericolo.TButton" if testo.startswith("Svuota") else "Strumento.TButton"
-                ttk.Button(card, text=testo, style=stile, command=comando).grid(
-                    row=riga, column=indice, padx=(6, 0), pady=4)
+        gui_percorsi.riga_percorso(self, card, riga, etichetta, variabile, modo, extra=extra)
 
     def _copia_testo(self, testo):
         if not testo:
@@ -1049,25 +1076,7 @@ class App(tk.Tk):
 
     def _menu_percorso(self, evento, variabile):
         """Menu del tasto destro sui campi percorso: copia il percorso o apri la cartella."""
-        testo = variabile.get().strip()
-        menu = tk.Menu(self, tearoff=0)
-        menu.add_command(label="Copia percorso", state="normal" if testo else "disabled",
-                         command=lambda: (self._copia_testo(testo), self._stato("Percorso copiato.")))
-
-        def apri_cartella():
-            try:
-                percorso = Path(testo)
-            except (OSError, ValueError):
-                return
-            self._apri(percorso if percorso.is_dir() else percorso.parent)
-
-        menu.add_command(label="Apri cartella", state="normal" if testo else "disabled",
-                         command=apri_cartella)
-        try:
-            menu.tk_popup(evento.x_root, evento.y_root)
-        finally:
-            menu.grab_release()
-            menu.destroy()
+        gui_percorsi.menu_percorso(self, evento, variabile)
 
     def _uscita_modificata(self):
         """Percorso di uscita digitato a mano: aggiorna elenco e preferenze."""
@@ -1086,180 +1095,22 @@ class App(tk.Tk):
 
     def _riepiloga_cartella_prove(self, avvisa=False):
         """Dice subito quanti file supportati ci sono nella cartella prove scelta."""
-        testo = self.var_prove.get().strip()
-        if not testo:
-            return
-        try:
-            percorso = Path(testo)
-            esiste = _esiste(percorso)
-        except (OSError, ValueError):
-            percorso = None
-            esiste = False
-        if not esiste:
-            self._stato(f"Cartella prove non trovata: {testo}")
-            if avvisa:
-                messagebox.showwarning("Cartella prove", f"Non esiste:\n{testo}")
-            return
-        try:
-            prove = lotto.elenco_prove(percorso)
-        except (OSError, RuntimeError) as errore:
-            self._stato(f"Cartella prove non leggibile: {errore}")
-            if avvisa:
-                messagebox.showwarning("Cartella prove", str(errore))
-            return
-        if not prove:
-            messaggio = ("Nessuna prova supportata in questa cartella (formati: .txt, .docx, .odt, "
-                         ".pdf, immagini .png/.jpg/.jpeg/.tif/.tiff/.webp/.bmp).")
-            if percorso.is_dir():
-                try:
-                    voci = list(percorso.iterdir())
-                except OSError:
-                    voci = []
-                estensioni = sorted({f.suffix.lower() or "(senza estensione)"
-                                     for f in voci if f.is_file()})
-                if estensioni:
-                    messaggio += f" File presenti non supportati: {', '.join(estensioni)}."
-                if any(f.is_dir() for f in voci):
-                    messaggio += " Le sottocartelle non vengono lette."
-            self._stato("Nessuna prova supportata nella cartella indicata.")
-            if avvisa:
-                messagebox.showwarning("Nessuna prova trovata", messaggio)
-            return
-        estensioni = {}
-        for file in prove:
-            estensioni[file.suffix.lower()] = estensioni.get(file.suffix.lower(), 0) + 1
-        dettaglio = ", ".join(f"{n} {ext}" for ext, n in sorted(estensioni.items()))
-        self._stato(f"Cartella prove: {len(prove)} file trovati ({dettaglio}). "
-                    "Premi '1) Anonimizza le prove' per elaborarli.")
+        gui_percorsi.riepiloga_cartella_prove(self, avvisa=avvisa)
 
     def _scegli_percorso(self, etichetta, variabile, modo):
-        try:
-            attuale = Path(variabile.get()) if variabile.get().strip() else BASE
-            partenza = attuale if attuale.is_dir() else attuale.parent
-            if not _esiste(partenza):
-                partenza = BASE
-        except (OSError, ValueError):
-            partenza = BASE
-        if modo == "dir":
-            scelta = filedialog.askdirectory(title=etichetta, initialdir=str(partenza))
-        else:
-            scelta = filedialog.askopenfilename(
-                title=etichetta, initialdir=str(partenza),
-                filetypes=[("File di testo", "*.txt *.csv"), ("Tutti i file", "*.*")])
-        if scelta:
-            variabile.set(scelta)
-            if variabile is self.var_uscita:
-                self._aggiorna_tabella()
-                self._aggiorna_stato_bundle()
-            if variabile is self.var_prove:
-                self._riepiloga_cartella_prove(avvisa=True)
-            self._salva_impostazioni()
+        gui_percorsi.scegli_percorso(self, etichetta, variabile, modo, lambda: BASE)
 
     def _card_percorsi(self, contenitore):
-        testa, corpo = self._crea_card(
-            contenitore, 0, "Percorsi", chiave="percorsi",
-            sottotitolo="Scegli profilo, prove, uscita e file di contesto. I percorsi vengono ricordati.")
-        ttk.Button(testa, text="Ripristina demo", style="Secondario.TButton",
-                   command=self._usa_demo).grid(row=0, column=2, sticky="e")
-        ttk.Button(testa, text="Svuota lotto...", style="Pericolo.TButton",
-                   command=self._nuovo_lotto).grid(row=0, column=3, sticky="e", padx=(6, 0))
-        corpo.columnconfigure(1, weight=1)
-        # La colonna delle etichette resta alla larghezza naturale: cosi' i pulsanti a destra
-        # (Sfoglia, Modifica, Importa) restano visibili anche nella finestra predefinita.
-        corpo.columnconfigure(0, weight=0)
-        ttk.Label(corpo, text="Profilo di valutazione:").grid(row=0, column=0, sticky="w", padx=(2, 8), pady=3)
-        self.var_profilo = tk.StringVar(value="")
-        self.cmb_profilo = ttk.Combobox(corpo, textvariable=self.var_profilo, state="readonly", values=[])
-        self.cmb_profilo.grid(row=0, column=1, sticky="ew", pady=3)
-        ttk.Button(corpo, text="Carica", style="Secondario.TButton",
-                   command=self._carica_profilo).grid(row=0, column=2, padx=(8, 0), pady=3)
-        ttk.Button(corpo, text="Nuovo...", style="Secondario.TButton",
-                   command=self._nuovo_profilo).grid(row=0, column=3, padx=(6, 0), pady=3)
-        self._aggiorna_profili()
-        tk.Frame(corpo, bg=COLORI["bordo"], height=1).grid(
-            row=1, column=0, columnspan=4, sticky="ew", pady=(9, 5))
-        self._riga_percorso(corpo, 2, "Cartella prove:", self.var_prove, "dir")
-        self._riga_percorso(corpo, 3, "Elenco studenti (classe.txt):", self.var_classe, "file",
-                            extra=[("Modifica...",
-                                    lambda: self._modifica_file_var(self.var_classe, "Elenco studenti")),
-                                   ("Importa...", self._importa_elenco)])
-        self._riga_percorso(corpo, 4, "Cartella di uscita:", self.var_uscita, "dir")
-        self._riga_percorso(corpo, 5, "Consegna (opzionale):", self.var_consegna, "file",
-                            extra=("Modifica...", lambda: self._modifica_file_var(self.var_consegna, "Consegna")))
-        self._riga_percorso(corpo, 6, "Griglia di valutazione (opzionale):", self.var_griglia, "file",
-                            extra=("Modifica...", lambda: self._modifica_file_var(self.var_griglia, "Griglia")))
-        self._riga_percorso(corpo, 7, "Termini extra (opzionale):", self.var_elenco, "file",
-                            extra=("Modifica...",
-                                   lambda: self._modifica_file_var(self.var_elenco, "Termini extra")))
-        self._riga_percorso(corpo, 8, "Istruzioni per l'IA (opzionale):", self.var_istruzioni, "file",
-                            extra=("Modifica...",
-                                   lambda: self._modifica_file_var(self.var_istruzioni,
-                                                                   "Istruzioni per l'IA")))
-        ttk.Label(corpo, text="I percorsi scelti e il profilo vengono ricordati per il prossimo avvio.",
-                  style="Tenue.TLabel").grid(row=9, column=0, columnspan=4, sticky="w", pady=(7, 0))
-        btn_incolla = ttk.Button(corpo, text="Incolla...", style="Strumento.TButton",
-                                 command=self._incolla_elenco)
-        btn_incolla.grid(row=9, column=4, padx=(6, 0), pady=(7, 0), sticky="e")
-        _Tooltip(btn_incolla, "Incolla l'elenco studenti copiato negli appunti "
-                              "(CSV/TSV o una riga per studente), come Importa...")
+        gui_percorsi.costruisci_card_percorsi(self, contenitore)
 
     def _usa_demo(self):
-        self.var_prove.set(_valore_iniziale(DEMO / "prove", BASE / "prove"))
-        self.var_classe.set(_valore_iniziale(DEMO / "classe.txt", BASE / "classe.txt"))
-        self.var_uscita.set(_valore_iniziale(DEMO / "uscita", BASE / "uscita-classe"))
-        self.var_consegna.set(_valore_iniziale(DEMO / "consegna.txt", BASE / "consegna.txt"))
-        self.var_griglia.set(_valore_iniziale(DEMO / "griglia.txt", BASE / "griglia.txt"))
-        self.var_istruzioni.set("")
-        self.var_elenco.set("")
-        self.var_conferma.set(False)
-        self._aggiorna_tabella()
-        self._aggiorna_stato_bundle()
-        self._aggiorna_pulsanti()
-        self._stato("Percorsi della demo ripristinati.")
+        gui_percorsi.usa_demo(self, lambda: DEMO, lambda: BASE, _valore_iniziale)
 
     def _aggiorna_profili(self):
-        nomi = profili.elenco_profili(BASE)
-        self.cmb_profilo.configure(values=nomi)
-        if self.var_profilo.get() in nomi:
-            return
-        iniziale = getattr(self, "_profilo_iniziale", "")
-        if iniziale in nomi:
-            self.var_profilo.set(iniziale)
-        else:
-            self.var_profilo.set(nomi[0] if nomi else "")
+        gui_percorsi.aggiorna_profili(self, lambda: BASE)
 
     def _carica_profilo(self):
-        nome = self.var_profilo.get().strip()
-        if not nome:
-            messagebox.showinfo("Profilo", "Nessun profilo disponibile: creane uno con 'Nuovo...'.")
-            return
-        try:
-            percorsi = profili.percorsi_profilo(BASE, nome)
-        except ValueError as errore:
-            messagebox.showwarning("Profilo non valido", str(errore))
-            self._aggiorna_profili()
-            return
-        if not percorsi["consegna"].exists():
-            messagebox.showwarning("Profilo non trovato", f"Il profilo '{nome}' non ha i file attesi.")
-            self._aggiorna_profili()
-            return
-        self.var_consegna.set(str(percorsi["consegna"]))
-        self.var_griglia.set(str(percorsi["griglia"]))
-        self.var_istruzioni.set(str(percorsi["istruzioni"]))
-        if nome != getattr(self, "_profilo_attivo", ""):
-            # Cambio di profilo: ricorda prove/uscita del profilo lasciato e riprendi
-            # quelli gia' usati con il nuovo profilo (se esistono ancora).
-            self._ricorda_percorsi_profilo(getattr(self, "_profilo_attivo", ""))
-            self._ripristina_percorsi_profilo(nome)
-            self._profilo_attivo = nome
-            self._aggiorna_tabella()
-        self._salva_impostazioni()
-        self._profilo_iniziale = nome
-        promemoria = " - premi 2) per rigenerare il file per l'IA" if self._bundle().exists() else ""
-        self._aggiorna_stato_bundle()
-        self._aggiorna_pulsanti()
-        self._stato(f"Profilo '{nome}' caricato: consegna, griglia e istruzioni aggiornati"
-                    f"{promemoria}.")
+        gui_percorsi.carica_profilo(self, lambda: BASE)
 
     def _ricorda_percorsi_profilo(self, nome):
         """Memorizza prove e uscita correnti per il profilo attivo (per ritrovarle al prossimo caricamento)."""
@@ -1284,48 +1135,7 @@ class App(tk.Tk):
                 variabile.set(valore)
 
     def _nuovo_profilo(self):
-        nome = simpledialog.askstring("Nuovo profilo",
-                                      "Nome del profilo (es. Tema argomentativo):", parent=self)
-        if not nome or not nome.strip():
-            return
-        pulito = profili.nome_profilo_sicuro(nome)
-        if (BASE / profili.CARTELLA_PROFILI / pulito).exists():
-            messagebox.showinfo("Profilo esistente", f"Esiste gia' un profilo chiamato '{pulito}'.")
-            return
-        modelli = {"consegna": "consegna_modello.txt", "griglia": "griglia_modello.txt",
-                   "istruzioni": "istruzioni_aggiuntive_modello.txt"}
-        testi = {}
-        for chiave, variabile in (("consegna", self.var_consegna), ("griglia", self.var_griglia),
-                                  ("istruzioni", self.var_istruzioni)):
-            testo = ""
-            try:
-                percorso = Path(variabile.get().strip()) if variabile.get().strip() else None
-            except (OSError, ValueError):
-                percorso = None
-            if percorso and _esiste(percorso):
-                try:
-                    testo = leggi_testo_limitato(percorso, MAX_FILE_CONFIGURAZIONE,
-                                                 "file di profilo")
-                except (OSError, RuntimeError):
-                    testo = ""
-            if not testo.strip():
-                modello = BASE / "modelli" / modelli[chiave]
-                if modello.exists():
-                    try:
-                        testo = leggi_testo_limitato(modello, MAX_FILE_CONFIGURAZIONE,
-                                                     "modello di profilo")
-                    except (OSError, RuntimeError):
-                        testo = ""
-            testi[chiave] = testo
-        try:
-            esito = profili.crea_profilo(BASE, pulito, **testi)
-        except (OSError, FileExistsError) as errore:
-            messagebox.showerror("Profilo non creato", str(errore))
-            return
-        self._aggiorna_profili()
-        self.var_profilo.set(esito["nome"])
-        self._carica_profilo()
-        self._stato(f"Creato il profilo '{esito['nome']}'.")
+        gui_percorsi.nuovo_profilo(self, lambda: BASE)
 
     def _card_passo1(self, contenitore):
         _testa, corpo = self._crea_card(
@@ -1360,7 +1170,6 @@ class App(tk.Tk):
         self.lbl_conteggio = ttk.Label(filtro, text="", style="Tenue.TLabel")
         self.lbl_conteggio.pack(side="left", padx=(0, 12))
         ttk.Label(filtro, text="Cerca:", style="Tenue.TLabel").pack(side="left", padx=(0, 4))
-        self.var_filtro.trace_add("write", lambda *_argomenti: self._filtro_cambiato())
         self.ent_filtro = ttk.Entry(filtro, textvariable=self.var_filtro, width=18)
         self.ent_filtro.pack(side="left")
         self.ent_filtro.bind("<Escape>", lambda _evento: self.var_filtro.set(""))
@@ -1491,8 +1300,8 @@ class App(tk.Tk):
         contenitore_testo.columnconfigure(0, weight=1)
         self.txt_risposta = tk.Text(
             contenitore_testo, height=4, wrap="word", font=FONT_TESTO, relief="flat",
-            bg="#FFFFFF", fg=COLORI["testo"], padx=10, pady=8,
-            highlightthickness=1, highlightbackground=COLORI["bordo"],
+            bg=COLORI["campo"], fg=COLORI["testo"], insertbackground=COLORI["testo"],
+            padx=10, pady=8, highlightthickness=1, highlightbackground=COLORI["bordo"],
             highlightcolor=COLORI["primario"])
         self.txt_risposta.grid(row=0, column=0, sticky="ew")
         scorri = ttk.Scrollbar(contenitore_testo, orient="vertical", command=self.txt_risposta.yview)

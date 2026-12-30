@@ -50,6 +50,7 @@ SPIE_PERSONALI = [
     "la mia famiglia", "il mio medico", "ospedale", "malattia",
     "il mio paese", "il mio quartiere", "la mia parrocchia",
 ]
+_RE_SPIE = re.compile("|".join(re.escape(spia) for spia in SPIE_PERSONALI), re.IGNORECASE)
 
 
 def carica_elenco(percorso):
@@ -127,20 +128,22 @@ def anonimizza(testo, termini, schema=None):
         # precompilato una volta e riusato su tutte le prove del lotto.
         if schema is None:
             schema = compila_termini(termini)
-        testo = schema.sub(
-            lambda m: segnaposto("TERMINE_ELENCO", m.group(0)),
-            testo,
-        )
+        if schema is not None:
+            testo = schema.sub(
+                lambda m: segnaposto("TERMINE_ELENCO", m.group(0)),
+                testo,
+            )
 
     return testo, conteggi, mappa
 
 
 def righe_da_ricontrollare(testo_anonimizzato):
     trovate = []
+    ordine_spie = {spia: indice for indice, spia in enumerate(SPIE_PERSONALI)}
     for numero, riga in enumerate(testo_anonimizzato.splitlines(), start=1):
-        bassa = riga.lower()
-        spie = [s for s in SPIE_PERSONALI if s in bassa]
-        if spie:
+        match = {voce.group(0).lower() for voce in _RE_SPIE.finditer(riga)}
+        if match:
+            spie = sorted(match, key=ordine_spie.__getitem__)
             trovate.append((numero, spie, riga.strip()))
     return trovate
 
@@ -155,13 +158,16 @@ def dati_personali_residui(testo):
     essere gia' anonimizzato: restituisce coppie (categoria, valore) senza duplicati.
     """
     trovati = []
+    visti = set()
     for categoria, pattern in PATTERN:
         if categoria not in CATEGORIE_IDENTIFICATIVE:
             continue
         for corrispondenza in pattern.finditer(testo or ""):
             valore = corrispondenza.group(0).strip()
-            if valore and (categoria, valore) not in trovati:
-                trovati.append((categoria, valore))
+            chiave = (categoria, valore)
+            if valore and chiave not in visti:
+                visti.add(chiave)
+                trovati.append(chiave)
     return trovati
 
 

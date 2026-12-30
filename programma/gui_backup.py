@@ -45,7 +45,7 @@ class FinestraBackup(tk.Toplevel):
         _testata_finestra(
             self, "Backup del lotto",
             "Copie di tabella e mappa salvate in backup/ prima di ogni ricalcolo o ripristino",
-            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+            etichetta="Solo locale", colore_etichetta=COLORI["testata_pillola"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)
@@ -66,7 +66,7 @@ class FinestraBackup(tk.Toplevel):
         anteprima.pack(fill="both", expand=True, pady=(10, 10))
         self.testo = tk.Text(
             anteprima, height=10, wrap="word", font=FONT_PICCOLO, relief="flat",
-            bg="#FFFFFF", fg=COLORI["testo"], padx=12, pady=10, state="disabled",
+            bg=COLORI["campo"], fg=COLORI["testo"], padx=12, pady=10, state="disabled",
             selectbackground=COLORI["selezione"], selectforeground=COLORI["testo"],
             highlightthickness=1, highlightbackground=COLORI["bordo"])
         scorri = ttk.Scrollbar(anteprima, command=self.testo.yview)
@@ -226,7 +226,7 @@ class FinestraBackupClasse(tk.Toplevel):
         _testata_finestra(
             self, "Backup elenco studenti",
             "Copie di classe.txt salvate in backup/ prima di ogni import",
-            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+            etichetta="Solo locale", colore_etichetta=COLORI["testata_pillola"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)
@@ -247,7 +247,7 @@ class FinestraBackupClasse(tk.Toplevel):
         anteprima.pack(fill="both", expand=True, pady=(10, 10))
         self.testo = tk.Text(
             anteprima, height=10, wrap="none", font=FONT_PICCOLO, relief="flat",
-            bg="#FFFFFF", fg=COLORI["testo"], padx=12, pady=10, state="disabled",
+            bg=COLORI["campo"], fg=COLORI["testo"], padx=12, pady=10, state="disabled",
             selectbackground=COLORI["selezione"], selectforeground=COLORI["testo"],
             highlightthickness=1, highlightbackground=COLORI["bordo"])
         scorri = ttk.Scrollbar(anteprima, command=self.testo.yview)

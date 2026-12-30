@@ -21,7 +21,8 @@ from pathlib import Path
 from comuni import VERSIONE, scrivi_bytes_sicuro
 
 CARTELLA_ARCHIVI = "archivi"
-NOMI_ESCLUSI = {".git", ".github", "__pycache__", ".ruff_cache", ".pytest_cache", ".vulture_cache",
+NOMI_ESCLUSI = {".git", ".github", ".vscode", ".idea", ".venv", "venv", ".mypy_cache",
+                "__pycache__", ".ruff_cache", ".pytest_cache", ".vulture_cache",
                 CARTELLA_ARCHIVI, "impostazioni_gui.json", "Thumbs.db", "desktop.ini"}
 SUFFISSI_ESCLUSI = (".pyc", ".pyo", ".autosave", ".zip")
 PREFISSI_ESCLUSI = (".tmp-", "~$")

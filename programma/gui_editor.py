@@ -38,7 +38,7 @@ class _FinestraTesto(tk.Toplevel):
         _testata_finestra(
             self, titolo, sottotitolo,
             etichetta="Modifica" if modificabile else "Sola lettura",
-            colore_etichetta=COLORI["primario"] if modificabile else COLORI["testo_tenue"])
+            colore_etichetta=COLORI["primario"] if modificabile else COLORI["testata_pillola"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)
@@ -105,7 +105,7 @@ class _FinestraTesto(tk.Toplevel):
         self.numeri_riga.grid_remove()
         self.testo = tk.Text(
             contenitore, wrap="word", font=FONT_TESTO, relief="flat", undo=modificabile,
-            height=14, bg="#FFFFFF", fg=COLORI["testo"], padx=16, pady=14, spacing2=2,
+            height=14, bg=COLORI["campo"], fg=COLORI["testo"], padx=16, pady=14, spacing2=2,
             insertbackground=COLORI["primario"], insertwidth=2,
             selectbackground=COLORI["selezione"], selectforeground=COLORI["testo"],
             highlightthickness=1, highlightbackground=COLORI["bordo"],
@@ -129,7 +129,7 @@ class _FinestraTesto(tk.Toplevel):
         self.testo.tag_configure("riga_corrente", background=COLORI["superficie_alt"])
         self.testo.tag_configure("trova", background=COLORI["evidenzia"])
         self.testo.tag_configure("corrente", background=COLORI["accento"],
-                                 foreground=COLORI["primario_scuro"])
+                                 foreground=COLORI["titolo_sezione"])
         self.testo.insert("1.0", contenuto)
         self.testo.edit_modified(False)
         self.testo.edit_reset()
@@ -638,7 +638,7 @@ class _FinestraConfermaImport(tk.Toplevel):
         _testata_finestra(
             self, "Importa elenco studenti",
             f"{len(self.nomi)} nomi trovati in {Path(origine).name}",
-            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+            etichetta="Solo locale", colore_etichetta=COLORI["testata_pillola"])
         corpo = tk.Frame(self, bg=COLORI["sfondo"])
         corpo.pack(fill="both", expand=True, padx=20, pady=16)
         self.lbl_riepilogo = tk.Label(
@@ -650,7 +650,7 @@ class _FinestraConfermaImport(tk.Toplevel):
             fill="x", pady=(10, 2))
         self.lbl_destinazione = tk.Label(
             corpo, text=str(self.destinazione), bg=COLORI["superficie"],
-            fg=COLORI["primario_scuro"], font=FONT_PICCOLO_BOLD, anchor="w",
+            fg=COLORI["titolo_sezione"], font=FONT_PICCOLO_BOLD, anchor="w",
             justify="left", padx=8, pady=6, highlightthickness=1,
             highlightbackground=COLORI["bordo"], wraplength=460)
         self.lbl_destinazione.pack(fill="x")
@@ -665,7 +665,7 @@ class _FinestraConfermaImport(tk.Toplevel):
                 variable=self.var_scambia, command=self._cambia_ordine,
                 bg=COLORI["sfondo"], fg=COLORI["testo"],
                 activebackground=COLORI["sfondo"], activeforeground=COLORI["testo"],
-                selectcolor="#FFFFFF", highlightthickness=0, bd=0, anchor="w",
+                selectcolor=COLORI["campo"], highlightthickness=0, bd=0, anchor="w",
                 cursor="hand2", font=FONT_PICCOLO)
             self.chk_scambia.pack(fill="x", pady=(8, 0))
         self._aggiorna_testi()

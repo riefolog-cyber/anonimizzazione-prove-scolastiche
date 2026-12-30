@@ -2609,9 +2609,88 @@ class TestIgieneCodice(unittest.TestCase):
             self.assertIsNone(schema_type.search(riga),
                               f"{posizione}: silenziamento type-ignore senza codice di errore")
 
+    def test_anonimizza_termini_solo_spazi(self):
+        import anonimizza as mod_anon
+        # Regressione: compila_termini(["   "]) restituisce None e non deve alzare AttributeError.
+        testo, conteggi, mappa = mod_anon.anonimizza("Mario Rossi scrive una prova.", ["   ", ""])
+        self.assertEqual(testo, "Mario Rossi scrive una prova.")
+        self.assertEqual(conteggi, {})
+        self.assertEqual(mappa, {})
+        # Verifica anche deduplicazione ordinata in dati_personali_residui.
+        campione = "a@b.it e poi a@b.it e c@d.it"
+        self.assertEqual(
+            mod_anon.dati_personali_residui(campione),
+            [("EMAIL", "a@b.it"), ("EMAIL", "c@d.it")])
+        # Verifica ordine canonico delle spie personali con regex precompilata.
+        trovate = mod_anon.righe_da_ricontrollare("In ospedale con mio padre e ospedale.")
+        self.assertEqual(len(trovate), 1)
+        self.assertEqual(trovate[0][1], ["mio padre", "ospedale"])
+
+    def test_contrasto_wcag_aa_tema(self):
+        import gui_tema
+        for nome, paletta in (("chiaro", gui_tema.COLORI_CHIARO), ("scuro", gui_tema.COLORI_SCURO)):
+            coppie = [
+                ("testo/sfondo", paletta["testo"], paletta["sfondo"]),
+                ("testo/superficie", paletta["testo"], paletta["superficie"]),
+                ("testo/campo", paletta["testo"], paletta["campo"]),
+                ("titolo_sezione/superficie_alt", paletta["titolo_sezione"], paletta["superficie_alt"]),
+                ("titolo_sezione/superficie_testa", paletta["titolo_sezione"], paletta["superficie_testa"]),
+                ("testo_tenue/superficie", paletta["testo_tenue"], paletta["superficie"]),
+                ("testo_tenue/superficie_alt", paletta["testo_tenue"], paletta["superficie_alt"]),
+                ("bianco/primario", "#FFFFFF", paletta["primario"]),
+                ("bianco/primario_hover", "#FFFFFF", paletta["primario_hover"]),
+                ("bianco/primario_scuro", "#FFFFFF", paletta["primario_scuro"]),
+                ("bianco/testata_pillola", "#FFFFFF", paletta["testata_pillola"]),
+                ("testata_testo/primario_scuro", paletta["testata_testo"], paletta["primario_scuro"]),
+                ("testata_accento/primario_scuro", paletta["testata_accento"], paletta["primario_scuro"]),
+                ("ok/superficie", paletta["ok"], paletta["superficie"]),
+                ("ok/ok_sfondo", paletta["ok"], paletta["ok_sfondo"]),
+                ("attenzione/superficie", paletta["attenzione"], paletta["superficie"]),
+                ("attenzione/attenzione_sfondo", paletta["attenzione"], paletta["attenzione_sfondo"]),
+                ("errore/superficie", paletta["errore"], paletta["superficie"]),
+                ("errore/errore_sfondo", paletta["errore"], paletta["errore_sfondo"]),
+                ("accento_scuro/accento_soft", paletta["accento_scuro"], paletta["accento_soft"]),
+                ("stepper_testo/stepper", paletta["stepper_testo"], paletta["stepper"]),
+                ("stepper_fatto/stepper_fatto_sfondo", paletta["stepper_fatto"], paletta["stepper_fatto_sfondo"]),
+                ("barra_testo/primario_scuro", paletta["barra_testo"], paletta["primario_scuro"]),
+                ("diff_rimosso", paletta["diff_rimosso_testo"], paletta["diff_rimosso_sfondo"]),
+                ("diff_aggiunto", paletta["diff_aggiunto_testo"], paletta["diff_aggiunto_sfondo"]),
+            ]
+            for etichetta, fg, bg in coppie:
+                rapporto = gui_tema.contrasto_wcag(fg, bg)
+                self.assertGreaterEqual(
+                    rapporto, 4.5,
+                    f"Tema {nome} coppia {etichetta} ({fg} su {bg}): contrasto {rapporto:.2f} < 4.5")
+
+    def test_html_esportati_struttura_e_paletta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            uscita = Path(tmp)
+            (uscita / lotto.FILE_RAPPORTO).write_text("# Rapporto\n\nContenuto.\n", encoding="utf-8")
+            rapporto_html = lotto.esporta_rapporto_html(uscita).read_text(encoding="utf-8")
+            scheda_html = trascodifica._scheda_html("Mario Rossi", "ABCDE", "Ottimo lavoro", "8")
+            registro_html = trascodifica._registro_html(
+                [{"studente": "Mario Rossi", "codice": "ABCDE", "voto_docente": "8"}],
+                ["studente", "codice", "voto_docente"], con_nomi=True)
+            import gui_statistiche
+            stat_html = gui_statistiche.esporta_statistiche_html(uscita).read_text(encoding="utf-8")
+            for nome, html in (
+                ("rapporto", rapporto_html),
+                ("scheda", scheda_html),
+                ("registro", registro_html),
+                ("statistiche", stat_html),
+            ):
+                self.assertIn("<!DOCTYPE html>", html, nome)
+                self.assertIn("charset='utf-8'", html, nome)
+                self.assertIn("name='viewport'", html, nome)
+                self.assertIn("@media print", html, nome)
+                self.assertIn(comuni.PALETTA_REPORT["sfondo"], html, nome)
+                self.assertIn(comuni.PALETTA_REPORT["primario"], html, nome)
+                for obsoleto in ("#F2F0E9", "#0D262B", "#C08A2E", "#1F5A63"):
+                    self.assertNotIn(obsoleto, html, f"{nome} contiene colore obsoleto {obsoleto}")
+
     @unittest.skipUnless(importlib.util.find_spec("ruff") is not None, "ruff non installato")
     def test_ruff_senza_rilievi(self):
-        esito = subprocess.run([sys.executable, "-m", "ruff", "check", "."],
+        esito = subprocess.run([sys.executable, "-m", "ruff", "check", "--no-cache", "."],
                                cwd=str(BASE_PROGETTO), capture_output=True, text=True,
                                timeout=180, check=False)
         self.assertEqual(esito.returncode, 0, esito.stdout + esito.stderr)

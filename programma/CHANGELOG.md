@@ -4,11 +4,39 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.45.0](#0450) · [0.44.15](#04415) · [0.44.14](#04414) · [0.44.13](#04413) ·
-[0.44.12](#04412) · [0.44.11](#04411) · [0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) ·
-[0.44.7](#0447)
+Ultime versioni: [0.46.0](#0460) · [0.45.0](#0450) · [0.44.15](#04415) · [0.44.14](#04414) ·
+[0.44.13](#04413) · [0.44.12](#04412) · [0.44.11](#04411) · [0.44.10](#04410) · [0.44.9](#0449) ·
+[0.44.8](#0448)
 
-Le versioni precedenti (dalla 0.44.6 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.44.7 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.46.0
+
+- **Tema scuro opzionale "Ardesia notte" (`Vista → Tema scuro (Ardesia notte)`)**:
+  commutazione a caldo tra chiaro e scuro con salvataggio in `impostazioni_gui.json` e
+  preservazione del testo incolla-risposta e della sezione attiva; `gui_tema.COLORI` è ora
+  aggiornato in-place da `applica_tema(scuro)`.
+- **Conformità WCAG AA (≥ 4.5:1) verificata automaticamente**: rifiniti `ok` (`#047857`),
+  `errore` (`#B91C1C`) e introdotti i token semantici `campo`, `titolo_sezione` e
+  `primario_testo`; aggiunta `gui_tema.contrasto_wcag()` e test automatico su tutte le
+  coppie `fg`/`bg` di entrambi i temi (25/25 PASS chiaro e scuro).
+- **Badge `"Solo locale"` / `"Sola lettura"` uniformati**: tutte le finestre secondarie
+  usano ora `COLORI["testata_pillola"]` con bordo `testata_bordo` coerente con la barra di
+  stato principale.
+- **Estrazione modulare `gui_percorsi.py`**: spostate la card Percorsi, il menu tasto
+  destro, il riepilogo cartella prove e la gestione profili fuori da `gui_lotto.py`
+  (retrocompatibile).
+- **Fix edge-case e ottimizzazioni in `anonimizza.py`**: protetto `schema is None` quando
+  `termini` contiene solo spazi/righe vuote; deduplicazione O(1) con `set` in
+  `dati_personali_residui()`; regex precompilata `_RE_SPIE` in `righe_da_ricontrollare()`.
+- **Pulizia permanente degli script e release automatica CI**: aggiunto
+  `PYTHONDONTWRITEBYTECODE=1` a tutti gli script `.bat` e `--no-cache` alle chiamate `ruff`;
+  estese le esclusioni di `crea_archivio.py` (`.vscode`, `.idea`, `.venv`, `venv`,
+  `.mypy_cache`); aggiunto `.github/workflows/release.yml` per generare e pubblicare
+  automaticamente lo zip di release sui tag `v*`.
+- **Test**: aggiunti controlli di regressione su `anonimizza.py`, contrasto WCAG AA,
+  struttura/paletta dei 4 export HTML, commutazione/persistenza tema scuro, badge uniformi
+  e 9° screenshot reale in tema scuro in `test_smoke_gui.py`.
 
 ## 0.45.0
 

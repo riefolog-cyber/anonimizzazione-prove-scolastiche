@@ -276,7 +276,7 @@ class FinestraControllo(tk.Toplevel):
         _testata_finestra(
             self, "Controllo del lotto",
             "Verifiche prima di condividere il file per l'IA e prima di chiudere il lotto",
-            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+            etichetta="Solo locale", colore_etichetta=COLORI["testata_pillola"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)

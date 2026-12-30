@@ -8,7 +8,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.45.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.46.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Indice
 
@@ -525,7 +525,8 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `gui_tabella.py` | vista strutturata della tabella valutazioni (`FinestraTabella`) con filtro e dettaglio |
 | `gui_strumenti.py` | ricerca/sostituzione in blocco (`FinestraCercaRevisione`) e scansione privacy (`FinestraScansionePrivacy`) |
 | `gui_editor.py` | editor e anteprima testi (`EditorTesto`, `AnteprimaTesto`), conferma import elenco (`_FinestraConfermaImport`) e tooltip |
-| `gui_menu.py` | barra dei menu (`File`, `Vista`, `Guida`) e scorciatoie globali da tastiera |
+| `gui_menu.py` | barra dei menu (`File`, `Vista`, `Guida`, incluso il toggle tema scuro) e scorciatoie globali da tastiera |
+| `gui_percorsi.py` | costruzione della card Percorsi, menu tasto destro sui percorsi, riepilogo cartella prove e gestione profili |
 | `lotto.py` | flusso a lotti: codici, mappa identità, revisione, bundle, esclusione e azzeramento |
 | `trascodifica.py` | risposta dell'agente → tabella del docente, con protezione CSV |
 | `excel.py` | scrittura del file `.xlsx` leggibile (testo a capo, larghezze, prima riga fissa) e lettura dello stesso formato per riportare in tabella le modifiche fatte in Excel |
@@ -536,7 +537,7 @@ Nella cartella principale c'è solo `avvia_gui.bat`; tutti gli altri file stanno
 | `crea_archivio.py` | copia di sicurezza zip del progetto in `programma/archivi/`: contiene `avvia_gui.bat` e `programma/` (estratto, il progetto riparte dal `.bat`) ed esclude cache, preferenze locali, temporanei e la cartella stessa |
 | `test_prototipo.py` | test automatici (solo libreria standard) |
 | `test_gui.py` | test automatici dell'interfaccia grafica (finestra nascosta) |
-| `test_smoke_gui.py` | smoke test della finestra reale con otto screenshot in TEMP (incluso zoom 140% di Percorsi, Controllo del lotto e Statistiche) e pulizia dei vecchi (lo esegue anche `verifiche_sviluppo.bat`) |
+| `test_smoke_gui.py` | smoke test della finestra reale con nove screenshot in TEMP (inclusi zoom 140% di Percorsi, Controllo del lotto, Statistiche e vista in tema scuro) e pulizia dei vecchi (lo esegue anche `verifiche_sviluppo.bat`) |
 | `demo/` | prova dimostrativa pronta: due studenti sintetici (l'uscita si crea al primo passo) |
 | `esempio/` | esempi del flusso a file singolo (testo e due PDF, senza uscite; la foto PNG è in `demo/prove/`) |
 | `modelli/` | fac-simile di consegna, griglia (con fasce di voto) e istruzioni aggiuntive |
@@ -564,8 +565,8 @@ marcatore `.lotto-docente`.
 Tutti i comandi si lanciano dalla cartella `programma/` (es. `cd programma`).
 
 ```bash
-python -m unittest test_prototipo -v    # 176 test di logica
-python -m unittest test_gui -v          # 65 test dell'interfaccia (finestra nascosta)
+python -m unittest test_prototipo -v    # 179 test di logica
+python -m unittest test_gui -v          # 68 test dell'interfaccia (finestra nascosta)
 python -m unittest test_smoke_gui -v    # smoke test della finestra vera (a parte, vede il desktop)
 ```
 
@@ -606,7 +607,7 @@ su `main`, il workflow GitHub Actions `.github/workflows/ci.yml` esegue automati
 Linux (`ubuntu-latest`, Python 3.11 e 3.13, con `libreoffice-calc`, `tesseract-ocr` e
 `poppler-utils` per eseguire anche i test reali di lettura `.xlsx`, OCR e PDF scansionati) e su Windows (`windows-latest`, Python 3.13).
 
-176 test di logica (pochi secondi) + 65 test GUI (saltati se non c'è un desktop):
+179 test di logica (pochi secondi) + 68 test GUI (saltati se non c'è un desktop):
 sostituzioni e segnaposto, varianti senza accenti (OCR), email rimossa prima dei termini,
 CSV sicuro, nomi file condivisi, scrittura atomica, validazione dei codici, profili di
 valutazione (nomi sicuri, creazione, elenco, percorsi; nome non valido rifiutato), mappa e

@@ -40,7 +40,7 @@ class FinestraTabella(tk.Toplevel):
         self._righe = []
         _testata_finestra(
             self, "Tabella delle valutazioni", str(self.percorso),
-            etichetta="Solo locale", colore_etichetta=COLORI["testo_tenue"])
+            etichetta="Solo locale", colore_etichetta=COLORI["testata_pillola"])
 
         esterno = ttk.Frame(self, padding=(20, 16, 20, 16))
         esterno.pack(fill="both", expand=True)
@@ -78,7 +78,7 @@ class FinestraTabella(tk.Toplevel):
         dettaglio = ttk.Frame(pannello, style="Card.TFrame")
         self.testo_dettaglio = tk.Text(
             dettaglio, height=8, wrap="word", font=FONT_PICCOLO, relief="flat",
-            bg="#FFFFFF", fg=COLORI["testo"], padx=12, pady=10, state="disabled",
+            bg=COLORI["campo"], fg=COLORI["testo"], padx=12, pady=10, state="disabled",
             selectbackground=COLORI["selezione"], selectforeground=COLORI["testo"],
             highlightthickness=1, highlightbackground=COLORI["bordo"])
         self.testo_dettaglio.pack(side="left", fill="both", expand=True)

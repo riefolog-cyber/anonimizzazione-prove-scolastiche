@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "PYTHONDONTWRITEBYTECODE=1"
 cd /d "%~dp0"
 title Pubblica su GitHub (test + commit + push)
 

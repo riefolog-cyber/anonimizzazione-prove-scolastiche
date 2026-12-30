@@ -72,6 +72,11 @@ def crea_barra_menu(app, base_fn, passo_zoom):
     menu_vista.add_command(
         label="Dimensioni normali (Ctrl+Shift+0)",
         command=lambda: app._cambia_zoom_interfaccia(0))
+    menu_vista.add_separator()
+    menu_vista.add_checkbutton(
+        label="Tema scuro (Ardesia notte)",
+        variable=app.var_tema_scuro,
+        command=app._cambia_tema_scuro)
     barra.add_cascade(label="Vista", menu=menu_vista)
 
     menu_guida = tk.Menu(barra, **opzioni_menu)

@@ -1,5 +1,6 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
+set "PYTHONDONTWRITEBYTECODE=1"
 cd /d "%~dp0"
 title Verifiche di sviluppo (strumenti, test, ruff)
 
@@ -29,7 +30,7 @@ echo == Test automatici ==
 if errorlevel 1 goto falliti
 echo.
 echo == Analisi statica (ruff, configurazione in pyproject.toml) ==
-%PY% -m ruff check .
+%PY% -m ruff check --no-cache .
 if errorlevel 1 goto falliti
 echo.
 echo == Smoke test della finestra reale (la finestra compare per circa un secondo) ==

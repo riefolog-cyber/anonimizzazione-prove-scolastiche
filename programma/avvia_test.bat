@@ -1,5 +1,6 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
+set "PYTHONDONTWRITEBYTECODE=1"
 cd /d "%~dp0"
 title Test del prototipo
 
@@ -28,7 +29,7 @@ rem Analisi statica: solo se ruff e' installato (nessuna dipendenza obbligatoria
 %PY% -c "import importlib.util as u; raise SystemExit(0 if u.find_spec('ruff') else 1)"
 if errorlevel 1 goto ruff_assente
 echo == Analisi statica (ruff, configurazione in pyproject.toml) ==
-%PY% -m ruff check .
+%PY% -m ruff check --no-cache .
 if errorlevel 1 goto falliti
 goto dopo_verifiche
 
