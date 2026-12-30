@@ -857,7 +857,7 @@ class App(tk.Tk):
         try:
             if evento is not None:
                 larghezza = evento.width
-            elif larghezza_finestra is not None and not self.tree.winfo_ismapped():
+            elif larghezza_finestra is not None and not self.winfo_ismapped():
                 larghezza = max(1, larghezza_finestra - 110)
             else:
                 larghezza = self.tree.winfo_width()
