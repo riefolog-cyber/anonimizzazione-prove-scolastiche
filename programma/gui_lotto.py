@@ -847,15 +847,20 @@ class App(tk.Tk):
             with contextlib.suppress(tk.TclError):
                 self.lbl_riservatezza.configure(
                     text="Solo locale" if compatta else TESTO_RISERVATEZZA)
-        self._adatta_scorrimento_elenco()
+        self._adatta_scorrimento_elenco(larghezza_finestra=evento.width)
         self._aggiorna_chip()
 
-    def _adatta_scorrimento_elenco(self, evento=None):
+    def _adatta_scorrimento_elenco(self, evento=None, larghezza_finestra=None):
         """Mostra la barra orizzontale dell'elenco quando le colonne non entrano nella finestra."""
         if not hasattr(self, "scorri_elenco_orizzontale"):
             return
         try:
-            larghezza = evento.width if evento is not None else self.tree.winfo_width()
+            if evento is not None:
+                larghezza = evento.width
+            elif larghezza_finestra is not None and not self.tree.winfo_ismapped():
+                larghezza = max(1, larghezza_finestra - 110)
+            else:
+                larghezza = self.tree.winfo_width()
             if larghezza <= 1:
                 return
             totale = sum(_px_zoom(self, colonna_larghezza)
