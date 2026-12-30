@@ -8,7 +8,7 @@ le **anonimizza**, le fa **rivedere al docente**, prepara **un unico file per l'
 (con segnalazioni e feedback, **mai il voto**) e infine **trascrive la risposta dell'IA in una
 tabella Excel** con codice → studente e colonne vuote per il voto del docente.
 
-Versione attuale: **0.44.15** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
+Versione attuale: **0.45.0** (vedi `CHANGELOG.md`). Per iniziare in fretta: **`GUIDA_RAPIDA.md`**.
 
 ## Indice
 
@@ -158,19 +158,24 @@ stanno nella sottocartella **`programma/`** accanto a lui (gli altri `.bat` sono
   salvi un registro compatto (CSV, XLSX e HTML) delle sole righe compilate dal docente, ordinato per
   studente: con i nomi oppure anonimo (soli codici). I registri restano in locale e vengono
   rimossi da "Svuota lotto".
-- **Grafica rinnovata**: tema **"petrolio e ottone"**, con fondo carta calda, superfici
-  bianche, **testata petrolio profondo** con marchio esagonale ottone "PA", pillola versione e
-  sottotitolo; subito sotto una **striscia gradiente** ottone → terracotta → petrolio e la **barra
-  di avanzamento cliccabile** (Percorsi · 1 Anonimizza · 2 File per l'IA · 3 Tabella) che
-  mostra con ✓ quali file esistono e porta alla sezione scelta.
-  Le card hanno bordo, filo di accento in alto, testata con badge numerato disegnato su
-  Canvas (o rombo per Percorsi) e ombra leggera; i pulsanti secondari rispondono al
-  passaggio del mouse; l'elenco prove ha righe più alte e intestazioni più nette, colori
+- **Grafica rinnovata**: tema **"Ardesia e cobalto"**, con fondo alabastro-ardesia fresco,
+  superfici bianche, **testata blu notte** con marchio geometrico arrotondato cobalto "PA"
+  (con punto-accento corallo), pillola versione e sottotitolo; subito sotto una **striscia
+  gradiente** cobalto → indaco → corallo e la **barra di avanzamento chiara rialzata**
+  (Percorsi · 1 Anonimizza · 2 File per l'IA · 3 Tabella) che mostra con ✓ quali file
+  esistono e porta alla sezione scelta.
+  Le card hanno bordo netto, filo di accento in alto (cobalto per i passi 1–3, corallo per
+  Percorsi), fascia intestazione tinteggiata con badge numerato su Canvas (o rombo per
+  Percorsi) e ombra leggera; i pulsanti secondari e le pillole in testata rispondono al
+  passaggio del mouse; la barra di scorrimento orizzontale è coordinata con quella verticale;
+  l'elenco prove ha righe più alte e intestazioni più nette, colori
   di stato (verde "pronta", grigio "esclusa", ambra "da controllare") e tre indicatori
   di riepilogo (Pronte, Da controllare, Escluse) aggiornati con filtro e ordinamento.
-  La barra di stato è prugna scura con indicatore "Solo locale", riporta l'esito di ogni
-  operazione e ospita **barra di avanzamento e pulsante Annulla** durante i lavori (i
-  pulsanti secondari sono disattivati finché l'operazione non finisce). In alto due
+  La barra di stato è blu notte con filo sinistro cobalto e pillola "Solo locale", riporta
+  l'esito di ogni operazione e ospita **barra di avanzamento e pulsante Annulla** durante i
+  lavori (i pulsanti secondari sono disattivati finché l'operazione non finisce). I report
+  HTML (`rapporto_revisione.html`, `rapporto_statistiche.html`, schede di feedback e
+  registro voti) e l'intestazione Excel condividono la stessa paletta unificata. In alto due
   indicatori cliccabili mostrano se OCR immagini e PDF sono disponibili e aprono una guida
   con lo stato e i comandi di installazione; il pulsante **?** e **F1** aprono la guida
   rapida; la sezione 3 mostra un riepilogo dell'ultima tabella creata. Editor, anteprime e

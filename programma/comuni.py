@@ -38,7 +38,22 @@ FILE_REGISTRI = (FILE_REGISTRO, FILE_REGISTRO_ANONIMO, FILE_REGISTRO_XLSX,
                  FILE_REGISTRO_ANONIMO_XLSX, FILE_REGISTRO_HTML, FILE_REGISTRO_ANONIMO_HTML)
 CARTELLA_FEEDBACK = "NON_CONDIVIDERE_schede_feedback"
 CARTELLA_BACKUP = "backup"
-VERSIONE = "0.44.15"
+VERSIONE = "0.45.0"
+# Paletta unica condivisa tra i report HTML esportati e i token base della GUI.
+PALETTA_REPORT = {
+    "sfondo": "#F4F6FA",
+    "superficie": "#FFFFFF",
+    "superficie_alt": "#F8FAFC",
+    "superficie_testa": "#EEF2F8",
+    "bordo": "#DCE3EE",
+    "testo": "#0F172A",
+    "testo_tenue": "#526075",
+    "primario": "#2563EB",
+    "primario_scuro": "#111827",
+    "primario_soft": "#DBEAFE",
+    "accento": "#EA580C",
+    "ok": "#059669",
+}
 MAX_FILE_CONFIGURAZIONE = 5_000_000  # 5 MB per elenchi e file di testo del docente
 MAX_FILE_CSV = 20_000_000  # 20 MB per mappa e tabelle CSV (difesa da file enormi)
 MAX_BACKUP = 20  # quanti file conservare in backup/ (i piu' recenti)

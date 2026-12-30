@@ -4,7 +4,7 @@
    stanno nella sottocartella `programma/` accanto al `.bat`). La barra in alto
    (Percorsi › 1 Anonimizza › 2 File per l'IA › 3 Tabella)
    mostra con ✓ le sezioni pronte e porta a quella scelta con un clic (sotto la testata
-   petrolio profondo con il marchio ottone PA e la striscia gradiente). Con il tasto destro
+   blu notte con il marchio cobalto PA e la striscia gradiente). Con il tasto destro
    su un percorso lo copi o apri la sua cartella.
 2. **Prepara** (una volta): metti le prove in una cartella (`.txt`, `.docx`, `.odt`, `.pdf`,
    immagini; le sottocartelle non vengono lette) e crea `classe.txt` (un nome e cognome per

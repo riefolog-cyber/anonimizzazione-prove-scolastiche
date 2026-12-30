@@ -108,6 +108,7 @@ from gui_tema import (
     _mano_sui_pulsanti,
     _px_zoom,
     _rendi_cliccabile,
+    disegna_marchio,
 )
 from gui_tema import (
     _fattore_scaling as _fattore_scaling,
@@ -436,14 +437,21 @@ class App(tk.Tk):
                   foreground=[("disabled", COLORI["disabilitato_testo"])])
         stile.configure("Sottile.Horizontal.TProgressbar",
                         troughcolor=COLORI["progressione_fondo"],
-                        background=COLORI["accento"], bordercolor=COLORI["progressione_fondo"],
-                        lightcolor=COLORI["accento"], darkcolor=COLORI["accento"],
-                        thickness=10)
+                        background=COLORI["primario"], bordercolor=COLORI["progressione_fondo"],
+                        lightcolor=COLORI["primario"], darkcolor=COLORI["primario"],
+                        thickness=8)
         stile.configure("Vertical.TScrollbar", background=COLORI["bordo_forte"],
                         troughcolor=COLORI["sfondo"], width=12, arrowsize=13,
                         bordercolor=COLORI["sfondo"], arrowcolor=COLORI["testo_tenue"],
                         lightcolor=COLORI["bordo_forte"], darkcolor=COLORI["bordo_forte"])
         stile.map("Vertical.TScrollbar",
+                  background=[("active", COLORI["primario"]),
+                              ("pressed", COLORI["primario_hover"])])
+        stile.configure("Horizontal.TScrollbar", background=COLORI["bordo_forte"],
+                        troughcolor=COLORI["sfondo"], width=12, arrowsize=13,
+                        bordercolor=COLORI["sfondo"], arrowcolor=COLORI["testo_tenue"],
+                        lightcolor=COLORI["bordo_forte"], darkcolor=COLORI["bordo_forte"])
+        stile.map("Horizontal.TScrollbar",
                   background=[("active", COLORI["primario"]),
                               ("pressed", COLORI["primario_hover"])])
         stile.configure("Treeview", background="#FFFFFF", fieldbackground="#FFFFFF",
@@ -469,11 +477,7 @@ class App(tk.Tk):
         marchio = tk.Canvas(testata, width=54, height=54, bg=COLORI["primario_scuro"],
                             highlightthickness=0, bd=0)
         marchio.grid(row=0, column=0, padx=(22, 15), pady=15)
-        marchio.create_polygon(12, 3, 42, 3, 51, 12, 51, 42, 42, 51, 12, 51, 3, 42, 3, 12,
-                               fill=COLORI["accento"], outline=COLORI["testata_accento"], width=2,
-                               smooth=True, splinesteps=12)
-        marchio.create_text(27, 27, text="PA", fill=COLORI["primario_scuro"],
-                            font=FONT_BADGE)
+        disegna_marchio(marchio, 54)
         titolo = tk.Frame(testata, bg=COLORI["primario_scuro"])
         titolo.grid(row=0, column=1, sticky="ew", pady=14, padx=(0, 10))
         riga_titolo = tk.Frame(titolo, bg=COLORI["primario_scuro"])
@@ -498,6 +502,15 @@ class App(tk.Tk):
             "<Configure>",
             lambda evento: self.lbl_sottotitolo_testata.configure(
                 wraplength=max(120, evento.width - 8)))
+
+        def _hover_pillola(widget):
+            widget.bind("<Enter>", lambda _evento, w=widget: w.configure(
+                bg=COLORI["testata_pillola_hover"],
+                highlightbackground=COLORI["testata_accento"]))
+            widget.bind("<Leave>", lambda _evento, w=widget: w.configure(
+                bg=COLORI["testata_pillola"],
+                highlightbackground=COLORI["testata_bordo"]))
+
         self.chip_ocr = tk.Label(testata, text="", font=FONT_CHIP, padx=12, pady=6,
                                  fg="#FFFFFF", cursor="hand2", bd=0, highlightthickness=1,
                                  highlightbackground=COLORI["testata_bordo"],
@@ -505,6 +518,7 @@ class App(tk.Tk):
         self.chip_ocr.grid(row=0, column=2, padx=(0, 6), pady=15)
         self.chip_ocr.bind("<Button-1>", self._mostra_guida_strumenti)
         _rendi_cliccabile(self.chip_ocr, self._mostra_guida_strumenti)
+        _hover_pillola(self.chip_ocr)
         _Tooltip(self.chip_ocr, "Clicca: stato e installazione di OCR e PDF")
         self.chip_pdf = tk.Label(testata, text="", font=FONT_CHIP, padx=12, pady=6,
                                  fg="#FFFFFF", cursor="hand2", bd=0, highlightthickness=1,
@@ -513,15 +527,17 @@ class App(tk.Tk):
         self.chip_pdf.grid(row=0, column=3, padx=(0, 8), pady=15)
         self.chip_pdf.bind("<Button-1>", self._mostra_guida_strumenti)
         _rendi_cliccabile(self.chip_pdf, self._mostra_guida_strumenti)
+        _hover_pillola(self.chip_pdf)
         _Tooltip(self.chip_pdf, "Clicca: stato e installazione di OCR e PDF")
-        tk.Button(testata, text="?", command=self._mostra_aiuto, font=FONT_PULSANTE,
-                  bg=COLORI["testata_pillola"], fg="#FFFFFF",
-                  activebackground=COLORI["primario"],
-                  activeforeground="#FFFFFF", relief="flat", bd=0, width=3,
-                  cursor="hand2", highlightthickness=1,
-                  highlightbackground=COLORI["testata_bordo"]).grid(
-            row=0, column=4, padx=(0, 22), pady=15)
-        striscia = tk.Canvas(testata, height=4, bg=COLORI["accento"],
+        btn_aiuto = tk.Button(testata, text="?", command=self._mostra_aiuto, font=FONT_PULSANTE,
+                              bg=COLORI["testata_pillola"], fg="#FFFFFF",
+                              activebackground=COLORI["primario"],
+                              activeforeground="#FFFFFF", relief="flat", bd=0, width=3,
+                              cursor="hand2", highlightthickness=1,
+                              highlightbackground=COLORI["testata_bordo"])
+        btn_aiuto.grid(row=0, column=4, padx=(0, 22), pady=15)
+        _hover_pillola(btn_aiuto)
+        striscia = tk.Canvas(testata, height=4, bg=COLORI["primario"],
                              highlightthickness=0, bd=0)
         striscia.grid(row=1, column=0, columnspan=5, sticky="ew")
         striscia.bind("<Configure>", lambda _evento, c=striscia: _disegna_gradiente(c))
@@ -534,39 +550,44 @@ class App(tk.Tk):
         fascia.grid(row=2, column=0, columnspan=5, sticky="ew")
         voci = (("percorsi", "Percorsi"), ("passo1", "1 Anonimizza"),
                 ("passo2", "2 File per l'IA"), ("passo3", "3 Tabella"))
-        tk.Frame(fascia, bg=COLORI["stepper"], width=12).pack(side="left")
+        tk.Frame(fascia, bg=COLORI["stepper"], width=16).pack(side="left")
         for posizione, (chiave, testo) in enumerate(voci):
             if posizione:
                 tk.Label(fascia, text="\u203a", bg=COLORI["stepper"], fg=COLORI["stepper_sep"],
-                         font=FONT_STEPPER).pack(side="left", padx=1)
+                         font=FONT_STEPPER).pack(side="left", padx=4)
             etichetta = tk.Label(fascia, text=testo, bg=COLORI["stepper"],
                                  fg=COLORI["stepper_testo"], font=FONT_STEPPER,
-                                 padx=13, pady=8, cursor="hand2", highlightthickness=1,
+                                 padx=14, pady=7, cursor="hand2", highlightthickness=1,
                                  highlightbackground=COLORI["stepper"],
-                                 highlightcolor=COLORI["accento"])
-            etichetta.pack(side="left")
+                                 highlightcolor=COLORI["primario"])
+            etichetta.pack(side="left", pady=6)
             etichetta.bind("<Button-1>", lambda _evento, k=chiave: self._vai_al_passo(k))
             _rendi_cliccabile(etichetta, lambda k=chiave: self._vai_al_passo(k))
-            etichetta.bind("<Enter>", lambda evento: evento.widget.configure(
-                fg="#FFFFFF", bg=COLORI["stepper_hover"]))
+            etichetta.bind("<Enter>", lambda evento, k=chiave: evento.widget.configure(
+                fg="#FFFFFF" if self._passo_attivo == k else COLORI["primario_scuro"],
+                bg=COLORI["primario_hover"] if self._passo_attivo == k else COLORI["stepper_hover"]))
             etichetta.bind("<Leave>", lambda _evento, k=chiave: self._colora_stepper(k))
             self._lbl_stepper[chiave] = etichetta
             self._testi_stepper[chiave] = testo
+        tk.Frame(testata, bg=COLORI["stepper_bordo"], height=1).grid(
+            row=3, column=0, columnspan=5, sticky="ew")
 
     def _colora_stepper(self, chiave):
         etichetta = self._lbl_stepper.get(chiave)
         if etichetta is None:
             return
         # Usa lo stato calcolato dall'ultimo aggiornamento: nessun accesso al disco a ogni passaggio.
-        if chiave == "percorsi":
-            colore = COLORI["stepper_testo"]
-        elif self._stepper_fatti.get(chiave):
-            colore = COLORI["stepper_fatto"]
-        else:
-            colore = COLORI["stepper_testo"]
         attivo = self._passo_attivo == chiave
-        etichetta.configure(fg=colore,
-                            bg=COLORI["primario"] if attivo else COLORI["stepper"])
+        fatto = chiave != "percorsi" and bool(self._stepper_fatti.get(chiave))
+        if attivo:
+            sfondo, colore, bordo = COLORI["primario"], "#FFFFFF", COLORI["primario"]
+        elif fatto:
+            sfondo = COLORI["stepper_fatto_sfondo"]
+            colore = COLORI["stepper_fatto"]
+            bordo = COLORI["ok_bordo"]
+        else:
+            sfondo, colore, bordo = COLORI["stepper"], COLORI["stepper_testo"], COLORI["stepper"]
+        etichetta.configure(fg=colore, bg=sfondo, highlightbackground=bordo)
 
     def _aggiorna_stepper(self):
         if not self._lbl_stepper:
@@ -578,13 +599,13 @@ class App(tk.Tk):
         for chiave, etichetta in self._lbl_stepper.items():
             testo = self._testi_stepper[chiave]
             if chiave == "percorsi":
-                finale, colore = testo, COLORI["stepper_testo"]
+                finale = testo
             elif fatti.get(chiave):
-                finale, colore = "\u2713 " + testo, COLORI["stepper_fatto"]
+                finale = "\u2713 " + testo
             else:
-                finale, colore = "\u25cb " + testo, COLORI["stepper_testo"]
-            sfondo = COLORI["primario"] if self._passo_attivo == chiave else COLORI["stepper"]
-            etichetta.configure(text=finale, fg=colore, bg=sfondo)
+                finale = "\u25cb " + testo
+            etichetta.configure(text=finale)
+            self._colora_stepper(chiave)
 
     def _vai_al_passo(self, chiave):
         """Porta la finestra sulla card scelta (Percorsi o passo 1/2/3)."""
@@ -592,9 +613,8 @@ class App(tk.Tk):
         if cornice is None:
             return
         self._passo_attivo = chiave
-        for nome, etichetta in self._lbl_stepper.items():
-            etichetta.configure(
-                bg=COLORI["primario"] if nome == chiave else COLORI["stepper"])
+        for nome in self._lbl_stepper:
+            self._colora_stepper(nome)
         for nome, cornice_card in self._card_frames.items():
             with contextlib.suppress(tk.TclError):
                 cornice_card.configure(
@@ -954,39 +974,39 @@ class App(tk.Tk):
             self._card_frames[chiave] = cornice
         tk.Frame(cornice, bg=COLORI["primario"] if numero else COLORI["accento"],
                  height=4).grid(row=0, column=0, sticky="ew")
-        fascia = tk.Frame(cornice, bg=COLORI["superficie"])
+        fascia = tk.Frame(cornice, bg=COLORI["superficie_alt"])
         fascia.grid(row=1, column=0, sticky="ew")
         fascia.columnconfigure(0, weight=1)
-        testa = tk.Frame(fascia, bg=COLORI["superficie"])
-        testa.grid(row=0, column=0, sticky="ew", padx=(22, 22), pady=(16, 14))
+        testa = tk.Frame(fascia, bg=COLORI["superficie_alt"])
+        testa.grid(row=0, column=0, sticky="ew", padx=(22, 22), pady=(14, 13))
         testa.columnconfigure(1, weight=1)
         if numero:
-            badge = tk.Canvas(testa, width=38, height=38, bg=COLORI["superficie"],
+            badge = tk.Canvas(testa, width=38, height=38, bg=COLORI["superficie_alt"],
                               highlightthickness=0, bd=0)
             badge.create_oval(1, 1, 37, 37, fill=COLORI["primario"],
-                              outline=COLORI["primario_soft"], width=5)
+                              outline=COLORI["primario_soft"], width=4)
             badge.create_text(19, 19, text=str(numero), fill="#FFFFFF", font=FONT_BADGE)
             badge.grid(row=0, column=0, rowspan=2 if sottotitolo else 1, sticky="nw", padx=(0, 12))
         else:
-            icona = tk.Canvas(testa, width=38, height=38, bg=COLORI["superficie"],
+            icona = tk.Canvas(testa, width=38, height=38, bg=COLORI["superficie_alt"],
                               highlightthickness=0, bd=0)
             icona.create_oval(1, 1, 37, 37, fill=COLORI["accento_soft"],
                               outline=COLORI["accento_chiaro"], width=2)
             icona.create_text(19, 19, text="\u25c6", fill=COLORI["accento_scuro"],
                               font=FONT_PICCOLO_BOLD)
             icona.grid(row=0, column=0, rowspan=2 if sottotitolo else 1, sticky="nw", padx=(0, 12))
-        tk.Label(testa, text=titolo, bg=COLORI["superficie"], fg=COLORI["primario_scuro"],
+        tk.Label(testa, text=titolo, bg=COLORI["superficie_alt"], fg=COLORI["primario_scuro"],
                  font=FONT_SEZIONE).grid(row=0, column=1, sticky="w")
         if sottotitolo:
-            etichetta_sottotitolo = tk.Label(testa, text=sottotitolo, bg=COLORI["superficie"],
+            etichetta_sottotitolo = tk.Label(testa, text=sottotitolo, bg=COLORI["superficie_alt"],
                                              fg=COLORI["testo_tenue"], font=FONT_PICCOLO, anchor="w")
-            etichetta_sottotitolo.grid(row=1, column=1, sticky="w", pady=(3, 0))
+            etichetta_sottotitolo.grid(row=1, column=1, sticky="w", pady=(2, 0))
             self._sottotitoli_card.append(etichetta_sottotitolo)
-        tk.Frame(cornice, bg=COLORI["superficie_testa"], height=1).grid(row=2, column=0, sticky="ew")
+        tk.Frame(cornice, bg=COLORI["bordo"], height=1).grid(row=2, column=0, sticky="ew")
         corpo = tk.Frame(cornice, bg=COLORI["superficie"])
         corpo.grid(row=3, column=0, sticky="nsew", padx=(22, 22), pady=(18, 20))
         corpo.columnconfigure(0, weight=1)
-        tk.Frame(cornice, bg=COLORI["ombra"], height=1).grid(
+        tk.Frame(cornice, bg=COLORI["ombra"], height=2).grid(
             row=4, column=0, sticky="ew")
         return testa, corpo
 
@@ -1502,16 +1522,17 @@ class App(tk.Tk):
         barra = tk.Frame(self, bg=COLORI["primario_scuro"], highlightthickness=0)
         self.barra_stato = barra
         barra.grid(row=2, column=0, sticky="ew")
-        tk.Frame(barra, bg=COLORI["accento"], width=6).pack(side="left", fill="y")
-        riservatezza = tk.Frame(barra, bg=COLORI["primario_scuro"])
-        riservatezza.pack(side="right", padx=(8, 12))
-        tk.Label(riservatezza, text="●", bg=COLORI["primario_scuro"], fg=COLORI["barra_ok"],
-                 font=FONT_PICCOLO).pack(side="left", padx=(0, 4))
+        tk.Frame(barra, bg=COLORI["primario"], width=4).pack(side="left", fill="y")
+        riservatezza = tk.Frame(barra, bg=COLORI["testata_pillola"],
+                                highlightthickness=1, highlightbackground=COLORI["testata_bordo"])
+        riservatezza.pack(side="right", padx=(8, 12), pady=5)
+        tk.Label(riservatezza, text="●", bg=COLORI["testata_pillola"], fg=COLORI["barra_ok"],
+                 font=FONT_PICCOLO).pack(side="left", padx=(8, 4))
         self.lbl_riservatezza = tk.Label(
             riservatezza, text=TESTO_RISERVATEZZA,
-            bg=COLORI["primario_scuro"], fg=COLORI["barra_testo_tenue"],
-            font=FONT_PICCOLO_BOLD, pady=7)
-        self.lbl_riservatezza.pack(side="left")
+            bg=COLORI["testata_pillola"], fg=COLORI["barra_testo"],
+            font=FONT_PICCOLO_BOLD, pady=4)
+        self.lbl_riservatezza.pack(side="left", padx=(0, 8))
         self.lbl_stato = tk.Label(barra, text="Pronto", bg=COLORI["primario_scuro"],
                                   fg=COLORI["barra_testo"], font=FONT_BASE, anchor="w",
                                   padx=12, pady=8)

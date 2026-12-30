@@ -640,11 +640,25 @@ class TestLotto(unittest.TestCase):
         html = lotto.esporta_rapporto_html(self.uscita)
         self.assertTrue(html.is_file())
         contenuto_html = html.read_text(encoding="utf-8")
-        self.assertIn("#F2F0E9", contenuto_html)
-        self.assertIn("#0D262B", contenuto_html)
-        self.assertIn("#C08A2E", contenuto_html)
-        self.assertNotIn("#0F172A", contenuto_html)
-        self.assertNotIn("#10B981", contenuto_html)
+        p = comuni.PALETTA_REPORT
+        self.assertIn(p["sfondo"], contenuto_html)
+        self.assertIn(p["primario_scuro"], contenuto_html)
+        self.assertIn(p["primario"], contenuto_html)
+        self.assertNotIn("#F2F0E9", contenuto_html)
+        self.assertNotIn("#0D262B", contenuto_html)
+        self.assertNotIn("#C08A2E", contenuto_html)
+
+        scheda = trascodifica._scheda_html("Mario Rossi", "ABCDE", "Buon lavoro", "7")
+        registro = trascodifica._registro_html(
+            [{"studente": "Mario Rossi", "codice": "ABCDE", "voto_docente": "7"}],
+            ["studente", "codice", "voto_docente"], con_nomi=True)
+        for doc in (scheda, registro):
+            self.assertIn(p["sfondo"], doc)
+            self.assertIn(p["primario_scuro"], doc)
+            self.assertIn(p["primario"], doc)
+            self.assertNotIn("#F2F0E9", doc)
+            self.assertNotIn("#0D262B", doc)
+            self.assertNotIn("#C08A2E", doc)
         eliminati = lotto.azzera_lotto(self.uscita)
         self.assertFalse(feedback.exists())
         self.assertFalse(backup.exists())

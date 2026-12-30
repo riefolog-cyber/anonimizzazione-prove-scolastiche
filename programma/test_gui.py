@@ -23,7 +23,7 @@ import trascodifica
 
 try:
     import tkinter as tk
-    from tkinter import messagebox
+    from tkinter import messagebox, ttk
     _TK_OK = True
 except Exception:  # noqa: BLE001 - tkinter puo' mancare in un ambiente senza desktop
     _TK_OK = False
@@ -1420,7 +1420,11 @@ class TestGui(unittest.TestCase):
                 contenuto = percorso.read_text(encoding="utf-8")
                 self.assertIn("<h1>Statistiche del lotto</h1>", contenuto)
                 self.assertIn("voto 7", contenuto)
-                self.assertIn("#1F5A63", contenuto)
+                self.assertIn(self.gui.COLORI["primario"], contenuto)
+                self.assertIn(self.gui.COLORI["ok"], contenuto)
+                self.assertIn(comuni.PALETTA_REPORT["sfondo"], contenuto)
+                self.assertNotIn("#1F5A63", contenuto)
+                self.assertNotIn("#F2F0E9", contenuto)
                 self.assertNotIn("Mario Rossi", contenuto)  # il rapporto non contiene nomi
                 self.assertIn(lotto.FILE_STATISTICHE_HTML, finestra.lbl_esito.cget("text"))
             finally:
@@ -1801,6 +1805,35 @@ class TestGui(unittest.TestCase):
             app.lbl_stato_pronte.event_generate("<Return>")
             app.update()
             self.assertEqual(app._filtro_stato, "pronta")
+        finally:
+            app.destroy()
+
+    def test_restyling_ardesia_cobalto_e_stepper(self):
+        app = self._nuova_app()
+        try:
+            app.update()
+            # Verifica coerenza tra paletta report unificata e tema GUI.
+            for chiave, valore in comuni.PALETTA_REPORT.items():
+                self.assertEqual(self.gui.COLORI[chiave], valore, chiave)
+            # La scrollbar orizzontale e' stilata in modo coerente con quella verticale.
+            stile = ttk.Style(app)
+            self.assertEqual(
+                stile.lookup("Horizontal.TScrollbar", "troughcolor"),
+                self.gui.COLORI["sfondo"])
+            # Lo stepper chiaro evidenzia la sezione attiva con testo bianco su cobalto.
+            app._vai_al_passo("passo1")
+            app.update()
+            self.assertEqual(app._lbl_stepper["passo1"].cget("bg"), self.gui.COLORI["primario"])
+            self.assertEqual(app._lbl_stepper["passo1"].cget("fg"), "#FFFFFF")
+            self.assertEqual(app._lbl_stepper["percorsi"].cget("bg"), self.gui.COLORI["stepper"])
+            self.assertEqual(
+                app._lbl_stepper["percorsi"].cget("fg"),
+                self.gui.COLORI["stepper_testo"])
+            # Marchio condiviso disegnato correttamente su Canvas.
+            canvas = tk.Canvas(app, width=40, height=40)
+            self.gui.disegna_marchio(canvas, 40)
+            self.assertTrue(canvas.find_withtag("marchio"))
+            canvas.destroy()
         finally:
             app.destroy()
 

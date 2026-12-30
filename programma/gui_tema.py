@@ -6,62 +6,67 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
+from comuni import PALETTA_REPORT
+
 COLORI = {
-    # Tema 0.41.7 "petrolio e ottone": fondo carta calda, superfici bianche, testata
-    # petrolio profondo con accento ottone e gradiente ottone -> terracotta -> petrolio.
-    "sfondo": "#F2F0E9",
-    "superficie": "#FFFFFF",
-    "superficie_alt": "#F8F6EF",
-    "superficie_testa": "#EDF2EF",
-    "bordo": "#DCE1DA",
-    "bordo_forte": "#C4CBC2",
-    "ombra": "#E4E1D4",
-    "testo": "#1B2422",
-    "testo_tenue": "#5E675F",
-    "primario": "#1F5A63",
-    "primario_scuro": "#0D262B",
-    "primario_hover": "#174A52",
-    "primario_soft": "#E2EFF0",
-    "accento": "#C08A2E",
-    "accento_chiaro": "#E8CF9C",
-    "accento_scuro": "#6B4A0F",
-    "accento_soft": "#FAF1DD",
-    "testata_testo": "#B7CACB",
-    "testata_pillola": "#173A41",
-    "testata_bordo": "#3C6168",
-    "testata_accento": "#F0D89B",
-    "ok": "#0E7C5B",
-    "ok_bordo": "#A8DFCC",
-    "ok_sfondo": "#E3F4ED",
-    "attenzione": "#9A5408",
-    "attenzione_bordo": "#F3D3A2",
-    "attenzione_sfondo": "#FDF0DC",
-    "errore": "#B4233C",
-    "errore_bordo": "#F0BCC5",
-    "errore_hover": "#FBE0E5",
-    "errore_sfondo": "#FCEBEF",
-    "esclusa_sfondo": "#ECEAE4",
-    "selezione": "#D8E9EA",
-    "stepper": "#0A1F23",
-    "stepper_testo": "#A2BFBF",
-    "stepper_sep": "#4A7276",
-    "stepper_fatto": "#8CE0BE",
-    "stepper_hover": "#123238",
-    "gradiente": ("#C08A2E", "#A85A44", "#1F5A63"),
-    "evidenzia": "#F6DFA8",
-    "disabilitato_sfondo": "#F1EFE9",
-    "disabilitato_bordo": "#E5E0D7",
-    "disabilitato_testo": "#A39F93",
-    "primario_disabilitato": "#B9CFD1",
-    "primario_disabilitato_testo": "#F3F8F8",
-    "progressione_fondo": "#124A52",
-    "diff_rimosso_sfondo": "#FFF1F2",
-    "diff_rimosso_testo": "#9F1239",
+    # Tema 0.45.0 "Ardesia e cobalto": fondo alabastro-ardesia fresco, superfici bianche,
+    # testata blu notte profondo con accento cobalto/corallo e stepper chiaro rialzato.
+    "sfondo": PALETTA_REPORT["sfondo"],
+    "superficie": PALETTA_REPORT["superficie"],
+    "superficie_alt": PALETTA_REPORT["superficie_alt"],
+    "superficie_testa": PALETTA_REPORT["superficie_testa"],
+    "bordo": PALETTA_REPORT["bordo"],
+    "bordo_forte": "#C5D0E0",
+    "ombra": "#D2DBE9",
+    "testo": PALETTA_REPORT["testo"],
+    "testo_tenue": PALETTA_REPORT["testo_tenue"],
+    "primario": PALETTA_REPORT["primario"],
+    "primario_scuro": PALETTA_REPORT["primario_scuro"],
+    "primario_hover": "#1D4ED8",
+    "primario_soft": PALETTA_REPORT["primario_soft"],
+    "accento": PALETTA_REPORT["accento"],
+    "accento_chiaro": "#FDBA74",
+    "accento_scuro": "#9A3412",
+    "accento_soft": "#FFEDD5",
+    "testata_testo": "#CBD5E1",
+    "testata_pillola": "#1E293B",
+    "testata_pillola_hover": "#293548",
+    "testata_bordo": "#334155",
+    "testata_accento": "#93C5FD",
+    "ok": PALETTA_REPORT["ok"],
+    "ok_bordo": "#A7F3D0",
+    "ok_sfondo": "#ECFDF5",
+    "attenzione": "#B45309",
+    "attenzione_bordo": "#FDE68A",
+    "attenzione_sfondo": "#FFFBEB",
+    "errore": "#DC2626",
+    "errore_bordo": "#FECACA",
+    "errore_hover": "#FEE2E2",
+    "errore_sfondo": "#FEF2F2",
+    "esclusa_sfondo": "#F1F5F9",
+    "selezione": "#E0ECFF",
+    "stepper": "#FFFFFF",
+    "stepper_testo": "#334155",
+    "stepper_sep": "#94A3B8",
+    "stepper_fatto": "#059669",
+    "stepper_fatto_sfondo": "#ECFDF5",
+    "stepper_hover": "#EEF2F8",
+    "stepper_bordo": "#DCE3EE",
+    "gradiente": ("#2563EB", "#6366F1", "#F97316"),
+    "evidenzia": "#FEF08A",
+    "disabilitato_sfondo": "#F1F5F9",
+    "disabilitato_bordo": "#E2E8F0",
+    "disabilitato_testo": "#94A3B8",
+    "primario_disabilitato": "#93C5FD",
+    "primario_disabilitato_testo": "#F8FAFC",
+    "progressione_fondo": "#1E293B",
+    "diff_rimosso_sfondo": "#FEF2F2",
+    "diff_rimosso_testo": "#991B1B",
     "diff_aggiunto_sfondo": "#ECFDF5",
     "diff_aggiunto_testo": "#065F46",
-    "barra_testo": "#E9F1F1",
-    "barra_testo_tenue": "#AFC4C4",
-    "barra_ok": "#8CE0BE",
+    "barra_testo": "#F1F5F9",
+    "barra_testo_tenue": "#CBD5E1",
+    "barra_ok": "#34D399",
 }
 
 FONT_BASE = ("Segoe UI", 10)
@@ -177,6 +182,34 @@ def _disegna_gradiente(canvas, colori=None, passi=56):
                                 outline="", tags="gradiente")
 
 
+def disegna_marchio(canvas, dimensione=40):
+    """Disegna l'emblema geometrico arrotondato "PA" proporzionale a dimensione."""
+    canvas.delete("marchio")
+    d = max(24, int(dimensione))
+    m = d * 0.06
+    r = d * 0.24
+    punti = (
+        m + r, m, d - m - r, m,
+        d - m, m, d - m, m + r,
+        d - m, d - m - r, d - m, d - m,
+        d - m - r, d - m, m + r, d - m,
+        m, d - m, m, d - m - r,
+        m, m + r, m, m,
+    )
+    canvas.create_polygon(
+        *punti, fill=COLORI["primario"], outline=COLORI["testata_accento"],
+        width=max(1, round(d / 28)), smooth=True, splinesteps=16, tags="marchio")
+    dot_r = max(3, d * 0.085)
+    dx, dy = d - m - dot_r * 0.75, m + dot_r * 0.75
+    canvas.create_oval(
+        dx - dot_r, dy - dot_r, dx + dot_r, dy + dot_r,
+        fill=COLORI["accento"], outline=COLORI["primario_scuro"],
+        width=max(1, round(d / 36)), tags="marchio")
+    canvas.create_text(
+        d / 2, d / 2 + 1, text="PA", fill="#FFFFFF",
+        font=("Segoe UI Semibold", max(9, round(d * 0.29))), tags="marchio")
+
+
 def _testata_finestra(finestra, titolo, sottotitolo, etichetta=None, colore_etichetta=None):
     """Testata coordinata per editor, anteprime e diff: marchio, titolo e striscia gradiente."""
     testata = tk.Frame(finestra, bg=COLORI["primario_scuro"])
@@ -186,10 +219,7 @@ def _testata_finestra(finestra, titolo, sottotitolo, etichetta=None, colore_etic
     marchio = tk.Canvas(interno, width=40, height=40, bg=COLORI["primario_scuro"],
                         highlightthickness=0, bd=0)
     marchio.pack(side="left", padx=(0, 13))
-    marchio.create_polygon(9, 2, 31, 2, 38, 9, 38, 31, 31, 38, 9, 38, 2, 31, 2, 9,
-                           fill=COLORI["accento"], outline=COLORI["testata_accento"],
-                           width=1, smooth=True, splinesteps=12)
-    marchio.create_text(20, 20, text="PA", fill=COLORI["primario_scuro"], font=FONT_BADGE)
+    disegna_marchio(marchio, 40)
     testo = tk.Frame(interno, bg=COLORI["primario_scuro"])
     testo.pack(side="left", fill="x", expand=True)
     riga = tk.Frame(testo, bg=COLORI["primario_scuro"])
@@ -197,14 +227,14 @@ def _testata_finestra(finestra, titolo, sottotitolo, etichetta=None, colore_etic
     tk.Label(riga, text=titolo, bg=COLORI["primario_scuro"], fg="#FFFFFF",
              font=FONT_SEZIONE, anchor="w").pack(side="left")
     if etichetta:
-        tk.Label(riga, text=etichetta, bg=colore_etichetta or COLORI["primario"],
+        tk.Label(riga, text=etichetta, bg=colore_etichetta or COLORI["testata_pillola"],
                  fg="#FFFFFF", font=FONT_CHIP, padx=10, pady=3,
                  highlightthickness=1,
-                 highlightbackground=COLORI["testata_testo"]).pack(side="right", padx=(10, 0))
+                 highlightbackground=COLORI["testata_bordo"]).pack(side="right", padx=(10, 0))
     tk.Label(testo, text=sottotitolo, bg=COLORI["primario_scuro"],
              fg=COLORI["testata_testo"], font=FONT_PICCOLO, anchor="w").pack(
         anchor="w", pady=(2, 0))
-    striscia = tk.Canvas(testata, height=4, bg=COLORI["accento"], highlightthickness=0, bd=0)
+    striscia = tk.Canvas(testata, height=4, bg=COLORI["primario"], highlightthickness=0, bd=0)
     striscia.pack(fill="x")
     striscia.bind("<Configure>", lambda _evento, c=striscia: _disegna_gradiente(c))
     return testata

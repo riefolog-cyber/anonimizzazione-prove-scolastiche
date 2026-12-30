@@ -4,11 +4,31 @@ Tutte le versioni importanti del prototipo. Formato: [Keep a Changelog](https://
 
 ## Indice delle versioni
 
-Ultime versioni: [0.44.15](#04415) · [0.44.14](#04414) · [0.44.13](#04413) · [0.44.12](#04412) ·
-[0.44.11](#04411) · [0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) · [0.44.7](#0447) ·
-[0.44.6](#0446)
+Ultime versioni: [0.45.0](#0450) · [0.44.15](#04415) · [0.44.14](#04414) · [0.44.13](#04413) ·
+[0.44.12](#04412) · [0.44.11](#04411) · [0.44.10](#04410) · [0.44.9](#0449) · [0.44.8](#0448) ·
+[0.44.7](#0447)
 
-Le versioni precedenti (dalla 0.44.5 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+Le versioni precedenti (dalla 0.44.6 alla 0.1.0) seguono sotto, dalla più recente alla più vecchia.
+
+## 0.45.0
+
+- **Restyling grafico completo "Ardesia e cobalto"**: nuova paletta coordinata (fondo
+  alabastro-ardesia `#F4F6FA`, superfici bianche, testata blu notte `#111827`, primario
+  cobalto `#2563EB`, accento corallo `#EA580C`, esiti smeraldo `#059669`) applicata a tutta
+  la GUI Tkinter/ttk, ai report HTML (`rapporto_revisione.html`, `rapporto_statistiche.html`,
+  schede feedback, indice feedback, registro voti) e all'intestazione dei file Excel.
+- **Paletta unica condivisa (`comuni.PALETTA_REPORT`)**: eliminati i colori esadecimali
+  duplicati tra `gui_tema.py`, `gui_statistiche.py`, `lotto.py` e `trascodifica.py`.
+- **Marchio condiviso `gui_tema.disegna_marchio`**: emblema geometrico arrotondato "PA"
+  con punto-accento corallo riutilizzato sia nella testata principale sia in tutte le
+  finestre secondarie.
+- **Componenti GUI rifiniti**: barra di avanzamento (stepper) chiara rialzata con stati
+  attivo/completato/hover ad alto contrasto; testata delle card tinteggiata con bordo e
+  doppia ombra leggera; stile `Horizontal.TScrollbar` coordinato; feedback hover su chip
+  OCR/PDF e pulsante `?`; barra di stato blu notte con pillola scura "Solo locale";
+  grafici delle statistiche con guide orizzontali sottili.
+- **Test**: aggiunta verifica di coerenza di `PALETTA_REPORT` su HTML/GUI, controllo su
+  `Horizontal.TScrollbar`, stepper attivo e `disegna_marchio`.
 
 ## 0.44.15
 

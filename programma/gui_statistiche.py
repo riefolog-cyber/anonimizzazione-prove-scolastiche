@@ -11,7 +11,7 @@ from tkinter import messagebox, ttk
 
 import lotto
 import trascodifica
-from comuni import VERSIONE, leggi_righe_csv, scrivi_testo_sicuro
+from comuni import PALETTA_REPORT, VERSIONE, leggi_righe_csv, scrivi_testo_sicuro
 from gui_tema import (
     COLORI,
     FONT_BASE,
@@ -90,11 +90,11 @@ def esporta_statistiche_html(uscita):
         ("Da abbinare", dati["da_abbinare"]),
         ("Esclusa dal lotto", dati["esclusa"]),
         ("Manca il testo", dati["mancante"]),
-    ], "#0E7C5B")
+    ], PALETTA_REPORT["ok"])
     barre_voti = barre(
         [(f"voto {trascodifica._formatta_voto(voto)}", numero)
          for voto, numero in sorted(gruppi.items())],
-        "#1F5A63") or "<p>Nessun voto del docente nella tabella.</p>"
+        PALETTA_REPORT["primario"]) or "<p>Nessun voto del docente nella tabella.</p>"
 
     righe_info = [
         ("Prove in mappa", dati["prove"]),
@@ -109,34 +109,43 @@ def esporta_statistiche_html(uscita):
         ("Confermate / modificate",
          f"{riepilogo.get('confermati', 0)} / {riepilogo.get('modificati', 0)}"),
     ]
+    p = PALETTA_REPORT
     documento = (
         "<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
         "<title>Statistiche del lotto</title><style>"
-        "body{font-family:Segoe UI,Arial,sans-serif;max-width:820px;margin:24px auto;"
-        "padding:0 16px;background:#F2F0E9;color:#1B2422;line-height:1.5;}"
-        "h1{font-size:22px;color:#0D262B;border-bottom:3px solid #C08A2E;padding-bottom:6px;}"
-        "h2{font-size:15px;color:#0D262B;margin-top:24px;}"
-        "dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;"
-        "background:#FFFFFF;border:1px solid #DCE1DA;padding:14px 16px;}"
-        "dt{color:#5E675F;}dd{margin:0;font-weight:600;}"
-        ".barra{display:flex;align-items:center;gap:10px;margin:4px 0;}"
-        ".et{width:190px;color:#5E675F;}"
-        ".pista{flex:1;background:#F8F6EF;border:1px solid #DCE1DA;height:14px;}"
-        ".valore{display:block;height:100%;}"
-        ".num{width:38px;text-align:right;font-weight:600;}"
-        "footer{margin-top:24px;color:#5E675F;font-size:12px;}"
-        "@media print{body{background:#FFFFFF;margin:0;max-width:none;}}"
-        "</style></head><body>"
+        f"body{{font-family:Segoe UI,Arial,sans-serif;max-width:860px;margin:28px auto;"
+        f"padding:0 18px;background:{p['sfondo']};color:{p['testo']};line-height:1.55;}}"
+        f"main{{background:{p['superficie']};border:1px solid {p['bordo']};"
+        f"border-top:4px solid {p['primario']};border-radius:10px;padding:24px 28px;}}"
+        f"h1{{font-size:22px;color:{p['primario_scuro']};margin:0 0 6px;}}"
+        f".meta{{color:{p['testo_tenue']};font-size:13px;margin:0 0 18px;}}"
+        f"h2{{font-size:15px;color:{p['primario_scuro']};margin:24px 0 10px;"
+        f"border-bottom:1px solid {p['bordo']};padding-bottom:6px;}}"
+        f"dl{{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;"
+        f"background:{p['superficie_alt']};border:1px solid {p['bordo']};"
+        f"border-radius:8px;padding:14px 18px;margin:0;}}"
+        f"dt{{color:{p['testo_tenue']};}}dd{{margin:0;font-weight:600;}}"
+        ".barra{display:flex;align-items:center;gap:12px;margin:6px 0;}"
+        f".et{{width:190px;color:{p['testo_tenue']};font-size:14px;}}"
+        f".pista{{flex:1;background:{p['superficie_testa']};border:1px solid {p['bordo']};"
+        "border-radius:999px;height:14px;overflow:hidden;}"
+        ".valore{display:block;height:100%;border-radius:999px;}"
+        f".num{{width:38px;text-align:right;font-weight:600;color:{p['primario_scuro']};}}"
+        f"footer{{margin-top:24px;color:{p['testo_tenue']};font-size:12px;"
+        f"border-top:1px solid {p['bordo']};padding-top:12px;}}"
+        f"@media print{{body{{background:{p['superficie']};margin:0;max-width:none;}}"
+        "main{border:none;padding:0;}}"
+        "</style></head><body><main>"
         "<h1>Statistiche del lotto</h1>"
-        f"<p>{esc(uscita)}<br>Generato il {time.strftime('%d/%m/%Y %H:%M')}.</p>"
+        f"<p class='meta'>{esc(uscita)}<br>Generato il {time.strftime('%d/%m/%Y %H:%M')}.</p>"
         "<dl>" + "".join(f"<dt>{esc(chiave)}</dt><dd>{esc(valore)}</dd>"
                           for chiave, valore in righe_info) + "</dl>"
         "<h2>Stato delle prove</h2>" + barre_stati
         + "<h2>Voti del docente</h2>" + barre_voti
         + f"<footer>Rapporto locale generato da Prove anonimizzate v{VERSIONE}: "
           "contiene solo conteggi, nessun nome.</footer>"
-          "</body></html>")
+          "</main></body></html>")
     destinazione = uscita / lotto.FILE_STATISTICHE_HTML
     scrivi_testo_sicuro(destinazione, documento)
     return destinazione
@@ -221,12 +230,16 @@ class FinestraStatistiche(tk.Toplevel):
         for indice, (etichetta, valore) in enumerate(dati):
             y = 8 + indice * passo
             y_centro = y + altezza_barra / 2
+            if indice:
+                canvas.create_line(
+                    10, y - 5, larghezza_tot - 10, y - 5,
+                    fill=COLORI["superficie_testa"])
             canvas.create_text(10, y_centro, text=etichetta, anchor="w",
                                font=FONT_PICCOLO, fill=COLORI["testo"])
             canvas.create_rectangle(
                 x_barra, y,
                 x_barra + self.LARGHEZZA_BARRA, y + altezza_barra,
-                fill=COLORI["superficie_alt"], outline=COLORI["bordo"])
+                fill=COLORI["superficie_testa"], outline=COLORI["bordo"])
             if valore:
                 lunghezza = max(2, int(valore / massimo * self.LARGHEZZA_BARRA))
                 canvas.create_rectangle(
@@ -236,7 +249,7 @@ class FinestraStatistiche(tk.Toplevel):
             canvas.create_text(
                 x_barra + self.LARGHEZZA_BARRA + 10, y_centro,
                 text=str(valore), anchor="w", font=FONT_PICCOLO_BOLD,
-                fill=COLORI["testo_tenue"])
+                fill=COLORI["primario_scuro"])
 
     @staticmethod
     def _gruppi_voti(voti):

@@ -51,6 +51,7 @@ from comuni import (
     MAX_BACKUP,
     MAX_FILE_CONFIGURAZIONE,
     MAX_FILE_CSV,
+    PALETTA_REPORT,
     VERSIONE,
     codice_valido,
     leggi_bytes_limitato,
@@ -834,14 +835,24 @@ def esporta_rapporto_html(uscita):
             righe_html.append("<br>")
         else:
             righe_html.append(f"<p>{riga}</p>")
-    html = ("<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'>"
-            "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-            "<title>Rapporto di revisione</title>"
-            "<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:900px;margin:20px auto;"
-            "padding:0 16px;background:#F2F0E9;color:#1B2422;line-height:1.55;}h2{color:#0D262B;"
-            "border-bottom:2px solid #C08A2E;padding-bottom:4px;margin-top:26px;}"
-            "p{margin:4px 0;}@media print{body{margin:0;max-width:none;background:#FFFFFF;}}</style>"
-            "</head><body>" + "\n".join(righe_html) + "</body></html>")
+    p = PALETTA_REPORT
+    html = (
+        "<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>Rapporto di revisione</title>"
+        "<style>"
+        f"body{{font-family:Segoe UI,Arial,sans-serif;max-width:920px;margin:28px auto;"
+        f"padding:0 18px;background:{p['sfondo']};color:{p['testo']};line-height:1.58;}}"
+        f"main{{background:{p['superficie']};border:1px solid {p['bordo']};"
+        f"border-top:4px solid {p['primario']};border-radius:10px;padding:24px 28px;}}"
+        f"h2{{color:{p['primario_scuro']};font-size:18px;"
+        f"border-bottom:2px solid {p['primario_soft']};padding-bottom:6px;margin-top:26px;}}"
+        "h2:first-child{margin-top:0;}"
+        "p{margin:5px 0;}"
+        f"@media print{{body{{margin:0;max-width:none;background:{p['superficie']};}}"
+        "main{border:none;padding:0;}}"
+        "</style></head><body><main>" + "\n".join(righe_html) + "</main></body></html>"
+    )
     destinazione = uscita / FILE_RAPPORTO_HTML
     scrivi_testo_sicuro(destinazione, html)
     return destinazione

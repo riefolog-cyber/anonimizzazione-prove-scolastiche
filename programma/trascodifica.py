@@ -45,6 +45,7 @@ from comuni import (
     MAX_BACKUP,
     MAX_FILE_CSV,
     NOMI_RISERVATI_WINDOWS,
+    PALETTA_REPORT,
     VERSIONE,
     bundle_chiede_voto,
     codice_valido,
@@ -598,28 +599,33 @@ def _ripristina_cella(valore):
 MARCATORE_SCHEDA_HTML = "<!-- scheda-feedback:Prove anonimizzate -->"
 FILE_INDICE_FEEDBACK = "indice.html"
 _CSS_SCHEDA = (
-    "body{font-family:Segoe UI,Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;"
-    "background:#F2F0E9;color:#1B2422;line-height:1.55;}"
-    "h1{font-size:20px;color:#0D262B;border-bottom:3px solid #C08A2E;padding-bottom:6px;}"
-    ".meta{color:#5E675F;font-size:13px;}"
-    ".feedback{background:#FFFFFF;border:1px solid #DCE1DA;padding:14px 16px;"
-    "white-space:pre-wrap;}"
-    ".voto{font-weight:600;font-size:16px;color:#0D262B;}"
-    "footer{margin-top:20px;color:#5E675F;font-size:12px;}"
-    "@media print{body{background:#FFFFFF;margin:0;max-width:none;}}"
+    f"body{{font-family:Segoe UI,Arial,sans-serif;max-width:780px;margin:28px auto;padding:0 18px;"
+    f"background:{PALETTA_REPORT['sfondo']};color:{PALETTA_REPORT['testo']};line-height:1.58;}}"
+    f"h1{{font-size:21px;color:{PALETTA_REPORT['primario_scuro']};"
+    f"border-bottom:3px solid {PALETTA_REPORT['primario']};padding-bottom:8px;margin-top:0;}}"
+    f".meta{{color:{PALETTA_REPORT['testo_tenue']};font-size:13px;}}"
+    f".feedback{{background:{PALETTA_REPORT['superficie']};"
+    f"border:1px solid {PALETTA_REPORT['bordo']};border-radius:10px;"
+    "padding:18px 20px;white-space:pre-wrap;}"
+    f".voto{{font-weight:600;font-size:16px;color:{PALETTA_REPORT['primario_scuro']};}}"
+    f"footer{{margin-top:20px;color:{PALETTA_REPORT['testo_tenue']};font-size:12px;}}"
+    f"@media print{{body{{background:{PALETTA_REPORT['superficie']};margin:0;max-width:none;}}}}"
 )
 _CSS_INDICE = (
-    "body{font-family:Segoe UI,Arial,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;"
-    "background:#F2F0E9;color:#1B2422;}"
-    "h1{font-size:20px;color:#0D262B;border-bottom:3px solid #C08A2E;padding-bottom:6px;}"
-    ".meta{color:#5E675F;font-size:13px;}"
-    "table{border-collapse:collapse;width:100%;background:#FFFFFF;font-size:14px;}"
-    "th{background:#0D262B;color:#FFFFFF;text-align:left;padding:7px 9px;}"
-    "td{border-bottom:1px solid #DCE1DA;padding:6px 9px;}"
-    "tr:nth-child(even) td{background:#F8F6EF;}"
-    "a{color:#1F5A63;}"
-    "footer{margin-top:18px;color:#5E675F;font-size:12px;}"
-    "@media print{body{background:#FFFFFF;margin:0;max-width:none;}}"
+    f"body{{font-family:Segoe UI,Arial,sans-serif;max-width:920px;margin:28px auto;padding:0 18px;"
+    f"background:{PALETTA_REPORT['sfondo']};color:{PALETTA_REPORT['testo']};}}"
+    f"h1{{font-size:21px;color:{PALETTA_REPORT['primario_scuro']};"
+    f"border-bottom:3px solid {PALETTA_REPORT['primario']};padding-bottom:8px;margin-top:0;}}"
+    f".meta{{color:{PALETTA_REPORT['testo_tenue']};font-size:13px;}}"
+    f"table{{border-collapse:collapse;width:100%;background:{PALETTA_REPORT['superficie']};"
+    f"border:1px solid {PALETTA_REPORT['bordo']};border-radius:10px;overflow:hidden;font-size:14px;}}"
+    f"th{{background:{PALETTA_REPORT['primario_scuro']};color:#FFFFFF;text-align:left;padding:9px 11px;}}"
+    f"td{{border-bottom:1px solid {PALETTA_REPORT['bordo']};padding:8px 11px;}}"
+    f"tr:nth-child(even) td{{background:{PALETTA_REPORT['superficie_alt']};}}"
+    f"a{{color:{PALETTA_REPORT['primario']};text-decoration:none;font-weight:600;}}"
+    "a:hover{text-decoration:underline;}"
+    f"footer{{margin-top:18px;color:{PALETTA_REPORT['testo_tenue']};font-size:12px;}}"
+    f"@media print{{body{{background:{PALETTA_REPORT['superficie']};margin:0;max-width:none;}}}}"
 )
 
 
@@ -791,19 +797,23 @@ def _registro_html(righe, campi, con_nomi):
         corpo = f"<tr><td colspan='{len(campi)}'>Nessuna riga compilata dal docente.</td></tr>"
     nota = ("Contiene nomi e voti: resta in locale, non condividerlo." if con_nomi
             else "Registro anonimo: contiene solo i codici (nessun nome).")
+    p = PALETTA_REPORT
     return (
         "<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
         "<title>Registro voti</title><style>"
-        "body{font-family:Segoe UI,Arial,sans-serif;max-width:1000px;margin:24px auto;"
-        "padding:0 16px;background:#F2F0E9;color:#1B2422;}"
-        "h1{font-size:20px;color:#0D262B;border-bottom:3px solid #C08A2E;padding-bottom:6px;}"
-        "table{border-collapse:collapse;width:100%;background:#FFFFFF;font-size:13px;}"
-        "th{background:#0D262B;color:#FFFFFF;text-align:left;padding:7px 9px;}"
-        "td{border-bottom:1px solid #DCE1DA;padding:6px 9px;}"
-        "tr:nth-child(even) td{background:#F8F6EF;}"
-        "footer{margin-top:18px;color:#5E675F;font-size:12px;}"
-        "@media print{body{background:#FFFFFF;margin:0;max-width:none;}}"
+        f"body{{font-family:Segoe UI,Arial,sans-serif;max-width:1040px;margin:28px auto;"
+        f"padding:0 18px;background:{p['sfondo']};color:{p['testo']};}}"
+        f"h1{{font-size:21px;color:{p['primario_scuro']};"
+        f"border-bottom:3px solid {p['primario']};padding-bottom:8px;margin-top:0;}}"
+        f"p{{color:{p['testo_tenue']};font-size:13px;}}"
+        f"table{{border-collapse:collapse;width:100%;background:{p['superficie']};"
+        f"border:1px solid {p['bordo']};border-radius:10px;overflow:hidden;font-size:13px;}}"
+        f"th{{background:{p['primario_scuro']};color:#FFFFFF;text-align:left;padding:9px 10px;}}"
+        f"td{{border-bottom:1px solid {p['bordo']};padding:7px 10px;}}"
+        f"tr:nth-child(even) td{{background:{p['superficie_alt']};}}"
+        f"footer{{margin-top:18px;color:{p['testo_tenue']};font-size:12px;}}"
+        f"@media print{{body{{background:{p['superficie']};margin:0;max-width:none;}}}}"
         "</style></head><body>"
         f"<h1>Registro voti</h1>"
         f"<p>{nota} - generato il {datetime.now().astimezone().strftime('%d/%m/%Y %H:%M')}.</p>"
