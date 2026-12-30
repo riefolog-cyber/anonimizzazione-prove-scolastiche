@@ -856,6 +856,8 @@ class App(tk.Tk):
             return
         try:
             larghezza = evento.width if evento is not None else self.tree.winfo_width()
+            if larghezza <= 1:
+                return
             totale = sum(_px_zoom(self, colonna_larghezza)
                          for _colonna, _titolo, colonna_larghezza in COLONNE_ELENCO)
         except tk.TclError:
